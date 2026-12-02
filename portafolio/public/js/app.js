@@ -126,7 +126,6 @@
     $('#meRole').textContent = { admin: 'Administrador', editor: 'Editor', lector: 'Solo lectura', invitado: 'Invitado' }[App.S.me.role];
     $('#app').classList.toggle('inv', App.esInvitado());
     $('#app').classList.toggle('es-admin', App.esAdmin()); // el agente es solo para administradores
-    $('#tabUsuarios').hidden = !App.isAdmin();
     $('#demoTag').hidden = !App.S.demo; live(true);
     if (App.vista) App.vista.aplicar();
     if (App.S.almacenamiento === 'memoria') {
@@ -178,6 +177,7 @@
       if (ids.length) App.store.set('nav.lista', { de: LISTAS[sec][0], href: '#/' + sec, tab: LISTAS[sec][1], ids });
     }
     $$('.tab[data-sec]').forEach(t => t.classList.toggle('active', t.dataset.sec === (sec === 'valor' ? 'casos' : sec)));
+    $('#meBtn').classList.toggle('active', sec === 'usuarios'); // Administración vive dentro de Configuración
     sideProjects(sec === 'proyectos' ? params[0] : null);
     const spT = $('#sideProj'); if (spT) spT.previousElementSibling && spT.previousElementSibling.classList.contains('sp-q') && (spT.previousElementSibling.dataset.t = App.esInvitado() ? 'Mis iniciativas' : '');
     $('#app').classList.remove('open');
@@ -226,7 +226,7 @@
   $('#scrim').addEventListener('click', () => $('#app').classList.remove('open'));
   if (App.store.get('side.col', false)) $('#app').classList.add('col');
   $('#sideCol').addEventListener('click', () => { const c = $('#app').classList.toggle('col'); App.store.set('side.col', c); });
-  $('#meBtn').addEventListener('click', e => App.menu(e.currentTarget, [{ id: 'yo', label: (App.S.me && App.S.me.name) || 'Mi cuenta' }, '-', { id: 'ap', label: 'Apariencia: claro u oscuro' }].concat(App.esAdmin() ? [{ id: 'admin', label: 'Administración y usuarios' }] : []).concat([{ id: 'clave', label: 'Cambiar contraseña' }, '-', { id: 'salir', label: 'Cerrar sesión' }]), async m => {
+  $('#meBtn').addEventListener('click', e => App.menu(e.currentTarget, [{ id: 'yo', label: (App.S.me && App.S.me.name) || 'Mi cuenta' }, '-', { id: 'ap', label: 'Apariencia: claro u oscuro' }].concat(App.esAdmin() ? [{ id: 'admin', label: 'Administración: usuarios, accesos y enlaces' }] : []).concat([{ id: 'clave', label: 'Cambiar contraseña' }, '-', { id: 'salir', label: 'Cerrar sesión' }]), async m => {
     if (m === 'admin') return App.go('#/usuarios');
     if (m === 'ver') return App.setAud(!App.aud());
     if (m === 'ap') return setTimeout(() => panelApariencia($('#meBtn')), 0);

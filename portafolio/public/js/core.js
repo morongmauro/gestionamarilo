@@ -227,6 +227,7 @@ let popCtx = null, popAnchor = null, popT = null;
 App.openPop = (anchor, html, opts = {}) => {
   App.closePop(true);
   const p = pop(); p.innerHTML = html; p.hidden = false; popCtx = opts; popAnchor = anchor;
+  popDesde = Date.now(); // al abrir, el navegador puede desplazar algo un instante: eso no la cierra
   // solo las de consulta (sin campos para escribir ni guardado al cerrar) se cierran solas
   popCtx.auto = opts.auto != null ? opts.auto : (!opts.onClose && !App.$('textarea, input, select', p));
   p.onclick = null; p.onchange = null;
@@ -257,7 +258,8 @@ document.addEventListener('mousemove', e => {
   if (dentro) { clearTimeout(popT); popT = null; }
   else if (!popT) popT = setTimeout(() => { popT = null; if (popCtx && popCtx.auto) App.closePop(true); }, 650);
 });
-window.addEventListener('scroll', e => { if (popCtx && popCtx.auto && !pop().hidden && !(e.target instanceof Node && pop().contains(e.target))) App.closePop(true); }, true);
+let popDesde = 0;
+window.addEventListener('scroll', e => { if (popCtx && popCtx.auto && !pop().hidden && Date.now() - popDesde > 250 && !(e.target instanceof Node && pop().contains(e.target))) App.closePop(true); }, true);
 document.addEventListener('mousedown', e => { if (App.popOpen() && !pop().contains(e.target)) App.closePop(false); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
