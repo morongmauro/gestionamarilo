@@ -201,11 +201,9 @@ table.lst tr.clic{transition:background var(--t-fast)}
 .login{gap:0;padding:16px}
 .login:not([hidden]){display:flex}
 .login-brand{width:min(440px,100%);min-height:520px;background:var(--nav-bg);color:var(--nav-ink);border-radius:24px 0 0 24px;padding:40px 40px 36px;display:flex;flex-direction:column;position:relative;overflow:hidden}
-/* Motivo del logo: dos escuadras desplazadas (como las figuras de contorno de la web) */
-.login-brand::before,.login-brand::after{content:"";box-sizing:border-box;position:absolute;width:210px;height:210px;pointer-events:none}
-.login-brand::before{right:-96px;bottom:-40px;border-top:24px solid var(--amarillo);border-left:24px solid var(--amarillo)}
-.login-brand::after{right:-120px;bottom:-64px;border-bottom:24px solid var(--amarillo);border-right:24px solid var(--amarillo)}
+/* Forma amarilla de la marca, en la esquina inferior derecha */
 .login-brand > *{position:relative;z-index:1}
+.login-brand > .lb-forma{position:absolute;z-index:0;right:0;bottom:0;width:190px;height:auto;fill:var(--amarillo);pointer-events:none}
 .login-brand .lb-logo{width:88px;height:80px;display:block}
 .lb-org{margin-top:28px;font-family:var(--font-display);font-weight:700;font-size:15px;color:var(--amarillo)}
 .lb-t{font-family:var(--font-display);font-size:30px;font-weight:800;line-height:1.12;letter-spacing:-.025em;color:#fff;margin-top:30px}
@@ -222,8 +220,7 @@ table.lst tr.clic{transition:background var(--t-fast)}
   .login{flex-direction:column;justify-content:flex-start}
   .login-brand{border-radius:20px 20px 0 0;min-height:0;padding:24px 24px 22px;width:min(440px,100%)}
   .login-brand ul,.login-brand p{display:none}
-  .login-brand::before,.login-brand::after{width:110px;height:110px;border-width:14px}
-  .login-brand::before{right:-20px;bottom:auto;top:20px}.login-brand::after{right:-34px;bottom:auto;top:6px}
+  .login-brand > .lb-forma{width:96px}
   .login-brand .lb-logo{width:60px;height:55px}
   .lb-t{font-size:22px;margin-top:16px}
   .login-card{border-radius:0 0 20px 20px;min-height:0;padding:24px;width:min(440px,100%)}
