@@ -84,6 +84,10 @@
   const inactiva = r => { const fa = window.Fases && Fases.de(r.x.estado); return fa && fa.fuera ? 1 : 0; };
   const sinDatos = r => !inactiva(r) && !r.pl.acts.length && !r.x.caso;
   const dosAnios = r => (r.f && App.Avance ? App.Avance.dosAnios(r.f) : 0);
+  // Captura frente al valor a dos años: lo registrado en la captura de valor del caso (en pesos) y cuánto está verificado
+  const captura = r => { const c = r.x.caso; if (!c || c.moneda === 'USD') return { cap: 0, ver: 0 };
+    return { cap: (c.captado || []).reduce((a, x) => a + (Number(x.valor) || 0), 0), ver: App.Avance ? App.Avance.verificado(c) : 0 }; };
+  const capPct = r => { const meta = dosAnios(r), k = captura(r); return meta > 0 && k.cap > 0 ? Math.round(k.cap / meta * 100) : null; };
   // «Laura Martínez» → «Laura M.»
   const nombreCorto = n => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0].toUpperCase()}.` : p[0] || ''; };
 
@@ -97,6 +101,7 @@
     avance: { t: 'avance', v: r => (r.pl.acts.length ? r.pl.avance : null), dir: -1 },
     fin: { t: 'fecha de fin', v: r => r.pl.fin || null, dir: 1 },
     valor: { t: 'valor a dos años', v: r => dosAnios(r) || r.valor || null, dir: -1 },
+    captura: { t: 'captura a dos años', v: r => { const p = capPct(r); return p != null ? p : captura(r).cap ? 0.001 : null; }, dir: -1 },
     valor10: { t: 'valor a 10 años', v: r => r.valor || null, dir: -1 },
     alertas: { t: 'alertas', v: r => (r.al.length ? r.al[0].sev * 100 + r.al.length : sinDatos(r) ? 0.5 : inactiva(r) ? null : 0), dir: -1 },
   };
@@ -158,6 +163,10 @@
       avance: `<td class="pf-calc" title="Se calcula del cronograma">${av}</td>`,
       fin: `<td class="pf-calc" title="Se calcula del cronograma"><span class="pf-crono">${mini(r)}</span></td>`,
       valor: `<td class="pf-calc" title="Se calcula del caso de negocio (o del Income si no hay caso)">${caso}</td>`,
+      captura: (() => { const k = captura(r), meta = dosAnios(r), pc = capPct(r);
+        const tip = `Capturado ${m(k.cap)}${k.ver ? `, verificado ${m(k.ver)}` : ', nada verificado aún'}${meta ? ` de ${m(meta)} (valor a dos años)` : ''}`;
+        if (!k.cap) return `<td class="pf-calc" title="${meta ? 'Aún no registra valor capturado' : 'Sin valor a dos años en el caso'}"><span class="faint">${meta ? 'Sin captura' : '—'}</span></td>`;
+        return `<td class="pf-calc" title="${esc(tip)}"><a class="pf-cap" href="#/proyectos/${r.p.id}/valor/captura">${pc != null ? `<span class="t"><i style="width:${Math.min(100, pc)}%"></i>${k.ver && meta ? `<u style="width:${Math.min(100, Math.round(k.ver / meta * 100))}%"></u>` : ''}</span>` : ''}<span class="v"><b>${esc(m(k.cap))}</b>${pc != null ? `<small>${pc} %</small>` : ''}</span></a></td>`; })(),
       valor10: `<td class="n">${r.x.caso && r.valor ? `<span class="pf-v10" title="Total de beneficios del caso, todos sus años">${esc(m(r.valor))}</span>` : '<span class="faint">—</span>'}</td>`,
       alertas: `<td class="pf-calc">${al ? `<span class="pf-al ${al.sev >= 3 ? 'crit' : 'warn'}" title="${esc(r.al.map(o => '• ' + o.txt).join('\n'))}">${al.sev >= 3 ? '●' : '▲'} ${esc(cortoAlerta(al.txt))}${r.al.length > 1 ? ` <em>+${r.al.length - 1}</em>` : ''}</span>` : (() => { const av = App.Avance && App.Avance.de(r.p); return av && av.listo ? `<span class="pf-listo" title="Cumple los criterios: confirme el cambio de fase en su ficha">Lista para ${esc(av.sig.corto)}</span>` : inactiva(r) ? '<span class="faint">—</span>' : sinDatos(r) ? '<span class="pf-sd" title="No tiene cronograma ni caso de negocio: no hay con qué medir si va bien">Sin datos</span>' : `<span class="pf-ok" title="Sin alertas en lo que tiene cargado">✓ Al día</span>${!r.x.caso ? '<small class="pf-falta">falta el caso</small>' : !r.pl.acts.length ? '<small class="pf-falta">falta el cronograma</small>' : ''}`; })()}</td>`,
     };
@@ -167,7 +176,7 @@
   const cortoAlerta = t => t.replace(/ en el cronograma$/, '').replace(/^(\d+) actividad(?:es)? atrasadas?$/, (_, n) => n + (n === '1' ? ' atrasada' : ' atrasadas')).replace(/^1 compromiso de comité vencido$/, 'Compromiso vencido').replace(/^Captura (rezagada|por debajo): (\d+)%.*/, 'Captura al $2 %').replace(/^Termina (\d+) días? hábil(es)? después de la fecha meta$/, 'Meta +$1 días').replace(/ de comité vencidos?$/, ' vencido').replace(/^(\d+) actividad(es)? de la ruta crítica en riesgo$/, 'Ruta crítica en riesgo');
   const COLS_PER = ['habilitadores', 'realizadores'];
   // Columnas del Resumen. Las «p:<id>» son columnas del portafolio (atributos de la iniciativa): se editan en la celda.
-  const BASE = [['nombre', 'Iniciativa'], ['fase', 'Fase'], ['habilitadores', 'Habilitadores'], ['realizadores', 'Realizadores'], ['okr', 'OKR'], ['tipo', 'Tipo de valor'], ['ice', 'ICE'], ['avance', 'Avance'], ['fin', 'Cronograma'], ['valor', 'Valor a 2 años'], ['valor10', 'Valor a 10 años'], ['alertas', 'Alertas']];
+  const BASE = [['nombre', 'Iniciativa'], ['fase', 'Fase'], ['habilitadores', 'Habilitadores'], ['realizadores', 'Realizadores'], ['okr', 'OKR'], ['tipo', 'Tipo de valor'], ['ice', 'ICE'], ['avance', 'Avance'], ['fin', 'Cronograma'], ['valor', 'Valor a 2 años'], ['captura', 'Captura a 2 años'], ['valor10', 'Valor a 10 años'], ['alertas', 'Alertas']];
   const POR_DEFECTO = BASE.map(b => b[0]);
   const colsVis = () => { const v = App.S.vistaPf && Array.isArray(App.S.vistaPf.cols) ? App.S.vistaPf.cols : POR_DEFECTO;
     // Una columna nueva del sitio entra sola después de su vecina, salvo que la vista guardada ya la conociera
@@ -234,7 +243,7 @@
       </div>
       ${R.graf && R.modo !== 'riesgos' && R.modo !== 'cargar' ? lentes(rows) : ''}
       ${R.modo === 'cargar' ? viejasHTML() + cargaHTML(vis) : R.modo === 'riesgos' && App.Riesgos ? App.Riesgos.portafolioHTML(vis.map(r => r.p)) : R.modo === 'mapa' ? mapaHTML(visMapa(vis)) : `<section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl">
-        <thead><tr>${colsVis().map(k => ({ nombre: th('nombre', 'Iniciativa'), fase: '<th>Fase</th>', habilitadores: '<th>Habilitadores</th>', realizadores: '<th>Realizadores</th>', okr: th('okr', 'OKR'), tipo: th('tipo', 'Tipo de valor'), ice: th('ice', 'ICE', '', 'n'), avance: th('avance', 'Avance', 'real, ┃ esperado'), fin: th('fin', 'Cronograma', `${+d.hoy.slice(0, 4)} – ${+d.hoy.slice(0, 4) + 1}`), valor: th('valor', 'Valor a 2 años', 'caso de negocio'), valor10: th('valor10', 'Valor a 10 años', '', 'n'), alertas: th('alertas', 'Alertas') })[k] || `<th>${esc(nombreCol(k))}</th>`).join('')}</tr></thead>
+        <thead><tr>${colsVis().map(k => ({ nombre: th('nombre', 'Iniciativa'), fase: '<th>Fase</th>', habilitadores: '<th>Habilitadores</th>', realizadores: '<th>Realizadores</th>', okr: th('okr', 'OKR'), tipo: th('tipo', 'Tipo de valor'), ice: th('ice', 'ICE', '', 'n'), avance: th('avance', 'Avance', 'real, ┃ esperado'), fin: th('fin', 'Cronograma', `${+d.hoy.slice(0, 4)} – ${+d.hoy.slice(0, 4) + 1}`), valor: th('valor', 'Valor a 2 años', 'caso de negocio'), captura: th('captura', 'Captura a 2 años', 'capturado, % del valor a 2 años'), valor10: th('valor10', 'Valor a 10 años', '', 'n'), alertas: th('alertas', 'Alertas') })[k] || `<th>${esc(nombreCol(k))}</th>`).join('')}</tr></thead>
         <tbody>${cuerpo(vis)}${(ejV => ejV.length ? `<tr class="pf-grp pf-grp-ej"><td colspan="${colsVis().length + 1}"><b>Ejemplo</b><small>no suma en los totales ni en el tablero</small></td></tr>${ejV.map(filaHTML).join('')}` : '')(ejs.filter(r => pasaFiltros(r)))}${cuerpo(vis) ? '' : `<tr><td colspan="${colsVis().length + 1}"><div class="t-vacio">${rows.length ? 'Ninguna iniciativa cumple estos filtros.' : fuera ? `Ninguna iniciativa está en el foco DGV. <button class="t-lnk" data-pf="dgv">Ver las ${fuera} iniciativas</button>` : 'Aún no hay iniciativas.'}</div></td></tr>`}${App.canEdit() ? `<tr class="pf-add"><td colspan="${colsVis().length + 1}"><input data-pf-nueva placeholder="+ Nueva iniciativa: escriba el nombre y presione Enter" aria-label="Nueva iniciativa"></td></tr>` : ''}</tbody></table></div>
         <div class="t-pie t-pie-row"><span class="t-tag">${vis.length} de ${rows.length} iniciativas, ordenadas por ${ORDEN[oAct].t}${R.okr != null ? `, OKR «${esc(R.okr || 'sin asignar')}»` : ''}${fuera ? `, <button class="t-lnk" data-pf="dgv">${fuera} archivadas ocultas (fuera del foco DGV)</button>` : ''}</span><span class="t-tag">Clic en un encabezado ordena, clic en un grupo lo pliega</span></div></section>`}`;
     const svg = $('#pfMapa', main); if (svg) dibujarMapa(svg, visMapa(vis), main);
@@ -368,8 +377,8 @@
 
   // Exportar a Excel (.xlsx) lo que se ve en la tabla (con sus filtros)
   function csv(vis) {
-    const C = [['Iniciativa', '', 44], ['Fase', '', 26], ['OKR', '', 30], ['Tipo de valor', '', 22], ['ICE', 'num', 8], ['Avance', 'pct', 10], ['Avance esperado', 'pct', 12], ['Inicio', 'fecha', 13], ['Fin', 'fecha', 13], ['Valor a dos años', 'cop', 18], ['Valor proyectado total', 'cop', 20], ['Estado del caso', '', 16], ['VPN', 'cop', 18], ['TIR', 'pct', 9], ['Alertas', '', 40]];
-    const filas = vis.map(r => [App.projectName(r.p), r.x.estado, r.okrs.join(', '), r.cats.map(App.catLabel).join(', '), r.x.ice ?? '', r.pl.acts.length ? r.pl.avance / 100 : '', r.esp != null ? r.esp / 100 : '', r.pl.ini || '', r.pl.fin || '', Math.round(dosAnios(r)) || '', Math.round(r.valor) || '', r.x.caso ? r.x.caso.estado || 'Borrador' : '', r.f && r.f.vpn != null ? Math.round(r.f.vpn) : '', r.f && r.f.tir != null ? r.f.tir : '', r.al.length ? r.al.map(o => o.txt).join(', ') : sinDatos(r) ? 'Sin datos' : '']);
+    const C = [['Iniciativa', '', 44], ['Fase', '', 26], ['OKR', '', 30], ['Tipo de valor', '', 22], ['ICE', 'num', 8], ['Avance', 'pct', 10], ['Avance esperado', 'pct', 12], ['Inicio', 'fecha', 13], ['Fin', 'fecha', 13], ['Valor a dos años', 'cop', 18], ['Capturado', 'cop', 16], ['Verificado', 'cop', 16], ['Captura sobre valor a dos años', 'pct', 14], ['Valor proyectado total', 'cop', 20], ['Estado del caso', '', 16], ['VPN', 'cop', 18], ['TIR', 'pct', 9], ['Alertas', '', 40]];
+    const filas = vis.map(r => [App.projectName(r.p), r.x.estado, r.okrs.join(', '), r.cats.map(App.catLabel).join(', '), r.x.ice ?? '', r.pl.acts.length ? r.pl.avance / 100 : '', r.esp != null ? r.esp / 100 : '', r.pl.ini || '', r.pl.fin || '', Math.round(dosAnios(r)) || '', Math.round(captura(r).cap) || '', Math.round(captura(r).ver) || '', capPct(r) != null ? capPct(r) / 100 : '', Math.round(r.valor) || '', r.x.caso ? r.x.caso.estado || 'Borrador' : '', r.f && r.f.vpn != null ? Math.round(r.f.vpn) : '', r.f && r.f.tir != null ? r.f.tir : '', r.al.length ? r.al.map(o => o.txt).join(', ') : sinDatos(r) ? 'Sin datos' : '']);
     App.Exportar.xlsx('portafolio-' + App.d.today(), [{ nombre: 'Portafolio', columnas: C.map(([t, tipo, ancho]) => ({ t, tipo, ancho })), filas }]);
   }
 

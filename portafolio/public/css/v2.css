@@ -647,3 +647,13 @@ a.p-nv:hover{border-color:var(--ink)}
 .pf-tbl td.pf-per-c{width:1%;white-space:nowrap;font-size:12.5px}
 .pf-tbl td:has(> .pf-okrs){width:16%;min-width:170px;max-width:240px}
 .pf-okrs{font-weight:500}
+
+/* Portafolio: captura frente al valor a dos años (barra: oscuro = capturado, amarillo = verificado) */
+.pf-cap{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;white-space:nowrap}
+.pf-cap .t{flex:0 0 56px;height:6px;background:var(--sunk);border-radius:3px;position:relative;overflow:hidden}
+.pf-cap .t i,.pf-cap .t u{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.pf-cap .t i{background:var(--ink)}.pf-cap .t u{background:#FFC900;text-decoration:none}
+.pf-cap .v{display:flex;align-items:baseline;gap:6px}
+.pf-cap b{font-size:var(--fs-xs);font-weight:700;font-variant-numeric:tabular-nums}
+.pf-cap small{font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
+a.pf-cap:hover b{text-decoration:underline}
