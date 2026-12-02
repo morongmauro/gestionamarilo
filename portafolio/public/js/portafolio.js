@@ -98,7 +98,7 @@
     okr: { t: 'OKR', v: r => (r.okrs[0] || '').toLowerCase() || null, dir: 1 },
     tipo: { t: 'tipo de valor', v: r => (r.cats[0] ? App.catLabel(r.cats[0]).toLowerCase() : null), dir: 1 },
     ice: { t: 'ICE', v: r => r.x.ice, dir: -1 },
-    avance: { t: 'avance', v: r => (r.pl.acts.length ? r.pl.avance : null), dir: -1 },
+    avance: { t: 'avance', v: r => (App.escalada(r.p) ? 100 : r.pl.acts.length ? r.pl.avance : null), dir: -1 },
     fin: { t: 'fecha de fin', v: r => r.pl.fin || null, dir: 1 },
     valor: { t: 'valor a dos años', v: r => dosAnios(r) || r.valor || null, dir: -1 },
     captura: { t: 'captura a dos años', v: r => { const p = capPct(r); return p != null ? p : captura(r).cap ? 0.001 : null; }, dir: -1 },
@@ -133,7 +133,9 @@
 
   /* ---------- tabla ---------- */
   function mini(r) {
-    const pl = r.pl; if (!pl.ini) return `<span class="faint" title="${esc(App.sinPlan(r.p).largo)}">${inactiva(r) ? '—' : 'Sin cronograma'}</span>`;
+    const pl = r.pl;
+    if (App.escalada(r.p)) return `<span class="pf-oper" title="Implementada en el negocio: el cronograma queda como registro y se sigue por la captura de valor">En operación${(() => { const d = r.p.escala_desde || (pl.fin && pl.fin <= App.d.today() ? pl.fin : ''); return d ? `<small>desde ${esc(App.d.MES3[+d.slice(5, 7) - 1])} ${d.slice(2, 4)}</small>` : ''; })()}</span>`;
+    if (!pl.ini) return `<span class="faint" title="${esc(App.sinPlan(r.p).largo)}">${inactiva(r) ? '—' : 'Sin cronograma'}</span>`;
     const y0 = +App.d.today().slice(0, 4), a = `${y0}-01-01`, b = `${y0 + 1}-12-31`, tot = App.d.diff(a, b);
     const pos = iso => Math.max(0, Math.min(1, App.d.diff(a, iso < a ? a : iso > b ? b : iso) / tot));
     const x0 = pos(pl.ini) * 100, x1 = pos(pl.fin) * 100, hoy = pos(App.d.today()) * 100;
@@ -148,7 +150,7 @@
     const edA = id => { const c = id === 'estado' ? App.estadoCol() : App.S.columns.find(x => x.id === id); return c && App.canEdit() ? ` class="pf-ed" data-pedit="${r.p.id}" data-col="${c.id}" title="Clic para editar"` : ''; };
     const todos = esc(r.cats.map(App.catLabel).join(', '));
     const tipos = r.cats.length ? `<span class="pf-tv" style="--c:var(--cat-${r.cats[0]})" title="${todos}">${esc(App.catLabel(r.cats[0]))}</span>${r.cats.length > 1 ? `<span class="pf-mas2" title="${todos}">+${r.cats.length - 1}</span>` : ''}` : '<span class="faint">—</span>';
-    const av = r.pl.acts.length ? `<span class="pf-av"><span class="t"><i style="width:${r.pl.avance}%"></i>${r.esp != null ? `<u style="left:${r.esp}%" title="Esperado a hoy: ${r.esp} %"></u>` : ''}</span><b>${r.pl.avance} %</b></span>` : '<span class="faint">—</span>';
+    const av = App.escalada(r.p) ? '<span class="pf-impl" title="Fase 3: implementada en el negocio">✓ Implementado</span>' : r.pl.acts.length ? `<span class="pf-av"><span class="t"><i style="width:${r.pl.avance}%"></i>${r.esp != null ? `<u style="left:${r.esp}%" title="Esperado a hoy: ${r.esp} %"></u>` : ''}</span><b>${r.pl.avance} %</b></span>` : '<span class="faint">—</span>';
     const v2 = dosAnios(r);
     const caso = r.x.caso ? `<span class="pf-caso" title="Valor a dos años: beneficios de los dos primeros años del caso${r.valor ? `, total del caso ${esc(m(r.valor))}` : ''}${r.f && r.f.vpn != null && r.f.totalInversion ? `, VPN ${esc(m(r.f.vpn))}` : ''}"><b>${v2 ? esc(m(v2)) : r.valor ? esc(m(r.valor)) : '—'}</b><span class="pill pf-est cl-${App.Caso.estadoColor(r.x.caso.estado)}">${esc(r.x.caso.estado || 'Borrador')}</span> <span class="pf-go">↗</span></span>`
       : r.valor ? `<span class="pf-caso"><b>${esc(m(r.valor))}</b><small class="pf-inc" title="Sin caso de negocio: valor del Income"> Income</small></span>` : '<span class="faint">Sin caso</span>';

@@ -1295,7 +1295,7 @@ async function prepare() {
     const ps = await store.list('projects');
     if (!ps.some(p => p.ejemplo)) {
       const props = { [t.id]: sem.proyecto.nombre };
-      const f2 = ec && (ec.options || []).find(o => Fases.clasificar(o.name) === 2 && /^fase/i.test(o.name)); if (f2) props[ec.id] = f2.name;
+      const f1 = ec && (ec.options || []).find(o => Fases.clasificar(o.name) === 1 && /^fase/i.test(o.name)); if (f1) props[ec.id] = f1.name;
       const dgv = cols.find(c => c.id === 'revision_dgv'); const si = dgv && (dgv.options || []).find(o => /^s[ií]$/i.test(o.name)); if (si) props[dgv.id] = si.name;
       // Solo las columnas que existen; en las listas, solo opciones que existen
       for (const [k, v] of Object.entries(sem.proyecto.props)) {
@@ -1317,6 +1317,14 @@ async function prepare() {
       console.log('Proyecto de ejemplo creado: ' + sem.proyecto.nombre);
     }
     await store.setConfig('migr_ejemplo_v1', true);
+  }
+  // Una sola vez: el proyecto de ejemplo pasa a Fase 1 · Planeación
+  if (!(await store.getConfig('migr_ejemplo_fase1'))) {
+    const cols = await store.getConfig('project_columns') || [];
+    const ec = cols.find(c => c.type === 'select' && /estado|fase/i.test(c.name));
+    const f1 = ec && (ec.options || []).find(o => Fases.clasificar(o.name) === 1 && /^fase/i.test(o.name));
+    if (f1) for (const p of (await store.list('projects')).filter(x => x.ejemplo)) await store.update('projects', p.id, d => ({ ...d, props: { ...(d.props || {}), [ec.id]: f1.name }, updated_at: now() }));
+    await store.setConfig('migr_ejemplo_fase1', true);
   }
   // Foco DGV: desde esta fecha, toda iniciativa nueva cuenta en el foco aunque no tenga marcado «¿Revisión DGV?».
   // Las que ya existían sin SI siguen siendo históricas. No se modifica ninguna iniciativa.

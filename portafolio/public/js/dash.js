@@ -111,18 +111,18 @@
   function senales(d) {
     const hoy = d.hoy, en14 = App.d.add(hoy, 14);
     return d.filas.map(x => {
-      const p = x.p, pl = App.planOf(p.id), out = [];
+      const p = x.p, pl = App.planOf(p.id), out = [], enOp = App.escalada(p); // en Fase 3 el cronograma ya es historia
       const st = estadoDe(x.pc);
       // Si no ha registrado nada no se sabe si capturó: se pide registrar (atención), no se acusa rezago (rojo)
       // La captura se calcula sola desde el escalamiento: ya no hay alertas de ritmo ni de «falta registrar»
       if (false && st) out.push({ sev: st[0] === 'critical' ? 3 : 2, txt: `Captura ${st[0] === 'critical' ? 'rezagada' : 'por debajo'}: ${Math.round(x.pc * 100)}% de lo esperado a la fecha`, href: `#/casos/${p.id}` });
       const masVieja = pl.atrasadas ? Math.max(...pl.acts.filter(a => a.fin && a.fin < hoy && (a.avance || 0) < 100).map(a => App.d.diff(a.fin, hoy))) : 0;
       // Crítico: 5 o más actividades atrasadas, o alguna con más de 30 días de atraso. Lo demás es «Atención».
-      if (pl.atrasadas) out.push({ sev: pl.atrasadas >= 5 || masVieja > 30 ? 3 : 2, txt: `${pl.atrasadas} actividad${pl.atrasadas > 1 ? 'es' : ''} atrasada${pl.atrasadas > 1 ? 's' : ''} en el cronograma`, href: `#/cronograma/${p.id}` });
+      if (!enOp && pl.atrasadas) out.push({ sev: pl.atrasadas >= 5 || masVieja > 30 ? 3 : 2, txt: `${pl.atrasadas} actividad${pl.atrasadas > 1 ? 'es' : ''} atrasada${pl.atrasadas > 1 ? 's' : ''} en el cronograma`, href: `#/cronograma/${p.id}` });
       let riesgoRC = 0;
-      if (pl.acts.length && App.PlanHost) { try { riesgoRC = App.PlanHost.modelo(p.id).summary.rutaCriticaEnRiesgo || 0; } catch (e) { riesgoRC = 0; } }
+      if (!enOp && pl.acts.length && App.PlanHost) { try { riesgoRC = App.PlanHost.modelo(p.id).summary.rutaCriticaEnRiesgo || 0; } catch (e) { riesgoRC = 0; } }
       if (riesgoRC) out.push({ sev: 3, txt: `${riesgoRC} actividad${riesgoRC > 1 ? 'es' : ''} de la ruta crítica en riesgo`, href: `#/cronograma/${p.id}` });
-      if (p.fecha_meta && pl.fin && pl.fin > p.fecha_meta && window.Plan) { const dif = Plan.cal.difHabiles(p.fecha_meta, pl.fin); out.push({ sev: 2, txt: `Termina ${dif} día${dif === 1 ? '' : 's'} hábil${dif === 1 ? '' : 'es'} después de la fecha meta`, href: `#/cronograma/${p.id}` }); }
+      if (!enOp && p.fecha_meta && pl.fin && pl.fin > p.fecha_meta && window.Plan) { const dif = Plan.cal.difHabiles(p.fecha_meta, pl.fin); out.push({ sev: 2, txt: `Termina ${dif} día${dif === 1 ? '' : 's'} hábil${dif === 1 ? '' : 'es'} después de la fecha meta`, href: `#/cronograma/${p.id}` }); }
       if (App.masInd() && x.vpn != null && x.vpn < 0) out.push({ sev: 2, txt: `VPN negativo (${m(x.vpn)})`, href: `#/casos/${p.id}` });
       if (App.Riesgos) out.push(...App.Riesgos.alertas(p));
       const vencidos = App.S.sessions.filter(s => (s.proyectos || []).includes(p.id)).flatMap(s => s.compromisos || []).filter(k => !k.hecho && k.fecha && k.fecha < hoy && (k.texto || '').trim()).length;
