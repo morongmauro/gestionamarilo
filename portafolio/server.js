@@ -736,7 +736,28 @@ route('DELETE', '/api/novedades/:id', 'registro', { inv: true }, async (req, ctx
 
 // ---------- Agente «Pregúntele al portafolio» ----------
 // Responde con Claude sobre los datos que la persona ya puede ver (el navegador manda el resumen de lo suyo).
-// La llave va en la variable ANTHROPIC_API_KEY del servidor; sin ella el agente avisa que no está activado.
+// Dos formas de conectarlo (variable AGENTE_PROVEEDOR en Vercel):
+// - anthropic (por defecto): llave ANTHROPIC_API_KEY de console.anthropic.com.
+// - google: el mismo Claude por Vertex AI de Google Cloud, cobrado en la factura de Google. Necesita
+//   GOOGLE_CLOUD_PROJECT (id del proyecto), GOOGLE_CLOUD_REGION (por defecto global) y
+//   GOOGLE_SERVICE_ACCOUNT_JSON (la clave JSON de la cuenta de servicio con el rol «Vertex AI User»).
+// Sin lo necesario el agente responde que está en desarrollo.
+const agenteProveedor = () => (String(process.env.AGENTE_PROVEEDOR || 'anthropic').trim().toLowerCase() === 'google' ? 'google' : 'anthropic');
+function credencialGoogle() {
+  const v = String(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '').trim(); if (!v) return null;
+  try { return JSON.parse(v.startsWith('{') ? v : Buffer.from(v, 'base64').toString('utf8')); } catch (e) { return null; }
+}
+const proyectoGoogle = () => process.env.GOOGLE_CLOUD_PROJECT || process.env.ANTHROPIC_VERTEX_PROJECT_ID || (credencialGoogle() || {}).project_id || '';
+function clienteAgente() {
+  if (agenteProveedor() === 'google') {
+    const { AnthropicVertex } = require('@anthropic-ai/vertex-sdk'), { GoogleAuth } = require('google-auth-library');
+    const cred = credencialGoogle();
+    return new AnthropicVertex({ projectId: proyectoGoogle(), region: process.env.GOOGLE_CLOUD_REGION || 'global',
+      ...(cred ? { googleAuth: new GoogleAuth({ credentials: cred, scopes: ['https://www.googleapis.com/auth/cloud-platform'] }) } : {}) });
+  }
+  const Anthropic = require('@anthropic-ai/sdk'), C = Anthropic.default || Anthropic;
+  return new C({ apiKey: process.env.ANTHROPIC_API_KEY, ...(process.env.ANTHROPIC_BASE_URL ? { baseURL: process.env.ANTHROPIC_BASE_URL } : {}) });
+}
 const AGENTE_MODELO = process.env.AGENTE_MODELO || 'claude-opus-5-5';
 const usoAgente = new Map(); // freno: 40 preguntas por hora por persona
 const AGENTE_SISTEMA = `Usted es el asistente del Portafolio de Generación de Valor de Amarilo. Responde preguntas sobre las iniciativas, su estado, fase, cronograma, novedades, riesgos, casos de negocio, valor a crear y valor capturado.
@@ -788,10 +809,11 @@ const AGENTE_TOOLS = [{
     required: ['resumen', 'cambios'],
   },
 }];
-// El agente se enciende con la llave y AGENTE_ACTIVO=true en Vercel; mientras tanto responde que está en desarrollo
-const agenteActivo = () => process.env.AGENTE_ACTIVO === 'true' && !!process.env.ANTHROPIC_API_KEY;
+// El agente se enciende con AGENTE_ACTIVO=true y la conexión completa en Vercel; mientras tanto responde que está en desarrollo
+const agenteActivo = () => process.env.AGENTE_ACTIVO === 'true' && (agenteProveedor() === 'google'
+  ? !!proyectoGoogle() && !!(credencialGoogle() || process.env.GOOGLE_APPLICATION_CREDENTIALS)
+  : !!process.env.ANTHROPIC_API_KEY);
 route('POST', '/api/agente', 'admin', async (req, ctx) => {
-  const key = process.env.ANTHROPIC_API_KEY;
   if (!agenteActivo()) return { __stream: async res => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('Estoy **en desarrollo** y pronto estaré listo para responder sus preguntas sobre el portafolio y ayudarle con cambios en los casos de negocio, los cronogramas y el Portafolio. ¡Gracias por la paciencia!'); } };
   const b = ctx.body || {};
   const pregunta = String(b.pregunta || '').trim().slice(0, 2000);
@@ -806,15 +828,16 @@ route('POST', '/api/agente', 'admin', async (req, ctx) => {
   const t = Date.now(), lista = (usoAgente.get(ctx.user.id) || []).filter(x => t - x < 3600e3);
   if (lista.length >= 40) throw new HttpError(429, 'Ha hecho muchas preguntas en la última hora; intente de nuevo en un rato');
   lista.push(t); usoAgente.set(ctx.user.id, lista);
-  const Anthropic = require('@anthropic-ai/sdk'), C = Anthropic.default || Anthropic;
-  const client = new C({ apiKey: key, ...(process.env.ANTHROPIC_BASE_URL ? { baseURL: process.env.ANTHROPIC_BASE_URL } : {}) });
+  const google = agenteProveedor() === 'google', client = clienteAgente();
   const yo = ctx.user;
   const sistema = [{ type: 'text', text: AGENTE_SISTEMA + `\nHoy es ${hoyLocal()}. Quien pregunta: ${yo.name} (administrador).` },
     { type: 'text', text: 'Datos del portafolio que esta persona puede ver:\n' + (contexto || '(sin datos)'), cache_control: { type: 'ephemeral' } }];
   return { __stream: async res => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
     try {
-      const stream = client.beta.messages.stream({ model: AGENTE_MODELO, max_tokens: 8000, tools: AGENTE_TOOLS, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', output_config: { effort: 'low' }, system: sistema, messages });
+      const pedido = { model: AGENTE_MODELO, max_tokens: 8000, tools: AGENTE_TOOLS, output_config: { effort: 'low' }, system: sistema, messages };
+      // En Anthropic, si el modelo se niega, el servidor reintenta con otro; en Google Cloud esa función no existe
+      const stream = google ? client.messages.stream(pedido) : client.beta.messages.stream({ ...pedido, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
       let algo = false;
       stream.on('text', d => { algo = true; res.write(d); });
       const fin = await stream.finalMessage();
@@ -824,8 +847,13 @@ route('POST', '/api/agente', 'admin', async (req, ctx) => {
       else if (fin.stop_reason === 'refusal' && !algo) res.write('No puedo responder esa pregunta. Pruebe a preguntarlo de otra forma, sobre las iniciativas del portafolio.');
       else if (fin.stop_reason === 'max_tokens') res.write('\n\n(La respuesta quedó cortada; pida que continúe.)');
     } catch (e) {
-      console.error('agente', e.status || '', e.message);
-      res.write(e.status === 401 ? '\n\n⚠ La llave del agente no es válida. Revise ANTHROPIC_API_KEY en Vercel.' : '\n\n⚠ El agente no pudo responder ahora. Intente de nuevo en un momento.');
+      console.error('agente', agenteProveedor(), e.status || '', e.message, e.cause ? '· ' + e.cause.message : '');
+      const msg = google
+        ? (e.status === 401 || e.status === 403 ? 'Google Cloud no aceptó la conexión. Revise en Vercel GOOGLE_SERVICE_ACCOUNT_JSON y GOOGLE_CLOUD_PROJECT, y que la cuenta de servicio tenga el rol «Vertex AI User».'
+          : e.status === 404 ? 'El modelo no está activado en ese proyecto de Google Cloud o en esa región. Pida activarlo en Vertex AI (Model Garden).'
+          : /credential|private key|token/i.test(e.message || '') ? 'Google Cloud no aceptó la clave de la cuenta de servicio. Revise que GOOGLE_SERVICE_ACCOUNT_JSON en Vercel tenga la clave vigente y completa.' : 'El agente no pudo responder ahora. Intente de nuevo en un momento.')
+        : (e.status === 401 ? 'La llave del agente no es válida. Revise ANTHROPIC_API_KEY en Vercel.' : 'El agente no pudo responder ahora. Intente de nuevo en un momento.');
+      res.write('\n\n⚠ ' + msg);
     }
     res.end();
   } };
