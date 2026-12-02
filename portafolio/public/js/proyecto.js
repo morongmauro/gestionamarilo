@@ -7,7 +7,7 @@
   const { $, esc } = App;
   // Orden pedido por la Oficina: lo primero al abrir un proyecto es su cronograma; la información general va al final
   // La hoja de cada iniciativa: Valor reúne la captura de valor, los OKR y el ICE
-  const TABS = [['cronograma', 'Cronograma'], ['caso', 'Caso de negocio'], ['riesgos', 'Riesgos'], ['valor', 'Valor'], ['info', 'Información general'], ['comites', 'Comités']];
+  const TABS = [['cronograma', 'Cronograma'], ['caso', 'Caso de negocio'], ['riesgos', 'Riesgos'], ['valor', 'Valor'], ['info', 'Información general']].concat(App.AGENDA ? [['comites', 'Comités']] : []);
   const SUBV = [['captura', 'Captura de valor'], ['okr', 'OKR'], ['ice', 'ICE']];
 
   document.addEventListener('keydown', ev => { if (App.Proyecto && App.Proyecto._teclas) App.Proyecto._teclas(ev); });

@@ -662,3 +662,16 @@ a.pf-cap:hover b{text-decoration:underline}
 .cv-fr{color:var(--muted);font-weight:400}
 .cv-fq{font-size:12.5px;color:var(--muted);margin:6px 0 0}.cv-fq b{color:var(--ink);font-weight:600}
 .cv-tema{font-size:13px;line-height:1.45;margin:10px 0 0;white-space:pre-line}.cv-tema .cv-lbl{display:block;margin-bottom:2px}
+
+/* Calendario de hitos */
+.cv-ev.hito.hecho{--evi:#1E8A5A;opacity:.72}.cv-ev.hito.hecho b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent)}
+.cv-cm.hito.tarde i{background:var(--crit)}.cv-cm.hito.hecho i{background:#1E8A5A}
+.cv-mas{display:block;font-size:11.5px;color:var(--muted);padding:2px 4px}
+.cv-hls{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.cv-hl{display:flex;align-items:flex-start;gap:10px;padding:7px 6px;border-radius:8px;color:inherit;text-decoration:none}
+.cv-hl:hover{background:var(--hover)}
+.cv-hl .f{flex:0 0 52px;font-size:12px;font-weight:600;color:var(--muted);padding-top:1px}
+.cv-hl .t{flex:1;min-width:0}.cv-hl .t b{display:block;font-size:13px;font-weight:500;line-height:1.35}.cv-hl .t small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.cv-hl em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.cv-hl.tarde .f,.cv-hl.tarde em{color:var(--crit)}.cv-hl.hecho em{color:#1E8A5A}
+.cv-hlista .cv-hl{background:var(--card);margin-bottom:4px;padding:10px 12px}

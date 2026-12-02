@@ -111,7 +111,7 @@
     App.S.demo = !!d.demo;
     App.S.almacenamiento = d.almacenamiento;
     App.S.direccion = d.direccion || null; App.S.agenteActivo = !!d.agente;
-    Object.assign(App.S, { me: d.me, org: d.org, columns: d.columns, projects: d.projects, activities: d.activities, sections: d.sections || [], cases: d.cases, sessions: d.sessions, committees: d.committees, people: d.people, novedades: d.novedades || [], tablero: d.tablero || { income_unidad: 1e6 }, vistaPf: d.vistaPf || null, dgvCorte: d.dgvCorte || null, okrs: d.okrs || [] });
+    Object.assign(App.S, { me: d.me, org: d.org, columns: d.columns, projects: d.projects, activities: d.activities, sections: d.sections || [], cases: d.cases, sessions: App.AGENDA ? d.sessions : [], committees: App.AGENDA ? d.committees : [], people: d.people, novedades: d.novedades || [], tablero: d.tablero || { income_unidad: 1e6 }, vistaPf: d.vistaPf || null, dgvCorte: d.dgvCorte || null, okrs: d.okrs || [] });
   }
   App.reload = async () => { try { await loadState(); App.render(); } catch (e) { console.error(e); } };
 
@@ -194,7 +194,7 @@
     pila = pila.slice(-40); guardaPila();
   };
   const secDe = h => { const s = String(h || '').replace(/^#\/?/, '').split('/')[0] || 'proyectos'; return s === 'casos' ? 'valor' : s; };
-  const NOMBRES = { tablero: 'Tablero', proyectos: 'Portafolio', cronograma: 'Cronogramas', casos: 'Valor', valor: 'Valor', riesgos: 'Riesgos', agenda: 'Agenda del comité', historial: 'Historial', usuarios: 'Administración' };
+  const NOMBRES = { tablero: 'Tablero', proyectos: 'Portafolio', cronograma: 'Cronogramas', casos: 'Valor', valor: 'Valor', riesgos: 'Riesgos', agenda: 'Calendario', historial: 'Historial', usuarios: 'Administración' };
   const nombreDe = h => { const p = String(h).replace(/^#\/?/, '').split('/'); const pr = p[0] === 'proyectos' && p[1] && App.byId('projects', decodeURIComponent(p[1])); return pr ? App.projectName(pr) : (NOMBRES[p[0]] || 'la página anterior'); };
   App.volverA = () => {
     const h = location.hash, s = secDe(h), r = h.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -270,7 +270,7 @@
       if (s === snapshot || editing()) return;
       snapshot = s;
       App.S.direccion = d.direccion || null;
-      Object.assign(App.S, { columns: d.columns, projects: d.projects, activities: d.activities, sections: d.sections || [], cases: d.cases, sessions: d.sessions, committees: d.committees, people: d.people, novedades: d.novedades || [], me: d.me, tablero: d.tablero || { income_unidad: 1e6 } });
+      Object.assign(App.S, { columns: d.columns, projects: d.projects, activities: d.activities, sections: d.sections || [], cases: d.cases, sessions: App.AGENDA ? d.sessions : [], committees: App.AGENDA ? d.committees : [], people: d.people, novedades: d.novedades || [], me: d.me, tablero: d.tablero || { income_unidad: 1e6 } });
       if (!App.drawerOpen()) App.render();
     } catch (e) { if (e.status !== 401) live(false); }
   }, 20000);

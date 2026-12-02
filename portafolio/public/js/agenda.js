@@ -37,7 +37,61 @@
   // Decisiones registradas una a una; si el acta solo tiene el texto libre, cada línea cuenta como una decisión
   const decisionesTodas = () => App.S.sessions.flatMap(s => { const reg = (s.decisiones_reg || []).filter(d => (d.texto || '').trim()); return (reg.length ? reg : String(s.decisiones || '').split('\n').map(t => t.replace(/^[-*•\d.)\s]+/, '').trim()).filter(Boolean).map(texto => ({ texto, tipo: 'Decisión', libre: true }))).map(d => ({ d, s })); }).sort((a, b) => (b.d.fecha || b.s.fecha).localeCompare(a.d.fecha || a.s.fecha));
 
+  /* ---------- Calendario de hitos ----------
+     La agenda del comité se maneja en Asana; aquí queda solo la vista de los hitos de los cronogramas
+     de las iniciativas activas. No se crean eventos: cada hito sale de su cronograma. */
+  const activa = p => { const ec = App.estadoCol(), f = window.Fases && Fases.de(ec ? (p.props || {})[ec.id] : ''); return App.enAlcance(p) && !(f && f.fuera) && !(App.esEjemplo && App.esEjemplo(p.id)); };
+  const hitosTodos = () => App.S.activities.filter(a => a.hito && a.fin).map(a => ({ a, p: App.byId('projects', a.project_id) })).filter(x => x.p && activa(x.p));
+  const estHito = (a, hoy) => ((a.avance || 0) >= 100 ? 'hecho' : a.fin < hoy ? 'tarde' : '');
+  const porFecha = (x, y) => x.a.fin.localeCompare(y.a.fin) || App.projectName(x.p).localeCompare(App.projectName(y.p));
+  function hitoEv(x, hoy) {
+    const e = estHito(x.a, hoy);
+    return `<a class="cv-ev hito ${e}" href="#/proyectos/${x.p.id}/cronograma" title="${esc(App.projectName(x.p))}: ${esc(x.a.name || 'Hito')}${e === 'hecho' ? ' (cumplido)' : e === 'tarde' ? ' (atrasado)' : ''}"><b>${esc(x.a.name || 'Hito')}</b><span>${esc(App.projectName(x.p))}</span></a>`;
+  }
+  function hitoFila(x, hoy) {
+    const e = estHito(x.a, hoy);
+    return `<a class="cv-hl ${e}" href="#/proyectos/${x.p.id}/cronograma"><span class="f">${+x.a.fin.slice(8)} ${App.d.MES3[+x.a.fin.slice(5, 7) - 1]}</span><span class="t"><b>${esc(x.a.name || 'Hito')}</b><small>${esc(App.projectName(x.p))}${x.a.responsable ? ' · ' + esc(x.a.responsable) : ''}</small></span>${e === 'tarde' ? '<em>atrasado</em>' : e === 'hecho' ? '<em>cumplido</em>' : ''}</a>`;
+  }
+  function calHitos(main) {
+    const hoy = App.d.today(), [y, m] = mes.split('-').map(Number), H = hitosTodos().sort(porFecha);
+    const delMes = H.filter(x => x.a.fin.startsWith(mes)), tarde = H.filter(x => estHito(x.a, hoy) === 'tarde');
+    const prox = H.filter(x => x.a.fin >= hoy && !estHito(x.a, hoy)), en30 = prox.filter(x => x.a.fin <= App.d.add(hoy, 30));
+    let cuerpo;
+    if (A.view === 'lista') {
+      let cur = '';
+      cuerpo = `<div class="ag-list cv-hlista">${H.length ? H.map(x => { const mm = x.a.fin.slice(0, 7), h = mm !== cur ? `<div class="mes" id="m-${mm}">${App.d.MESES[+mm.slice(5) - 1]} ${mm.slice(0, 4)}</div>` : ''; cur = mm; return h + hitoFila(x, hoy); }).join('') : '<div class="t-card"><div class="t-vacio">Ningún cronograma tiene hitos marcados todavía.</div></div>'}</div>`;
+    } else {
+      const first = `${mes}-01`, gridStart = App.d.add(first, -App.d.dow(first));
+      const dim = new Date(Date.UTC(y, m, 0)).getUTCDate(), weeks = Math.ceil((App.d.dow(first) + dim) / 7);
+      const nd = delMes.some(x => App.d.dow(x.a.fin) > 4) ? 7 : 5;
+      let cells = '';
+      for (let w = 0; w < weeks; w++) for (let k = 0; k < nd; k++) {
+        const d = App.d.add(gridStart, w * 7 + k), hs = H.filter(x => x.a.fin === d);
+        cells += `<div class="cv-d ${d.slice(0, 7) !== mes ? 'out' : ''} ${d === hoy ? 'hoy' : ''}"><div class="dn"><span>${+d.slice(8)}</span></div>${hs.slice(0, 4).map(x => hitoEv(x, hoy)).join('')}${hs.length > 4 ? `<span class="cv-mas">y ${hs.length - 4} más</span>` : ''}</div>`;
+      }
+      const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].slice(0, nd);
+      cuerpo = `<div class="cv-grid"><div><section class="t-card cv-cal" style="--nd:${nd}"><div class="cv-h">${dias.map(d => `<div><span class="l">${d}</span><span class="c">${d.slice(0, 3)}</span></div>`).join('')}</div><div class="cv-b">${cells}</div></section>
+        <div class="cv-ley"><span class="cv-cm hito"><i></i>Por cumplir</span><span class="cv-cm hito tarde"><i></i>Atrasado</span><span class="cv-cm hito hecho"><i></i>Cumplido</span><span class="t-tag">Clic en un hito abre el cronograma de su iniciativa. Los hitos se marcan en cada cronograma.</span></div></div>
+        <aside class="t-card cv-side">${tarde.length ? `<div class="cv-sec"><div class="cv-lbl">Atrasados, ${tarde.length}</div><div class="cv-hls">${tarde.slice(0, 8).map(x => hitoFila(x, hoy)).join('')}</div>${tarde.length > 8 ? `<div class="faint" style="font-size:12px;margin-top:6px">y ${tarde.length - 8} más (vea la lista)</div>` : ''}</div>` : ''}
+          <div class="cv-sec"><div class="cv-lbl">Próximos hitos</div>${prox.length ? `<div class="cv-hls">${prox.slice(0, 10).map(x => hitoFila(x, hoy)).join('')}</div>` : '<div class="faint" style="margin:6px 0">No hay hitos por venir.</div>'}</div></aside></div>`;
+    }
+    main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Calendario de hitos</h1>
+        <div class="kl"><span><b>${delMes.length}</b>hitos en ${App.d.MESES[m - 1]}</span><span><b>${en30.length}</b>en los próximos 30 días</span><span><b class="${tarde.length ? 'r' : ''}">${tarde.length}</b>atrasados</span></div></div>
+      <div class="cv-tabs"><span class="t-tag">Hitos de los cronogramas de las iniciativas activas</span><span class="sp"></span>${A.view === 'mes' ? `<div class="cv-mes"><button class="btn sm" data-nav="-1" aria-label="Mes anterior">‹</button><b>${App.d.MESES[m - 1].replace(/^./, c => c.toUpperCase())} ${y}</b><button class="btn sm" data-nav="1" aria-label="Mes siguiente">›</button>${mes !== hoy.slice(0, 7) ? '<button class="btn ghost sm" data-nav="0">Hoy</button>' : ''}</div>` : ''}
+        <div class="seg"><button data-v="mes" class="${A.view === 'mes' ? 'on' : ''}">Mes</button><button data-v="lista" class="${A.view === 'lista' ? 'on' : ''}">Lista</button></div></div>
+      ${cuerpo}`;
+    if (A.view === 'lista') { const el = $(`#m-${mes}`, main) || $(`[id^="m-${hoy.slice(0, 7)}"]`, main); if (el) el.scrollIntoView({ block: 'start' }); }
+    main.onclick = e => {
+      if (e.target.closest('.burger')) return App.toggleSide();
+      const v = e.target.closest('[data-v]'); if (v) { A.view = v.dataset.v; save(); return App.render(); }
+      const nv = e.target.closest('[data-nav]');
+      if (nv) { const k = +nv.dataset.nav; if (k === 0) mes = hoy.slice(0, 7); else { const d = App.d.toDate(`${mes}-01`); d.setUTCMonth(d.getUTCMonth() + k); mes = App.d.iso(d).slice(0, 7); } return App.render(); }
+    };
+    main.ondblclick = null; main.onchange = null;
+  }
+
   function section(main, params) {
+    if (!App.AGENDA) return calHitos(main);
     if (params && params[0] === 'preparar') return App.Mejoras.preparar(main, params[1]);
     const ro = !App.canEdit(), today = App.d.today(), Y = +today.slice(0, 4);
     const tab = TABS.some(t => t[0] === A.tab) ? A.tab : 'cal';

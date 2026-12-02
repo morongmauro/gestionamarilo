@@ -4,6 +4,7 @@
    ============================================================ */
 'use strict';
 const App = window.App = {
+  AGENDA: false, // agenda del comité: hoy se maneja en Asana (true la vuelve a mostrar; los datos no se borran)
   S: { me: null, org: '', columns: [], projects: [], activities: [], sections: [], cases: [], sessions: [], committees: [], people: [] },
   views: {},
 };

@@ -340,7 +340,7 @@
       ${capturaIniciativas(d)}
       ${paso(3, `Proyectado vs. capturado, ${d.Y}`, 'acumulado mes a mes')}
       <section class="t-card t-pad"><div class="t-lgd"><span><i class="t-sw-l proy"></i>Proyectado</span><span><i class="t-sw-l cap"></i>Capturado</span><span><i class="t-sw-l ver"></i>Verificado</span></div><svg class="t-viz" id="tCurva" height="210" role="img" aria-label="Proyectado contra capturado, acumulado"></svg></section>
-      <div class="t-dos"><div>${paso(4, 'Qué requiere atención', 'lo más grave primero')}${atencion2(sg)}${desactualizado()}</div><div>${paso(5, 'Calendario', 'comités e hitos de los próximos 30 días')}${calendario(d)}</div></div>`;
+      <div class="t-dos"><div>${paso(4, 'Qué requiere atención', 'lo más grave primero')}${atencion2(sg)}${desactualizado()}</div><div>${paso(5, 'Calendario', 'hitos de los próximos 30 días')}${calendario(d)}</div></div>`;
     const draw = () => { const a = $('#tAnios', main), c = $('#tCurva', main); if (a) dibujarAnios(a, d); if (c) dibujarCurva(c, d); };
     draw();
     main.onclick = e => {

@@ -173,7 +173,7 @@
     const ev = App.S.sessions.filter(s => s.fecha >= hoy && s.fecha <= lim && s.estado !== 'Cancelada').map(s => ({ f: s.fecha, t: App.Agenda ? App.Agenda.tituloOf(s) : 'Comité', s: plural((s.proyectos || []).length, 'iniciativa', 'iniciativas') + ' en agenda', k: 'c', href: '#/agenda' }))
       .concat(App.S.activities.filter(a => a.hito && !App.esEjemplo(a.project_id) && (a.fin || '') >= hoy && a.fin <= lim).map(a => { const p = App.byId('projects', a.project_id); return p ? { f: a.fin, t: a.name || 'Hito', s: nom(p), k: 'h', href: ir(p) } : null; }).filter(Boolean))
       .sort((a, b) => a.f.localeCompare(b.f)).slice(0, 5);
-    if (!ev.length) return '<p class="tv-vacio">Sin comités ni hitos en los próximos 30 días.</p>';
+    if (!ev.length) return '<p class="tv-vacio">Sin hitos en los próximos 30 días.</p>';
     return `<div class="tv-ag">${ev.map(e => `<a class="tv-a" href="${e.href}"><span class="d"><b>${+e.f.slice(8)}</b><small>${App.d.MES3[+e.f.slice(5, 7) - 1]}</small></span><span class="t"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></span><em class="${e.k}"><i class="ico ${e.k === 'c' ? 'ico-comite' : 'ico-hito'}"></i>${e.k === 'c' ? 'Comité' : 'Hito'}</em></a>`).join('')}</div>`;
   }
   function novedades(D) {
@@ -222,7 +222,7 @@
       </div>
       <div class="tv-g g2b">
         <section class="tv-p"><div class="tv-t"><h2>¿Cómo vamos en cada OKR?</h2><small>capturado frente a lo proyectado ${Y}</small></div>${okrs(D)}</section>
-        <section class="tv-p"><div class="tv-t"><h2>Próximos 30 días</h2><small>comités e hitos</small><span class="sp"></span><a href="#/agenda">Ver agenda</a></div>${agenda(D)}</section>
+        <section class="tv-p"><div class="tv-t"><h2>Próximos 30 días</h2><small>hitos de los cronogramas</small><span class="sp"></span><a href="#/agenda">Ver calendario</a></div>${agenda(D)}</section>
         <section class="tv-p"><div class="tv-t"><h2>Novedades recientes</h2><small>lo último que contaron los equipos</small></div>${novedades(D)}</section>
       </div>`;
 

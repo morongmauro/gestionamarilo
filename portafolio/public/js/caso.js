@@ -147,8 +147,8 @@
     const est = c.estado || 'Borrador';
     const prox = App.S.sessions.filter(x => x.fecha >= App.d.today() && x.estado !== 'Cancelada').sort((x, y) => (x.fecha + (x.hora_ini || '')).localeCompare(y.fecha + (y.hora_ini || '')))[0] || null;
     const enAgenda = !!(prox && (prox.proyectos || []).includes(pid));
-    const accion = soloAdmin ? '' : ['Borrador', 'Aplazado', 'Rechazado'].includes(est) ? '<button class="btn primary sm" data-c="comite" title="Pasa el caso a «En revisión» y lo agrega a la agenda del próximo comité">Enviar a comité</button>'
-      : est === 'En revisión' ? `<a class="btn sm" href="#/agenda">${enAgenda ? 'En agenda, ' + esc(App.d.fmtShort(prox.fecha)) : 'Ver el comité'}</a>` : '<button class="btn sm" data-tab-c="captado">Registrar captura</button>';
+    const accion = soloAdmin ? '' : ['Borrador', 'Aplazado', 'Rechazado'].includes(est) ? '<button class="btn primary sm" data-c="comite" title="Pasa el caso a «En revisión» para el comité">Enviar a comité</button>'
+      : est === 'En revisión' && App.AGENDA ? `<a class="btn sm" href="#/agenda">${enAgenda ? 'En agenda, ' + esc(App.d.fmtShort(prox.fecha)) : 'Ver el comité'}</a>` : '<button class="btn sm" data-tab-c="captado">Registrar captura</button>';
     el.innerHTML = `<div class="cs-bar">
         <select class="estado-sel cs-est cl-${estadoColor(c.estado)}" data-f="estado" ${soloAdmin ? 'disabled' : ''} title="Estado del caso${soloAdmin ? ': lo cambia un administrador' : ''}">${ESTADOS.map(e => `<option ${e.name === est ? 'selected' : ''}>${e.name}</option>`).join('')}</select>
         <div class="kl" id="cKpi"></div><span class="sp"></span>
