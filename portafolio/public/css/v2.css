@@ -679,3 +679,7 @@ a.pf-cap:hover b{text-decoration:underline}
 /* Portafolio: iniciativas en Fase 3 (implementadas en el negocio) */
 .pf-impl{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);font-weight:600;color:#1E6B47;background:color-mix(in srgb,#1E8A5A 12%,transparent);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .pf-oper{display:flex;flex-direction:column;font-size:var(--fs-xs);font-weight:600;white-space:nowrap}.pf-oper small{font-weight:400;color:var(--muted)}
+
+/* Portafolio: encabezado de la tabla que acompaña al bajar */
+.pf-tbl thead th{position:relative;z-index:3;will-change:transform}
+.pf-tbl thead.pegado th{background:var(--card);box-shadow:0 1px 0 var(--line),0 6px 10px -8px rgba(22,11,41,.25)}

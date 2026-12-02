@@ -424,4 +424,17 @@
   }
   const setModo = v => { R.modo = v; guardar(); };
   App.Portafolio = { render, lentesTablero, filtrar, filtrarFase, setModo };
+
+  // Al bajar por el Portafolio, el encabezado de la tabla se queda arriba (se desplaza con la página, sin otra barra)
+  function fijarEncabezado() {
+    const t = document.querySelector('#main .pf-tbl'), h = t && t.tHead; if (!h) return;
+    const z = parseFloat(getComputedStyle(document.getElementById('main')).zoom) || 1;
+    const r = t.getBoundingClientRect(), hh = h.getBoundingClientRect().height;
+    const d = Math.max(0, Math.min(-r.top, r.height - hh * 2)) / z;
+    h.querySelectorAll('th').forEach(th => { th.style.transform = d ? `translateY(${d}px)` : ''; });
+    h.classList.toggle('pegado', d > 0);
+  }
+  window.addEventListener('scroll', fijarEncabezado, { passive: true });
+  window.addEventListener('resize', fijarEncabezado);
+  App.Portafolio = Object.assign(App.Portafolio || {}, { fijarEncabezado });
 })();

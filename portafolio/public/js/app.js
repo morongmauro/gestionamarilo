@@ -168,6 +168,7 @@
     const keep = window.scrollY;
     if (sec === 'proyectos' && params[0]) App.Proyecto.render(main, params);
     else (App.views[sec] || App.views.proyectos).render(main, params);
+    if (App.Portafolio && App.Portafolio.fijarEncabezado) requestAnimationFrame(App.Portafolio.fijarEncabezado); // encabezado del Portafolio en su lugar tras redibujar
     window.scrollTo(0, keep);
     const va = App.volverA && App.volverA();
     if (va) { const l = `<a class="volver" href="${App.esc(va.href)}" data-volver title="Regresar a donde estaba">‹ ${App.esc(va.nombre)}</a>`; const nav = main.querySelector('.ph-nav'); if (nav) { const bc = nav.querySelector('.ph-bc'); bc ? bc.insertAdjacentHTML('beforebegin', l + '<span class="ph-bc2">·</span>') : nav.insertAdjacentHTML('afterbegin', l); } else main.insertAdjacentHTML('afterbegin', `<div class="volver-f">${l}</div>`); }
