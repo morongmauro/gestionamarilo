@@ -97,15 +97,12 @@
     const weeks = Math.ceil((App.d.dow(first) + dim) / 7);
     const finDe = ses.some(s => s.fecha.startsWith(mes) && App.d.dow(s.fecha) > 4);
     const nd = finDe ? 7 : 5;
-    const hitos = App.S.activities.filter(a => a.hito && a.fin && a.fin.startsWith(mes) && (a.avance || 0) < 100);
     let cells = '';
     for (let w = 0; w < weeks; w++) for (let k = 0; k < nd; k++) {
       const d = App.d.add(gridStart, w * 7 + k);
       const evs = ses.filter(s => s.fecha === d).sort(byDate);
-      const hs = hitos.filter(a => a.fin === d);
       cells += `<div class="cv-d ${d.slice(0, 7) !== mes ? 'out' : ''} ${d === today ? 'hoy' : ''}" data-day="${d}"><div class="dn"><span>${+d.slice(8)}</span>${ro ? '' : `<button class="add" data-new="${d}" title="Nueva sesión este día" aria-label="Nueva sesión">+</button>`}</div>
-        ${evs.map(s => { const n = (s.proyectos || []).length; return `<button class="cv-ev ${sig && s.id === sig.id ? 'sig' : ''} ${s.estado === 'Cancelada' ? 'cancel' : ''}" data-ses="${s.id}" style="--ev:var(--c-${colorOf(s)});--evi:var(--c-${colorOf(s)}-i)" title="${esc(tituloOf(s))}"><b>${esc(tituloOf(s))}</b><span>${s.hora_ini ? esc(s.hora_ini) + ', ' : ''}${n ? `${n} ${n === 1 ? 'iniciativa' : 'iniciativas'}` : esc(s.estado || 'Programada')}</span></button>`; }).join('')}
-        ${hs.map(a => { const p = App.byId('projects', a.project_id); return `<a class="cv-ev hito ${a.fin < today ? 'tarde' : ''}" href="#/cronograma/${a.project_id}" title="Hito del cronograma"><b>Hito, ${esc(a.name)}</b><span>${p ? esc(App.projectName(p)) : ''}</span></a>`; }).join('')}</div>`;
+        ${evs.map(s => { const n = (s.proyectos || []).length; return `<button class="cv-ev ${sig && s.id === sig.id ? 'sig' : ''} ${s.estado === 'Cancelada' ? 'cancel' : ''}" data-ses="${s.id}" style="--ev:var(--c-${colorOf(s)});--evi:var(--c-${colorOf(s)}-i)" title="${esc(tituloOf(s))}"><b>${esc(tituloOf(s))}</b><span>${s.hora_ini ? esc(s.hora_ini) + ', ' : ''}${n ? `${n} ${n === 1 ? 'iniciativa' : 'iniciativas'}` : esc(s.estado || 'Programada')}</span></button>`; }).join('')}</div>`;
     }
     const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].slice(0, nd);
     return `<section class="t-card cv-cal" style="--nd:${nd}"><div class="cv-h">${dias.map(d => `<div><span class="l">${d}</span><span class="c">${d.slice(0, 3)}</span></div>`).join('')}</div><div class="cv-b">${cells}</div></section>`;
@@ -117,9 +114,8 @@
   function leyendaComites(ro, today) {
     const counts = id => App.S.sessions.filter(s => (s.comite_id || '_') === id && s.fecha >= today && s.estado !== 'Cancelada').length;
     return `<div class="cv-ley"><span class="t-tag">Comités (clic para mostrar u ocultar):</span>
-      ${App.S.committees.map(c => `<span class="cv-cm ${A.hidden.includes(c.id) ? 'off' : ''}" data-cm="${c.id}" role="button" aria-pressed="${!A.hidden.includes(c.id)}"><i style="background:var(--c-${c.color || 'gris'}-i)"></i>${esc(c.name)}${counts(c.id) ? ` <small>${counts(c.id)}</small>` : ''}${ro ? '' : `<button class="more" data-cm-ed="${c.id}" title="Editar comité" aria-label="Editar comité">···</button>`}</span>`).join('')}
+      ${App.S.committees.map(c => `<span class="cv-cm ${A.hidden.includes(c.id) ? 'off' : ''}" data-cm="${c.id}" role="button" aria-pressed="${!A.hidden.includes(c.id)}"><i style="background:var(--c-${c.color || 'gris'}-i)"></i>${esc(c.name)}${c.frecuencia ? `<span class="cv-fr">${esc(c.frecuencia.toLowerCase())}</span>` : ''}${counts(c.id) ? ` <small>${counts(c.id)}</small>` : ''}${ro ? '' : `<button class="more" data-cm-ed="${c.id}" title="Editar comité" aria-label="Editar comité">···</button>`}</span>`).join('')}
       ${App.S.sessions.some(s => !s.comite_id) ? `<span class="cv-cm ${A.hidden.includes('_') ? 'off' : ''}" data-cm="_" role="button"><i style="background:var(--c-gris-i)"></i>Sin comité</span>` : ''}
-      <span class="cv-cm hito"><i></i>Hitos de los cronogramas</span>
       ${ro ? '' : '<button class="t-lnk" data-cm-new="1">+ Comité</button>'}</div>`;
   }
   function panelSesion(s, abiertos, today, ro) {
@@ -132,6 +128,8 @@
       <div class="cv-sec"><div class="cv-lbl">Próxima sesión${s.fecha === today ? ', hoy' : ''}</div>
         <h3 class="cv-tit"><a data-ses="${s.id}" href="javascript:void 0">${esc(tituloOf(s))}, ${dia} ${+s.fecha.slice(8)} ${App.d.MES3[+s.fecha.slice(5, 7) - 1]}</a></h3>
         <div class="cv-meta">${[s.hora_ini ? esc(s.hora_ini) + (s.hora_fin ? ' – ' + esc(s.hora_fin) : '') : '', s.lugar ? esc(s.lugar) : '', s.enlace && /^https?:\/\//i.test(s.enlace) ? `<a href="${esc(s.enlace)}" target="_blank" rel="noopener">Enlace de la reunión ↗</a>` : '', c ? esc(c.name) : ''].filter(Boolean).join(', ') || '<span class="faint">Sin hora ni lugar todavía</span>'}</div>
+        <div class="cv-fq">${c ? (c.frecuencia ? `Se reúne: <b>${esc(c.frecuencia)}</b>` : `Frecuencia por definir${ro ? '' : ` · <button class="t-lnk" data-cm-ed="${c.id}">definir cada cuánto se reúne</button>`}`) : ''}</div>
+        ${s.temas ? `<div class="cv-tema"><span class="cv-lbl">Tema</span>${esc(s.temas)}</div>` : ''}
         <div class="cv-acc"><a class="btn sm" href="#/agenda/preparar/${s.id}">Preparar presentación</a><a class="btn sm" href="/api/sesiones/${s.id}/ics" download title="Agregar a Outlook">.ics</a><button class="btn sm" data-ses="${s.id}">Acta</button></div></div>
       <div class="cv-sec"><div class="cv-lbl">Agenda, ${ps.length} ${ps.length === 1 ? 'iniciativa' : 'iniciativas'}</div>
         ${ps.length ? `<ol class="cv-ag">${ps.map((p, i) => { const mo = motivo(p), r = responsableDe(p); return `<li data-goproj="${p.id}" title="Abrir la iniciativa"><span class="n">${i + 1}</span><span class="t"><b>${esc(App.projectName(p))}</b><small>${r ? `<span class="pf-per"><i class="cl-${App.colorPersona(r)}"></i>${esc(iniciales(r))}</span>` : '<span class="faint">sin responsable</span>'}</small></span><span class="pill cl-${mo.cl}">${esc(mo.t)}</span><span class="go" aria-hidden="true">›</span></li>`; }).join('')}</ol>` : '<div class="faint" style="margin:6px 0">Aún no hay iniciativas en la agenda.</div>'}

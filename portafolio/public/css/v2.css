@@ -657,3 +657,8 @@ a.p-nv:hover{border-color:var(--ink)}
 .pf-cap b{font-size:var(--fs-xs);font-weight:700;font-variant-numeric:tabular-nums}
 .pf-cap small{font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
 a.pf-cap:hover b{text-decoration:underline}
+
+/* Agenda: cada cuánto se reúne el comité y el tema de la sesión */
+.cv-fr{color:var(--muted);font-weight:400}
+.cv-fq{font-size:12.5px;color:var(--muted);margin:6px 0 0}.cv-fq b{color:var(--ink);font-weight:600}
+.cv-tema{font-size:13px;line-height:1.45;margin:10px 0 0;white-space:pre-line}.cv-tema .cv-lbl{display:block;margin-bottom:2px}

@@ -1255,6 +1255,19 @@ async function prepare() {
     }
     await store.setConfig('migr_crono_nueva_sas_v1', true);
   }
+  // Una sola vez: la primera sesión del comité de valor, el 11 de diciembre de 2026 (si aún no hay una ese día).
+  // Va en el comité cuyo nombre diga «valor»; si no existe, se crea «Comité de Generación de Valor» (se puede renombrar o editar su frecuencia).
+  if (!(await store.getConfig('migr_sesion_2026_12_11_v1'))) {
+    const ya = (await store.list('sessions')).some(s => s.fecha === '2026-12-11');
+    if (!ya) {
+      let cm = (await store.list('committees')).find(c => /valor/i.test(c.name || ''));
+      if (!cm) { cm = { id: newId(), name: 'Comité de Generación de Valor', color: 'amarillo', frecuencia: '', descripcion: '', integrantes: '', created_at: now(), updated_at: now() }; await store.insert('committees', cm); }
+      const tema = 'Resumen 2026 y site Generación de Valor';
+      await store.insert('sessions', { id: newId(), comite_id: cm.id, titulo: tema, fecha: '2026-12-11', hora_ini: '', hora_fin: '', estado: 'Programada', lugar: '', enlace: '', proyectos: [], temas: tema, asistentes: '', decisiones: '', compromisos: [], created_at: now(), updated_at: now(), updated_by_name: 'Sistema' });
+      console.log('Agenda: sesión del 11 de diciembre programada');
+    }
+    await store.setConfig('migr_sesion_2026_12_11_v1', true);
+  }
   // Migración (una sola vez): los roles quedan en Administrador, Invitado editor e Invitado visualizador.
   // Quien era Editor pasa a Invitado editor y quien era Lector a Invitado visualizador, sin iniciativas: un administrador les asigna las suyas.
   if (!(await store.getConfig('migr_roles_v2'))) {
