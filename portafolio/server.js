@@ -1326,6 +1326,35 @@ async function prepare() {
     if (f1) for (const p of (await store.list('projects')).filter(x => x.ejemplo)) await store.update('projects', p.id, d => ({ ...d, props: { ...(d.props || {}), [ec.id]: f1.name }, updated_at: now() }));
     await store.setConfig('migr_ejemplo_fase1', true);
   }
+  // Una sola vez (pedido de la Oficina de Valor): riesgos sugeridos para las iniciativas en Fase 1 y 2 cuyos habilitadores
+  // son, al tiempo, Mauro Morón y Daniel Moreno. Quedan abiertos y marcados como sugeridos, con una acción a 30 días, para revisarlos.
+  if (!(await store.getConfig('migr_riesgos_mauro_daniel_v1'))) {
+    const RR = require('./public/js/riesgos-reglas');
+    const cols = await projectColumns(), ec = cols.find(c => c.type === 'select' && /estado|fase/i.test(c.name)), tc = cols.find(c => c.type === 'title');
+    const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const nombres = v => (Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map(x => norm(x && typeof x === 'object' ? x.name || x.nombre || '' : x));
+    const hoy = hoyLocal(), mas30 = new Date(Date.parse(hoy + 'T12:00:00Z') + 30 * 864e5).toISOString().slice(0, 10);
+    const acts = await store.list('activities'), casos = await store.list('cases');
+    let n = 0, ini = 0;
+    for (const p of await store.list('projects')) {
+      if (p.ejemplo) continue;
+      const hab = nombres((p.props || {}).habilitadores);
+      if (!(hab.some(h => h.includes('mauro') && h.includes('moron')) && hab.some(h => h.includes('daniel') && h.includes('moreno')))) continue;
+      const fase = Fases.clasificar(ec ? (p.props || {})[ec.id] || '' : '');
+      if (fase !== 1 && fase !== 2) continue;
+      const pa = acts.filter(a => a.project_id === p.id), c = casos.find(k => k.project_id === p.id), actuales = Array.isArray(p.riesgos) ? p.riesgos : [];
+      const sug = RR.sugerir({ fase, texto: [tc ? (p.props || {})[tc.id] : '', p.frase || '', p.area || ''].join(' '), conCaso: !!c, casoEstado: c && c.estado,
+        nActs: pa.length, atrasadas: pa.filter(a => a.fin && a.fin < hoy && (a.avance || 0) < 100).length, existentes: actuales.map(r => r.titulo) });
+      if (!sug.length) continue;
+      const r0 = [].concat((p.props || {}).habilitadores || []).find(x => typeof x === 'string' && x.trim()) || '';
+      const nuevos = sug.map(s => RR.armar(s, { id: newId(), accionId: newId(), hoy, mas30, responsable: r0 }));
+      await store.update('projects', p.id, d => ({ ...d, riesgos: (Array.isArray(d.riesgos) ? d.riesgos : []).concat(nuevos), updated_at: now(), updated_by_name: 'Sistema' }));
+      await store.insert('historial', { id: newId(), created_at: now(), user_id: 'sistema', user_name: 'Sistema', accion: 'agregó riesgos sugeridos a', coll: 'projects', record_id: p.id, nombre: `${tc ? (p.props || {})[tc.id] || 'Iniciativa' : 'Iniciativa'}: ${nuevos.length} riesgos (habilitadores Mauro Morón y Daniel Moreno)`, campos: ['riesgos'] });
+      n += nuevos.length; ini++;
+    }
+    if (n) console.log(`Riesgos sugeridos: ${n} en ${ini} iniciativas de Mauro Morón y Daniel Moreno`);
+    await store.setConfig('migr_riesgos_mauro_daniel_v1', true);
+  }
   // Foco DGV: desde esta fecha, toda iniciativa nueva cuenta en el foco aunque no tenga marcado «¿Revisión DGV?».
   // Las que ya existían sin SI siguen siendo históricas. No se modifica ninguna iniciativa.
   if (!(await store.getConfig('dgv_corte'))) await store.setConfig('dgv_corte', now());
