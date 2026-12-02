@@ -49,6 +49,79 @@
     return { n: l.length, criticos: l.filter(r => actual(r) >= 15).length, altos: l.filter(r => actual(r) >= 10 && actual(r) < 15).length, sinEvaluar: l.filter(r => !val(r.p, r.i)).length, vencidas: l.reduce((a, r) => a + vencidas(r).length, 0) };
   }
 
+  /* ---------- Riesgos sugeridos según la fase y el tema de cada iniciativa ----------
+     Para las iniciativas en planeación (Fase 1) y ejecución (Fase 2). Salen de su fase, de lo que dice su nombre
+     y su frase, de su caso y de su cronograma. Son una propuesta: nada se agrega hasta que alguien lo acepta. */
+  const TEMAS = [
+    [/oracle|erp|sap\b|m[oó]dulo|plataforma|software|sistema|aplicativo|integraci|portal|digital|automatiz/i, 'tecnologia', 'La integración con los sistemas actuales se demora o no funciona como se espera', 3, 4, 'Hacer una prueba de integración temprana con TI y definir un plan B si falla'],
+    [/\bia\b|\bai\b|inteligencia artificial|modelo|datos|data|anal[ií]tica|predic/i, 'tecnologia', 'Los datos no tienen la calidad o el volumen que el modelo necesita', 3, 4, 'Revisar calidad y disponibilidad de los datos antes de construir el modelo'],
+    [/\bia\b|\bai\b|datos personales|cliente|cartera|cobranza|contact/i, 'regulatorio', 'Uso de datos personales sin cumplir Habeas Data o la política de seguridad de la información', 2, 4, 'Validar con Jurídico y Seguridad de la información el tratamiento de datos'],
+    [/negociaci|proveedor|compras|precio|sourcing|contrat|licitaci/i, 'ejecucion', 'Los proveedores no aceptan las condiciones negociadas o no las cumplen', 3, 3, 'Negociar con al menos dos proveedores por categoría y dejar acuerdos firmados'],
+    [/sociedad|\bsas\b|jur[ií]dic|legal|norma|tribut|fiscal|niif|licencia|permiso|regulator/i, 'regulatorio', 'Trámites legales, tributarios o de registro se demoran más de lo previsto', 3, 4, 'Armar con Jurídico y Tributaria el calendario de trámites con holgura'],
+    [/obra|construc|costos generales|planeaci[oó]n de los costos|est[aá]ndar/i, 'adopcion', 'Las obras no adoptan el nuevo estándar y siguen trabajando como antes', 3, 3, 'Acordar con gerentes de obra un piloto y medir su uso cada mes'],
+    [/cliente|comprador|cartera|cobranza|venta|atenci[oó]n|experiencia/i, 'reputacion', 'El cambio afecta la experiencia de los clientes y aumentan las quejas', 2, 3, 'Probar con un grupo pequeño de clientes y medir quejas antes de ampliar'],
+    [/energ[ií]a|solar|sostenib|ambient/i, 'regulatorio', 'Permisos de la red o de la copropiedad se demoran', 3, 3, 'Iniciar los permisos en paralelo con el diseño'],
+  ];
+  function fasePlan(p) { const ec = App.estadoCol(); return window.Fases && ec ? Fases.clasificar(((p.props || {})[ec.id]) || '') : null; }
+  function sugerencias(p) {
+    const f = fasePlan(p); if (f !== 1 && f !== 2) return [];
+    const texto = [App.projectName(p), p.frase || '', p.area || ''].join(' ');
+    const caso = App.caseOf(p.id), pl = App.planOf(p.id), out = [];
+    const add = (categoria, titulo, pp, ii, accion) => out.push({ categoria, titulo, p: pp, i: ii, accion });
+    if (f === 1) {
+      if (!caso) add('financiero', 'Sin caso de negocio, el comité no tiene con qué aprobar la iniciativa', 4, 4, 'Armar el caso de negocio con beneficios, inversión y supuestos');
+      else if ((caso.estado || 'Borrador') !== 'Aprobado') add('financiero', 'Los beneficios del caso no están sustentados con datos y el comité no lo aprueba', 3, 4, 'Validar los supuestos clave del caso con Finanzas antes del comité');
+      add('adopcion', 'El alcance cambia durante la planeación por falta de un patrocinador que decida', 3, 3, 'Confirmar el patrocinador y dejar el alcance acordado por escrito');
+      if (!pl.acts.length) add('ejecucion', 'Sin cronograma, el arranque se demora y no se ve el avance', 4, 3, 'Cargar el cronograma con fechas y responsables');
+    } else {
+      if (pl.atrasadas) add('ejecucion', `El cronograma ya tiene ${pl.atrasadas} actividad${pl.atrasadas === 1 ? '' : 'es'} atrasada${pl.atrasadas === 1 ? '' : 's'}: la salida en vivo puede correrse`, pl.atrasadas >= 5 ? 5 : 4, 4, 'Replanear con el equipo las actividades atrasadas y la ruta crítica');
+      add('adopcion', 'Los usuarios del piloto no adoptan la solución y los resultados no se pueden validar', 3, 4, 'Definir indicadores de éxito del piloto y revisarlos cada semana con los usuarios');
+      add('financiero', 'El valor del piloto resulta menor al proyectado en el caso', 3, 4, 'Medir el valor del piloto mes a mes y compararlo con el caso');
+    }
+    TEMAS.forEach(([re, c, t, pp, ii, a]) => { if (re.test(texto) && !out.some(o => o.titulo === t)) add(c, t, pp, ii, a); });
+    if (!out.some(o => o.categoria === 'ejecucion')) add('ejecucion', 'El equipo no tiene tiempo suficiente porque comparte la iniciativa con su operación diaria', 3, 3, 'Asignar dedicación y un responsable por frente de trabajo');
+    const ya = new Set(lista(p).map(r => String(r.titulo || '').trim().toLowerCase()));
+    return out.filter(o => !ya.has(o.titulo.toLowerCase())).slice(0, 6);
+  }
+  // Un riesgo sugerido, listo para guardar (evaluado antes de mitigar, con una acción a 30 días y el responsable de la iniciativa)
+  function armar(p, s) {
+    const v = p.props || {}, resp = [].concat(v.habilitadores || [], v.realizadores || []).filter(Boolean)[0] || '';
+    return { id: App.uid(), titulo: s.titulo, categoria: s.categoria, p: s.p, i: s.i, rp: 0, ri: 0, respuesta: 'mitigar', estado: 'Abierto', creado: hoy(), sugerido: true,
+      acciones: [{ id: App.uid(), texto: s.accion, responsable: resp, fecha: App.d.add(hoy(), 30), hecha: false }] };
+  }
+  async function agregarSugeridos(pid, cuales) {
+    const p = App.byId('projects', pid); if (!p) return 0;
+    const nuevos = cuales.map(s => armar(p, s));
+    if (nuevos.length) await App.patch('projects', pid, { riesgos: lista(p).concat(nuevos) });
+    return nuevos.length;
+  }
+  function sugeridosHTML(p, ro) {
+    const l = ro ? [] : sugerencias(p); if (!l.length) return '';
+    return `<section class="t-card t-pad rk-sug"><div class="rk-sug-h"><div><b>Riesgos sugeridos para esta iniciativa</b><span>Según su fase (${fasePlan(p) === 1 ? 'planeación' : 'ejecución'}), su tema, su caso y su cronograma. Revise y agregue los que apliquen; después puede ajustarlos.</span></div><button class="btn primary sm" data-rk-sug-todos>Agregar los ${l.length}</button></div>
+      <ul>${l.map((s, k) => `<li><span class="rk-cat">${esc(catLabel(s.categoria))}</span><span class="t">${esc(s.titulo)}<small>Acción: ${esc(s.accion)}</small></span>${badge(val(s.p, s.i))}<button class="btn sm" data-rk-sug="${k}">Agregar</button></li>`).join('')}</ul></section>`;
+  }
+  // Para todo el portafolio: las iniciativas en Fase 1 y 2 que aún no tienen riesgos
+  function proponerTodos(anchor) {
+    const ps = App.projectsSorted().filter(p => App.enAlcance(p) && !App.esEjemplo(p) && [1, 2].includes(fasePlan(p)) && !lista(p).filter(activo).length);
+    const items = ps.map(p => ({ p, l: sugerencias(p) })).filter(z => z.l.length);
+    if (!items.length) return App.toast('Todas las iniciativas en planeación y ejecución ya tienen riesgos');
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="login-card rk-prop"><h1>Riesgos sugeridos</h1><p>${items.length} iniciativa${items.length === 1 ? '' : 's'} en planeación o ejecución sin riesgos. Desmarque lo que no aplique y agregue el resto: quedan abiertos, evaluados antes de mitigar y con una acción a 30 días.</p>
+      <div class="rk-prop-l">${items.map((z, a) => `<div class="rk-prop-p"><b>${esc(App.projectName(z.p))}</b> <span class="faint">${fasePlan(z.p) === 1 ? 'Fase 1' : 'Fase 2'}</span>${z.l.map((s, b) => `<label><input type="checkbox" data-rk-pr="${a}:${b}" checked><span class="rk-cat">${esc(catLabel(s.categoria))}</span>${esc(s.titulo)}</label>`).join('')}</div>`).join('')}</div>
+      <div class="rk-prop-b"><button class="btn" data-rk-pr-x>Cancelar</button><button class="btn primary" data-rk-pr-ok>Agregar los marcados</button></div></div>`;
+    document.body.appendChild(bg);
+    const cerrar = () => { bg.remove(); document.removeEventListener('keydown', esc1); window.removeEventListener('hashchange', cerrar); };
+    const esc1 = e => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('keydown', esc1); window.addEventListener('hashchange', cerrar);
+    bg.onclick = e => {
+      if (e.target === bg || e.target.closest('[data-rk-pr-x]')) return cerrar();
+      if (!e.target.closest('[data-rk-pr-ok]')) return;
+      const marc = [...bg.querySelectorAll('[data-rk-pr]:checked')].map(i => i.dataset.rkPr.split(':').map(Number));
+      App.guard(async () => { let n = 0; for (const [a, z] of items.entries()) { const cuales = marc.filter(m => m[0] === a).map(m => z.l[m[1]]); n += await agregarSugeridos(z.p.id, cuales); }
+        cerrar(); App.toast(`Se agregaron ${n} riesgos en ${new Set(marc.map(m => m[0])).size} iniciativas`); App.render(); });
+    };
+  }
+
   /* ---------- pestaña de la iniciativa ---------- */
   const S = { sel: null, modo: 'antes' };
   function render(box, pid) {
@@ -100,6 +173,7 @@
     box.innerHTML = `<div class="rk-bar vl-bar">
         <span class="kl"><span><b>${R.n}</b>riesgos activos</span><span title="Nivel actual: después de mitigar si ya se evaluó"><b class="${R.criticos ? 'r' : ''}">${R.criticos}</b>críticos hoy</span><span><b class="${R.vencidas ? 'r' : ''}">${R.vencidas}</b>acciones vencidas</span>${R.sinEvaluar ? `<span><b>${R.sinEvaluar}</b>sin evaluar</span>` : ''}</span><span class="sp"></span>
         <div class="seg" title="Qué puntos se ven en la matriz">${[['antes', 'Antes de mitigar'], ['despues', 'Después'], ['ambos', 'Ambos']].map(([k, l]) => `<button data-rk-modo="${k}" class="${S.modo === k ? 'on' : ''}">${l}</button>`).join('')}</div>${ro ? '' : '<button class="btn primary sm" data-rk="nuevo">+ Riesgo</button>'}</div>
+      ${sugeridosHTML(p, ro)}
       <div class="rk-grid"><section class="t-card t-pad"><div class="rk-tt">${r && !ro ? `Haga clic en una celda para evaluar <b>${codigo(p, r)}</b> ${S.modo === 'despues' ? 'después de mitigar' : 'antes de mitigar'}` : 'Matriz de riesgos'}</div>${matriz}
         <div class="rk-ley"><span><i class="rk-dot inh"></i>antes de mitigar</span><span><i class="rk-dot res"></i>después (residual)</span></div></section>${detalle}</div>
       ${tabla}<datalist id="rkPersonas">${(App.S.people || []).map(u => `<option value="${esc(u.name)}">`).join('')}</datalist>`;
@@ -111,6 +185,9 @@
       const md = t.closest('[data-rk-modo]'); if (md) { S.modo = md.dataset.rkModo; return render(box, pid); }
       const sl = t.closest('[data-rk-sel]'); if (sl && !t.closest('[data-rk-celda]') || sl && t.classList.contains('rk-dot')) { S.sel = sl.dataset.rkSel; if (S.modo === 'ambos') S.modo = 'antes'; return render(box, pid); }
       if (ro) return;
+      const sg = t.closest('[data-rk-sug], [data-rk-sug-todos]');
+      if (sg) { const l = sugerencias(App.byId('projects', pid)), cuales = sg.dataset.rkSug != null ? [l[+sg.dataset.rkSug]].filter(Boolean) : l;
+        return App.guard(async () => { const n = await agregarSugeridos(pid, cuales); App.toast(n === 1 ? 'Riesgo agregado' : `Se agregaron ${n} riesgos`); S.sel = null; render(box, pid); }); }
       const cel = t.closest('[data-rk-celda]'); if (cel && r) { const [pp, ii] = cel.dataset.rkCelda.split(',').map(Number); return guardar((l, x) => { if (S.modo === 'despues') { x.rp = pp; x.ri = ii; } else { x.p = pp; x.i = ii; } }); }
       const ps = t.closest('[data-rk-paso]'); if (ps && r) { const [k, n] = ps.dataset.rkPaso.split(':'); return guardar((l, x) => { x[k] = Number(n); }); }
       const rp = t.closest('[data-rk-resp]'); if (rp && r) return guardar((l, x) => { x.respuesta = x.respuesta === rp.dataset.rkResp ? '' : rp.dataset.rkResp; });
@@ -181,11 +258,11 @@
     const todos = ps.flatMap(p => lista(p).filter(activo).map(r => actual(r)));
     const crit = todos.filter(v => v >= 15).length, venc = ps.reduce((a, p) => a + lista(p).filter(activo).reduce((b, r) => b + vencidas(r).length, 0), 0);
     main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Riesgos</h1>
-      <div class="kl"><span><b>${todos.length}</b>riesgos activos</span><span><b class="${crit ? 'r' : ''}">${crit}</b>críticos</span><span><b class="${venc ? 'r' : ''}">${venc}</b>acciones vencidas</span></div><span class="sp"></span></div>
+      <div class="kl"><span><b>${todos.length}</b>riesgos activos</span><span><b class="${crit ? 'r' : ''}">${crit}</b>críticos</span><span><b class="${venc ? 'r' : ''}">${venc}</b>acciones vencidas</span></div><span class="sp"></span>${App.puedeRegistrar() && !App.esInvitado() ? (() => { const n = ps.filter(p => [1, 2].includes(fasePlan(p)) && !lista(p).filter(activo).length && sugerencias(p).length).length; return n ? `<button class="btn primary sm" data-rk-proponer title="Iniciativas en planeación y ejecución sin riesgos">Sugerir riesgos a ${n} iniciativa${n === 1 ? '' : 's'}</button>` : ''; })() : ''}</div>
       ${portafolioHTML(ps)}
       <div class="t-pie t-pie-row"><span class="t-tag">Clic en un riesgo abre los riesgos de esa iniciativa, con «Siguiente ›» pasa a los de la siguiente</span></div>`;
-    main.onclick = e => { if (e.target.closest('.burger')) return App.toggleSide(); const ir = e.target.closest('[data-rk-ir]'); if (ir) App.go('#/proyectos/' + ir.dataset.rkIr + '/riesgos'); };
+    main.onclick = e => { if (e.target.closest('.burger')) return App.toggleSide(); if (e.target.closest('[data-rk-proponer]')) return proponerTodos(e.target.closest('[data-rk-proponer]')); const ir = e.target.closest('[data-rk-ir]'); if (ir) App.go('#/proyectos/' + ir.dataset.rkIr + '/riesgos'); };
   }
   App.views.riesgos = { render: seccion };
-  App.Riesgos = { render, alertas, resumen, actual, nivelDe, portafolioHTML, lista };
+  App.Riesgos = { render, alertas, resumen, actual, nivelDe, portafolioHTML, lista, sugerencias, agregarSugeridos, proponerTodos };
 })();

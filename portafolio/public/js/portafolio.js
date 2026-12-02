@@ -87,6 +87,10 @@
   // Captura frente al valor a dos años: lo registrado en la captura de valor del caso (en pesos) y cuánto está verificado
   // Valor captado a la fecha (aprox.), el mismo cálculo del Tablero: mes a mes, hasta el mes pasado, lo registrado a mano
   // o, si no hay registro, lo que dijo el caso (o el valor a crear/capturar) desde que la iniciativa escaló. Se actualiza solo cada mes.
+  // Inicio del escalamiento: desde ese mes cuenta la captura de valor (lo guardado, o lo que el sitio deduce)
+  const escala = r => { const d = r.x.desde || null; if (!d) return null; const c = r.x.caso, fijo = !!(r.p.escala_desde || (c && c.plan_captura && c.plan_captura.desde));
+    return { d, fijo, activa: d < App.d.today().slice(0, 7) }; };
+  const mesAno = d => `${App.d.MES3[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
   const capCache = new WeakMap();
   const captura = r => {
     if (capCache.has(r)) return capCache.get(r);
@@ -108,6 +112,7 @@
     avance: { t: 'avance', v: r => (App.escalada(r.p) ? 100 : r.pl.acts.length ? r.pl.avance : null), dir: -1 },
     fin: { t: 'fecha de fin', v: r => r.pl.fin || null, dir: 1 },
     valor: { t: 'valor a dos años', v: r => dosAnios(r) || r.valor || null, dir: -1 },
+    escala: { t: 'inicio del escalamiento', v: r => (escala(r) || {}).d || null, dir: 1 },
     captura: { t: 'valor captado a la fecha', v: r => { const p = capPct(r); return p != null ? p : captura(r).cap ? 0.001 : null; }, dir: -1 },
     valor10: { t: 'valor a 10 años', v: r => r.valor || null, dir: -1 },
     alertas: { t: 'alertas', v: r => (r.al.length ? r.al[0].sev * 100 + r.al.length : sinDatos(r) ? 0.5 : inactiva(r) ? null : 0), dir: -1 },
@@ -172,6 +177,9 @@
       avance: `<td class="pf-calc" title="Se calcula del cronograma">${av}</td>`,
       fin: `<td class="pf-calc" title="Se calcula del cronograma"><span class="pf-crono">${mini(r)}</span></td>`,
       valor: `<td class="pf-calc" title="Se calcula del caso de negocio (o del Income si no hay caso)">${caso}</td>`,
+      escala: (() => { const e = escala(r), ed = App.esAdmin() ? ` data-esc-ed="${r.p.id}"` : '';
+        if (!e) return `<td class="pf-calc" title="Se marca al pasar la iniciativa a Fase 3 (escalamiento): desde ese mes empieza a contar la captura de valor"><span class="faint">—</span></td>`;
+        return `<td class="pf-calc ${ed ? 'pf-ed' : ''}"${ed} title="${e.fijo ? '' : 'Fecha deducida: confírmela. '}Desde este mes cuenta la captura de valor${ed ? '. Clic para cambiarla' : ''}"><span class="pf-esc"><b>${esc(mesAno(e.d))}</b>${e.activa ? '<small class="ok">captura activa</small>' : '<small>suma al cerrar el mes</small>'}${e.fijo ? '' : '<small class="pc">por confirmar</small>'}</span></td>`; })(),
       captura: (() => { const k = captura(r), meta = dosAnios(r), pc = capPct(r);
         const mesD = k.desde ? `${App.d.MES3[+k.desde.slice(5, 7) - 1]} ${k.desde.slice(0, 4)}` : '';
         const tip = `Captado a la fecha, aprox.: ${m(k.cap)}${k.g.nuevo ? `\nNuevo negocio ${m(k.g.nuevo)}` : ''}${k.g.efi ? `\nEficiencia ${m(k.g.efi)}` : ''}${k.g.otro ? `\nSin clasificar ${m(k.g.otro)}` : ''}${mesD ? `\nCuenta desde ${mesD} (escalamiento), mes a mes hasta el mes pasado` : ''}${k.ver ? `\nVerificado ${m(k.ver)}` : ''}${meta ? `\nValor a dos años ${m(meta)}` : ''}\nLo registrado a mano en la captura, o si no, lo que proyecta su caso.`;
@@ -186,7 +194,7 @@
   const cortoAlerta = t => t.replace(/ en el cronograma$/, '').replace(/^(\d+) actividad(?:es)? atrasadas?$/, (_, n) => n + (n === '1' ? ' atrasada' : ' atrasadas')).replace(/^1 compromiso de comité vencido$/, 'Compromiso vencido').replace(/^Captura (rezagada|por debajo): (\d+)%.*/, 'Captura al $2 %').replace(/^Termina (\d+) días? hábil(es)? después de la fecha meta$/, 'Meta +$1 días').replace(/ de comité vencidos?$/, ' vencido').replace(/^(\d+) actividad(es)? de la ruta crítica en riesgo$/, 'Ruta crítica en riesgo');
   const COLS_PER = ['habilitadores', 'realizadores'];
   // Columnas del Resumen. Las «p:<id>» son columnas del portafolio (atributos de la iniciativa): se editan en la celda.
-  const BASE = [['nombre', 'Iniciativa'], ['fase', 'Fase'], ['habilitadores', 'Habilitadores'], ['realizadores', 'Realizadores'], ['okr', 'OKR'], ['tipo', 'Tipo de valor'], ['ice', 'ICE'], ['avance', 'Avance'], ['fin', 'Cronograma'], ['valor', 'Valor a 2 años'], ['captura', 'Captado a la fecha'], ['valor10', 'Valor a 10 años'], ['alertas', 'Alertas']];
+  const BASE = [['nombre', 'Iniciativa'], ['fase', 'Fase'], ['habilitadores', 'Habilitadores'], ['realizadores', 'Realizadores'], ['okr', 'OKR'], ['tipo', 'Tipo de valor'], ['ice', 'ICE'], ['avance', 'Avance'], ['fin', 'Cronograma'], ['valor', 'Valor a 2 años'], ['escala', 'Inicio escalamiento'], ['captura', 'Captado a la fecha'], ['valor10', 'Valor a 10 años'], ['alertas', 'Alertas']];
   const POR_DEFECTO = BASE.map(b => b[0]);
   const colsVis = () => { const v = App.S.vistaPf && Array.isArray(App.S.vistaPf.cols) ? App.S.vistaPf.cols : POR_DEFECTO;
     // Una columna nueva del sitio entra sola después de su vecina, salvo que la vista guardada ya la conociera
@@ -253,7 +261,7 @@
       </div>
       ${R.graf && R.modo !== 'riesgos' && R.modo !== 'cargar' ? lentes(rows) : ''}
       ${R.modo === 'cargar' ? viejasHTML() + cargaHTML(vis) : R.modo === 'riesgos' && App.Riesgos ? App.Riesgos.portafolioHTML(vis.map(r => r.p)) : R.modo === 'mapa' ? mapaHTML(visMapa(vis)) : `<section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl">
-        <thead><tr>${colsVis().map(k => ({ nombre: th('nombre', 'Iniciativa'), fase: '<th>Fase</th>', habilitadores: '<th>Habilitadores</th>', realizadores: '<th>Realizadores</th>', okr: th('okr', 'OKR'), tipo: th('tipo', 'Tipo de valor'), ice: th('ice', 'ICE', '', 'n'), avance: th('avance', 'Avance', 'real, ┃ esperado'), fin: th('fin', 'Cronograma', `${+d.hoy.slice(0, 4)} – ${+d.hoy.slice(0, 4) + 1}`), valor: th('valor', 'Valor a 2 años', 'caso de negocio'), captura: th('captura', 'Captado a la fecha', 'aprox., % del valor a 2 años'), valor10: th('valor10', 'Valor a 10 años', '', 'n'), alertas: th('alertas', 'Alertas') })[k] || `<th>${esc(nombreCol(k))}</th>`).join('')}</tr></thead>
+        <thead><tr>${colsVis().map(k => ({ nombre: th('nombre', 'Iniciativa'), fase: '<th>Fase</th>', habilitadores: '<th>Habilitadores</th>', realizadores: '<th>Realizadores</th>', okr: th('okr', 'OKR'), tipo: th('tipo', 'Tipo de valor'), ice: th('ice', 'ICE', '', 'n'), avance: th('avance', 'Avance', 'real, ┃ esperado'), fin: th('fin', 'Cronograma', `${+d.hoy.slice(0, 4)} – ${+d.hoy.slice(0, 4) + 1}`), valor: th('valor', 'Valor a 2 años', 'caso de negocio'), escala: th('escala', 'Inicio escalamiento', 'desde ahí cuenta la captura'), captura: th('captura', 'Captado a la fecha', 'aprox., % del valor a 2 años'), valor10: th('valor10', 'Valor a 10 años', '', 'n'), alertas: th('alertas', 'Alertas') })[k] || `<th>${esc(nombreCol(k))}</th>`).join('')}</tr></thead>
         <tbody>${cuerpo(vis)}${(ejV => ejV.length ? `<tr class="pf-grp pf-grp-ej"><td colspan="${colsVis().length + 1}"><b>Ejemplo</b><small>no suma en los totales ni en el tablero</small></td></tr>${ejV.map(filaHTML).join('')}` : '')(ejs.filter(r => pasaFiltros(r)))}${cuerpo(vis) ? '' : `<tr><td colspan="${colsVis().length + 1}"><div class="t-vacio">${rows.length ? 'Ninguna iniciativa cumple estos filtros.' : fuera ? `Ninguna iniciativa está en el foco DGV. <button class="t-lnk" data-pf="dgv">Ver las ${fuera} iniciativas</button>` : 'Aún no hay iniciativas.'}</div></td></tr>`}${App.canEdit() ? `<tr class="pf-add"><td colspan="${colsVis().length + 1}"><input data-pf-nueva placeholder="+ Nueva iniciativa: escriba el nombre y presione Enter" aria-label="Nueva iniciativa"></td></tr>` : ''}</tbody></table></div>
         <div class="t-pie t-pie-row"><span class="t-tag">${vis.length} de ${rows.length} iniciativas, ordenadas por ${ORDEN[oAct].t}${R.okr != null ? `, OKR «${esc(R.okr || 'sin asignar')}»` : ''}${fuera ? `, <button class="t-lnk" data-pf="dgv">${fuera} archivadas ocultas (fuera del foco DGV)</button>` : ''}</span><span class="t-tag">Clic en un encabezado ordena, clic en un grupo lo pliega</span></div></section>`}`;
     const svg = $('#pfMapa', main); if (svg) dibujarMapa(svg, visMapa(vis), main);
@@ -284,6 +292,7 @@
       const v = e.target.closest('[data-vista-pf]'); if (v) return App.Tabla.setView(v.dataset.vistaPf);
       const or = e.target.closest('[data-ord]'); if (or) { const k = or.dataset.ord; if (R.orden === k) R.dir = R.dir === 1 ? -1 : 1; else { R.orden = k; R.dir = ORDEN[k].dir; } guardar(); return render(main); }
       const ir = e.target.closest('[data-rk-ir]'); if (ir) return App.go('#/proyectos/' + ir.dataset.rkIr + '/riesgos');
+      const es = e.target.closest('[data-esc-ed]'); if (es) { e.stopPropagation(); return editarEscala(es, es.dataset.escEd, main); }
       const ic = e.target.closest('[data-ice-ed]'); if (ic) { e.stopPropagation(); const pp = App.byId('projects', ic.dataset.iceEd); if (pp && App.canEdit() && App.Proyecto.iceEditor) App.Proyecto.iceEditor(ic, pp); return; }
       // la fila ya no abre la iniciativa: solo el nombre (es un enlace); lo demás se edita en la celda
       const gr = e.target.closest('[data-grp]'); if (gr && !e.target.closest('a,button')) { R.cerr = Object.assign({}, R.cerr); if (R.cerr[gr.dataset.grp]) delete R.cerr[gr.dataset.grp]; else R.cerr[gr.dataset.grp] = true; guardar(); return render(main); }
@@ -387,8 +396,8 @@
 
   // Exportar a Excel (.xlsx) lo que se ve en la tabla (con sus filtros)
   function csv(vis) {
-    const C = [['Iniciativa', '', 44], ['Fase', '', 26], ['OKR', '', 30], ['Tipo de valor', '', 22], ['ICE', 'num', 8], ['Avance', 'pct', 10], ['Avance esperado', 'pct', 12], ['Inicio', 'fecha', 13], ['Fin', 'fecha', 13], ['Valor a dos años', 'cop', 18], ['Captado a la fecha (aprox.)', 'cop', 18], ['Nuevo negocio captado', 'cop', 16], ['Eficiencia captada', 'cop', 16], ['Verificado', 'cop', 16], ['Captado sobre valor a dos años', 'pct', 14], ['Valor proyectado total', 'cop', 20], ['Estado del caso', '', 16], ['VPN', 'cop', 18], ['TIR', 'pct', 9], ['Alertas', '', 40]];
-    const filas = vis.map(r => [App.projectName(r.p), r.x.estado, r.okrs.join(', '), r.cats.map(App.catLabel).join(', '), r.x.ice ?? '', r.pl.acts.length ? r.pl.avance / 100 : '', r.esp != null ? r.esp / 100 : '', r.pl.ini || '', r.pl.fin || '', Math.round(dosAnios(r)) || '', Math.round(captura(r).cap) || '', Math.round(captura(r).g.nuevo) || '', Math.round(captura(r).g.efi) || '', Math.round(captura(r).ver) || '', capPct(r) != null ? capPct(r) / 100 : '', Math.round(r.valor) || '', r.x.caso ? r.x.caso.estado || 'Borrador' : '', r.f && r.f.vpn != null ? Math.round(r.f.vpn) : '', r.f && r.f.tir != null ? r.f.tir : '', r.al.length ? r.al.map(o => o.txt).join(', ') : sinDatos(r) ? 'Sin datos' : '']);
+    const C = [['Iniciativa', '', 44], ['Fase', '', 26], ['OKR', '', 30], ['Tipo de valor', '', 22], ['ICE', 'num', 8], ['Avance', 'pct', 10], ['Avance esperado', 'pct', 12], ['Inicio', 'fecha', 13], ['Fin', 'fecha', 13], ['Valor a dos años', 'cop', 18], ['Inicio del escalamiento', '', 14], ['Captado a la fecha (aprox.)', 'cop', 18], ['Nuevo negocio captado', 'cop', 16], ['Eficiencia captada', 'cop', 16], ['Verificado', 'cop', 16], ['Captado sobre valor a dos años', 'pct', 14], ['Valor proyectado total', 'cop', 20], ['Estado del caso', '', 16], ['VPN', 'cop', 18], ['TIR', 'pct', 9], ['Alertas', '', 40]];
+    const filas = vis.map(r => [App.projectName(r.p), r.x.estado, r.okrs.join(', '), r.cats.map(App.catLabel).join(', '), r.x.ice ?? '', r.pl.acts.length ? r.pl.avance / 100 : '', r.esp != null ? r.esp / 100 : '', r.pl.ini || '', r.pl.fin || '', Math.round(dosAnios(r)) || '', (escala(r) || {}).d || '', Math.round(captura(r).cap) || '', Math.round(captura(r).g.nuevo) || '', Math.round(captura(r).g.efi) || '', Math.round(captura(r).ver) || '', capPct(r) != null ? capPct(r) / 100 : '', Math.round(r.valor) || '', r.x.caso ? r.x.caso.estado || 'Borrador' : '', r.f && r.f.vpn != null ? Math.round(r.f.vpn) : '', r.f && r.f.tir != null ? r.f.tir : '', r.al.length ? r.al.map(o => o.txt).join(', ') : sinDatos(r) ? 'Sin datos' : '']);
     App.Exportar.xlsx('portafolio-' + App.d.today(), [{ nombre: 'Portafolio', columnas: C.map(([t, tipo, ancho]) => ({ t, tipo, ancho })), filas }]);
   }
 
@@ -433,6 +442,22 @@
   const setModo = v => { R.modo = v; guardar(); };
   App.Portafolio = { render, lentesTablero, filtrar, filtrarFase, setModo };
 
+  // Cambiar el mes de inicio del escalamiento (solo administradores): desde ahí se recalcula la captura
+  function editarEscala(anchor, pid, main) {
+    if (!App.esAdmin()) return;
+    const p = App.byId('projects', pid), c = App.caseOf(pid), actual = (App.Valor && App.Valor.escalaDesde(p, c)) || App.d.today().slice(0, 7);
+    const pop = App.openPop(anchor, `<div class="lbl">Inicio del escalamiento</div><div style="padding:0 10px 6px;font-size:12.5px" class="faint">Mes en que «${esc(App.projectName(p))}» pasó a Fase 3. Desde ese mes cuenta la captura de valor (se suma cada mes cerrado).</div>
+      <div style="padding:0 10px 10px;display:flex;gap:8px"><input class="fld" type="month" value="${esc(actual)}" max="${App.d.today().slice(0, 7)}" data-esc-v style="flex:1"><button class="btn primary sm" data-esc-ok>Guardar</button></div>`, { width: 300 });
+    pop.onclick = ev => {
+      if (!ev.target.closest('[data-esc-ok]')) return;
+      const v = pop.querySelector('[data-esc-v]').value; if (!/^\d{4}-\d{2}$/.test(v)) return App.toast('Elija un mes', true);
+      App.guard(async () => {
+        await App.patch('projects', pid, { escala_desde: v });
+        if (c && c.plan_captura && c.plan_captura.desde) await App.patch('cases', c.id, { plan_captura: Object.assign({}, c.plan_captura, { desde: v }) });
+        App.closePop(true); App.toast('Inicio del escalamiento guardado: la captura se recalculó'); render(main);
+      });
+    };
+  }
   // Al bajar por el Portafolio, el encabezado de la tabla se queda arriba (se desplaza con la página, sin otra barra)
   function fijarEncabezado() {
     const t = document.querySelector('#main .pf-tbl'), h = t && t.tHead; if (!h) return;
