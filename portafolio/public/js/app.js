@@ -135,7 +135,9 @@
       if (!visto) { setTimeout(() => App.toast('Demostración sin base de datos: los cambios se pierden cuando la app se reinicia'), 1200); }
     }
     booted(); intro();
-    if (!location.hash) location.hash = '#/tablero'; else App.render();
+    // Al abrir la plataforma, lo primero es el Tablero. Solo se respeta un enlace directo a una iniciativa (por ejemplo, uno compartido).
+    const directo = /^#\/proyectos\/[^/]+/.test(location.hash);
+    if (!directo && location.hash !== '#/tablero') location.hash = '#/tablero'; else App.render();
   }
 
   // Animación de entrada: el logo de Amarilo aparece y da paso al sitio, la primera vez de cada día
