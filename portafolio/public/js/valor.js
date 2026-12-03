@@ -53,7 +53,7 @@
     const ec = App.estadoCol(), fa = window.Fases && ec ? Fases.clasificar((p.props || {})[ec.id]) : null;
     if (fa !== 3 && fa !== 'cerrada') return null;
     const pl = c && c.plan_captura; if (pl && pl.desde) return pl.desde;
-    if (p.escala_desde) return p.escala_desde;
+    if (p.escala_desde) return /^\d{4}$/.test(p.escala_desde) ? p.escala_desde + '-07' : p.escala_desde; // solo el año: desde julio (mitad del año)
     const tz = App.S.columns.find(x => x.log) || App.S.columns.find(x => x.id === 'trazabilidad');
     const log = tz ? String((p.props || {})[tz.id] || '') : '';
     // La línea «(organización en 3 fases)» la escribió el sitio al reorganizar: no es la fecha real de escalamiento

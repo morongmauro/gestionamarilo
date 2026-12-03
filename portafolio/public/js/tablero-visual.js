@@ -22,37 +22,56 @@
   function kpis(D) {
     const hoyD = D.d.hoy, Y = D.Y, mesU = Y < +hoyD.slice(0, 4) ? 12 : +hoyD.slice(5, 7) - 1; // último mes cerrado del año
     const subio = mesU >= 1 ? D.cap[mesU - 1] || 0 : 0, mesTxt = mesU >= 1 ? App.d.MESES[mesU - 1] : '';
-    const pct = D.ofY > 0 ? Math.round(D.captado / D.ofY * 100) : null, w = v => (D.ofY > 0 ? Math.max(0, Math.min(100, v / D.ofY * 100)) : 0);
-    const pctP = D.ofTot > 0 ? Math.round(D.capPer / D.ofTot * 100) : null;
+    const w = v => (D.ofY > 0 ? Math.max(0, Math.min(100, v / D.ofY * 100)) : 0);
     const nf = k => D.ps.filter(p => fase(p) === k).length, rojo = D.crit.length;
     return `<button class="tv-p tv-k tv-k1" data-dv="kpi:cap"><span class="l">Valor capturado en ${Y}, aprox.</span><span class="n">${esc(m(D.captado))}</span>
         ${subio > 0 ? `<span class="tv-sube">▲ +${esc(m(subio))} en ${esc(mesTxt)}</span>` : ''}
-        <span class="c">${pct != null ? `<b>${pct} %</b> de los ${esc(m(D.ofY))} por capturar en ${Y}` : 'Aún no hay valor por capturar en el año'}</span>
+        <span class="c">${D.ofY > 0 ? `de <b>${esc(m(D.ofY))}</b> por capturar en ${Y}` : 'Aún no hay valor por capturar en el año'}</span>
         ${D.ofY > 0 ? `<span class="tv-bar"><i style="width:${w(D.capGT.nuevo)}%;background:${CAT.nuevo}"></i><i style="width:${w(D.capGT.efi)}%;background:${CAT.efi}"></i><i style="width:${w(D.capGT.otro || 0)}%;background:${CAT.sin}"></i></span>` : ''}
         <span class="c tv-gr"><span><i style="background:${CAT.nuevo}"></i><b>${esc(m(D.capGT.nuevo))}</b> nuevo negocio</span><span><i style="background:${CAT.efi}"></i><b>${esc(m(D.capGT.efi))}</b> eficiencia</span>${D.verif > 0 ? `<span><b>${esc(m(D.verif))}</b> verificado</span>` : ''}</span></button>
       <button class="tv-p tv-k" data-dv="kpi:vc"><span class="l">Valor a crear y capturar ${D.PV.d}–${D.PV.h}</span><span class="n">${esc(m(D.ofTot))}</span>
-        <span class="c">${pctP != null ? `<b>${esc(m(D.capPer))}</b> capturado a la fecha (${pctP} %)` : 'Aún sin cifras del periodo'}</span>
-        ${D.ofTot > 0 ? `<span class="tv-bar"><i style="width:${Math.min(100, D.capPer / D.ofTot * 100)}%;background:var(--ink)"></i></span>` : ''}</button>
+        ${D.ofTot > 0 ? `<span class="tv-bar"><i style="width:${Math.min(100, D.of3 / D.ofTot * 100)}%;background:var(--ink)"></i><i style="width:${Math.max(0, 100 - D.of3 / D.ofTot * 100)}%;background:#B9B3C7;opacity:.55"></i></span>
+        <span class="c tv-gr"><span><i style="background:var(--ink)"></i><b>${esc(m(D.of3))}</b> de iniciativas que ya capturan (Fase 3)</span><span><i style="background:#B9B3C7"></i><b>${esc(m(Math.max(0, D.ofTot - D.of3)))}</b> potencial en planeación y ejecución</span></span>` : '<span class="c">Aún sin cifras del periodo</span>'}</button>
       <div class="tv-p tv-k tv-kf"><span class="l">Iniciativas en el portafolio</span><span class="n">${D.ps.length}</span>
         <span class="tv-fs">${[[1, 'Fase 1', 'planeación'], [2, 'Fase 2', 'ejecución'], [3, 'Fase 3', 'capturando']].map(([k, t, s]) => `<button data-dv="fase:${k}" title="Ver las de ${t}"><b>${nf(k)}</b><span>${t}<br>${s}</span></button>`).join('')}</span>
         ${rojo ? `<button class="tv-alert" data-dv="kpi:rojo">${rojo} con alertas · ver cuáles</button>` : ''}</div>`;
   }
-  // ¿Qué iniciativas capturan más valor? Al final del tablero: de mayor a menor, en nuevo negocio y eficiencia, con su valor a 2 años
-  function ranking(D) {
-    const anios = D.porY.map(z => z.y);
-    const l = D.X.map(x => { const g = k => anios.reduce((a, y) => a + D.capGx(x, k, y), 0), nu = g('nuevo'), ef = g('efi'), ot = g('otro'), c = x.caso;
-      const meta = c && c.moneda !== 'USD' && App.Avance ? App.Avance.dosAnios(Finanzas.calc(c)) : 0; return { x, nu, ef, ot, cap: nu + ef + ot, meta }; })
-      .filter(z => z.cap > 0).sort((a, b) => b.cap - a.cap);
-    const head = `<div class="tv-t"><h2>¿Qué iniciativas capturan más valor?</h2><small>capturado a la fecha, aprox., de mayor a menor · la raya es su valor a 2 años · clic para abrir la iniciativa</small></div>`;
-    if (!l.length) return `<section class="tv-p tv-rank">${head}<p class="tv-vacio">Aún ninguna iniciativa ha capturado valor. Empiezan a sumar cuando pasan a Fase 3.</p></section>`;
-    const top = l.slice(0, 12), max = Math.max(...top.map(z => Math.max(z.cap, z.meta))) || 1, pc = v => (v / max * 100).toFixed(2);
-    return `<section class="tv-p tv-rank">${head}
-      <div class="tv-lg"><span><i style="background:${CAT.nuevo}"></i>Nuevo negocio</span><span><i style="background:${CAT.efi}"></i>Eficiencia</span>${top.some(z => z.ot) ? `<span><i style="background:${CAT.sin}"></i>Sin clasificar</span>` : ''}<span><i class="raya"></i>Valor a 2 años</span></div>
-      <div class="tv-rk-l">${top.map(z => { const pct = z.meta > 0 ? Math.round(z.cap / z.meta * 100) : null;
-        return `<a class="tv-rk" href="${ir(z.x.p)}" title="${esc(nom(z.x.p))}: ${esc(m(z.cap))} capturado${z.nu ? `, nuevo negocio ${esc(m(z.nu))}` : ''}${z.ef ? `, eficiencia ${esc(m(z.ef))}` : ''}${z.meta ? `, valor a 2 años ${esc(m(z.meta))}` : ''}"><span class="nm">${esc(nom(z.x.p))}</span>
-          <span class="br">${z.nu ? `<i style="width:${pc(z.nu)}%;background:${CAT.nuevo}"></i>` : ''}${z.ef ? `<i style="width:${pc(z.ef)}%;background:${CAT.efi}"></i>` : ''}${z.ot ? `<i style="width:${pc(z.ot)}%;background:${CAT.sin}"></i>` : ''}${z.meta ? `<u style="left:${pc(z.meta)}%"></u>` : ''}</span>
-          <span class="vl"><b>${esc(m(z.cap))}</b>${pct != null ? ` · ${pct} %` : ''}</span></a>`; }).join('')}</div>
-      ${l.length > top.length ? `<p class="tv-nota">Y ${l.length - top.length} iniciativa${l.length - top.length === 1 ? '' : 's'} más con valor capturado: <a href="#/proyectos">ver todas en el Portafolio</a> (columna «Captado a la fecha»).</p>` : ''}</section>`;
+  // Ya capturando: en escalamiento (Fase 3) o cerradas con valor en P&G. Las de Fase 1 y 2 solo tienen potencial.
+  const enEsc = p => { const f = fase(p); return f === 3 || f === 'cerrada'; };
+  const PH = { h: Number(App.store.get('tablero.ph', 2)) || 2 };
+  // Potencial de valor por iniciativa al horizonte elegido: los beneficios de sus primeros N años con valor
+  function potencialHTML(D) {
+    const H = PH.h, G = ['nuevo', 'efi', 'otro'], hoyY = +D.d.hoy.slice(0, 4);
+    const pot = x => { let y0 = null; for (let y = hoyY - 8; y <= hoyY + 15; y++) if (D.d.cats.some(k => x.anual(k, y) > 0)) { y0 = y; break; }
+      const g = { nuevo: 0, efi: 0, otro: 0 }; if (y0 == null) return { g, t: 0 };
+      for (let y = y0; y < y0 + H; y++) D.d.cats.forEach(k => { g[App.grupoDe(k)] += x.anual(k, y) || 0; });
+      return { g, t: g.nuevo + g.efi + g.otro }; };
+    const fil = D.X.map(x => ({ x, f: fase(x.p), ...pot(x) })).filter(z => z.t > 0 && (enEsc(z.x.p) || z.f === 1 || z.f === 2)).sort((a, b) => b.t - a.t);
+    const ya = fil.filter(z => enEsc(z.x.p)), por = fil.filter(z => !enEsc(z.x.p));
+    const tot = l => l.reduce((a, z) => a + z.t, 0), max = Math.max(1, ...fil.map(z => z.t));
+    const mesAno = d => (d ? `${App.d.MES3[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : '');
+    const fila = (z, cl) => `<a class="tv-po ${cl}" href="${ir(z.x.p)}" title="${esc(nom(z.x.p))}: potencial a ${H} años ${esc(m(z.t))}${z.g.nuevo ? `, nuevo negocio ${esc(m(z.g.nuevo))}` : ''}${z.g.efi ? `, eficiencia ${esc(m(z.g.efi))}` : ''}"><span class="nm">${esc(nom(z.x.p))}</span>
+      <span class="br">${G.filter(g => z.g[g] > 0).map(g => `<i style="width:${(z.g[g] / max * 100).toFixed(2)}%;--c:${CAT[g === 'otro' ? 'sin' : g]}"></i>`).join('')}</span>
+      <span class="vl"><b>${esc(m(z.t))}</b>${cl === 'ya' ? (z.x.desde ? ` · capturando desde ${esc(mesAno(z.x.desde))}` : ' · capturando') : ` · Fase ${z.f}, aún no captura`}</span></a>`;
+    const grupo = (l, cl, t, s) => (l.length ? `<div class="tv-po-g"><div class="tv-po-h"><b>${t}</b><span>${l.length} iniciativa${l.length === 1 ? '' : 's'} · ${esc(m(tot(l)))} ${s}</span></div>${l.map(z => fila(z, cl)).join('')}</div>` : '');
+    return `<section class="tv-p tv-pot" id="tvPot"><div class="tv-t"><h2>Potencial de valor por iniciativa</h2><small>cuánto puede capturar cada una en el horizonte elegido, según su caso de negocio (o su cifra de Notion)</small></div>
+      <div class="tv-po-c">Potencial a <span class="tv-seg">${[2, 5, 10].map(h => `<button data-ph="${h}" class="${h === H ? 'on' : ''}">${h} años</button>`).join('')}</span>
+        <span class="tv-po-tot"><b>${esc(m(tot(fil)))}</b> potencial a ${H} años de ${fil.length} iniciativas</span></div>
+      <div class="tv-lg"><span><i style="background:${CAT.nuevo}"></i>Nuevo negocio</span><span><i style="background:${CAT.efi}"></i>Eficiencia</span><span><i class="ya"></i>Color lleno: ya capturando (escalamiento)</span><span><i class="por"></i>Claro y punteado: potencial, aún no captura</span></div>
+      ${fil.length ? grupo(ya, 'ya', 'Ya capturando · Fase 3, escalamiento', `potencial a ${H} años`) + grupo(por, 'por', 'Aún no capturan · Fase 1 y Fase 2', `potencial a ${H} años`) : '<p class="tv-vacio">Aún no hay casos de negocio ni cifras de valor para calcular el potencial.</p>'}</section>`;
+  }
+  // ICE de todas las iniciativas, de mayor a menor (puntos con el color de su fase)
+  function iceHTML(D) {
+    const FC = { 1: '#5B7FD6', 2: '#E08A3C', 3: '#2E9E6B' };
+    const l = D.ps.map(p => ({ p, v: App.iceOf ? App.iceOf(p) : null, f: fase(p) })), con = l.filter(z => z.v != null).sort((a, b) => b.v - a.v), sin = l.filter(z => z.v == null);
+    const head = `<div class="tv-t"><h2>ICE de las iniciativas</h2><small>impacto × confianza × facilidad, de mayor a menor · clic para abrir la iniciativa</small></div>`;
+    if (!con.length) return `<section class="tv-p tv-ice">${head}<p class="tv-vacio">Aún no hay iniciativas con ICE calificado.</p></section>`;
+    const raw = Math.max(...con.map(z => z.v)), paso = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250].find(s => raw / s <= 5) || 500, max = Math.ceil(raw / paso) * paso, pc = v => (v / max * 100).toFixed(2);
+    const marcas = Array.from({ length: max / paso + 1 }, (_, k) => k * paso);
+    return `<section class="tv-p tv-ice">${head}<div class="tv-lg">${[1, 2, 3].map(k => `<span><i style="background:${FC[k]};border-radius:50%"></i>Fase ${k}</span>`).join('')}</div>
+      <div class="tv-ic-l">${con.map(z => `<a class="tv-ic" href="${ir(z.p)}" title="${esc(nom(z.p))}: ICE ${esc(App.num(z.v, 1))}"><span class="nm">${esc(nom(z.p))}</span><span class="tr">${marcas.map(v => `<u style="left:${pc(v)}%"></u>`).join('')}<i style="left:${pc(z.v)}%;background:${FC[z.f] || '#B9B3C7'}"></i></span><span class="vl">${esc(App.num(z.v, 1))}</span></a>`).join('')}
+      <div class="tv-ic tv-ic-ax"><span></span><span class="tr">${marcas.map(v => `<em style="left:${pc(v)}%">${v}</em>`).join('')}</span><span></span></div></div>
+      ${sin.length ? `<p class="tv-nota">Sin ICE calificado (${sin.length}): ${sin.slice(0, 12).map(z => `<a href="${ir(z.p, 'valor/ice')}">${esc(nom(z.p))}</a>`).join(', ')}${sin.length > 12 ? '…' : ''}.</p>` : ''}</section>`;
   }
 
   function datos() {
@@ -99,9 +118,10 @@
     const PV = App.periodoValor(), anios = Array.from({ length: PV.n }, (_, i) => PV.d + i), G = ['nuevo', 'efi', 'otro'];
     const ofG = (x, g, y) => d.cats.filter(k => App.grupoDe(k) === g).reduce((a, k) => a + x.oficial(k, y), 0);
     const capG2 = (x, g, y) => d.cats.filter(k => App.grupoDe(k) === g).reduce((a, k) => a + x.captado(k, y), 0);
-    const porY = anios.map(y => { const g = Object.fromEntries(G.map(k => [k, { v: X.reduce((a, x) => a + ofG(x, k, y), 0), c: X.reduce((a, x) => a + capG2(x, k, y), 0) }])); return { y, g, v: G.reduce((a, k) => a + g[k].v, 0), c: G.reduce((a, k) => a + g[k].c, 0) }; });
+    const X3 = X.filter(x => enEsc(x.p));
+    const porY = anios.map(y => { const g = Object.fromEntries(G.map(k => [k, { v: X.reduce((a, x) => a + ofG(x, k, y), 0), c: X.reduce((a, x) => a + capG2(x, k, y), 0), v3: X3.reduce((a, x) => a + ofG(x, k, y), 0) }])); return { y, g, v: G.reduce((a, k) => a + g[k].v, 0), c: G.reduce((a, k) => a + g[k].c, 0), v3: G.reduce((a, k) => a + g[k].v3, 0) }; });
     const ofX = x => anios.reduce((a, y) => a + G.reduce((q, k) => q + ofG(x, k, y), 0), 0);
-    return { PV, porY, ofTot: porY.reduce((a, z) => a + z.v, 0), capPer: porY.reduce((a, z) => a + z.c, 0), ofNotion: X.filter(x => x.base === 'notion').reduce((a, x) => a + ofX(x), 0), ofCaso: X.filter(x => x.base === 'caso').reduce((a, x) => a + ofX(x), 0),
+    return { PV, porY, ofTot: porY.reduce((a, z) => a + z.v, 0), capPer: porY.reduce((a, z) => a + z.c, 0), of3: porY.reduce((a, z) => a + z.v3, 0), ofNotion: X.filter(x => x.base === 'notion').reduce((a, x) => a + ofX(x), 0), ofCaso: X.filter(x => x.base === 'caso').reduce((a, x) => a + ofX(x), 0),
       ofY: (porY.find(z => z.y === Y) || { v: 0 }).v, ofGT: Object.fromEntries(G.map(k => [k, porY.reduce((a, z) => a + z.g[k].v, 0)])), ofX, ofGx: ofG, capGx: capG2, sinBase: X.filter(x => !x.base).length };
   }
   function barrasV(D) {
@@ -109,8 +129,10 @@
     const mx = Math.max(...porY.map(z => z.v), ...porY.map(z => z.c), 1), G = ['efi', 'nuevo', 'otro'];
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Valor a crear y capturar por año">${porY.map((z, i) => { const x = paso * i + (paso - bw) / 2; let y = H - B;
       const seg = G.map(g => { const c = z.g[g].c, v = Math.max(z.g[g].v, c), hc = c / mx * (H - B - T), hp = (v - c) / mx * (H - B - T); let s = '';
-        if (hc >= .5) { y -= hc; s += `<rect x="${x}" y="${y + 1}" width="${bw}" height="${Math.max(0, hc - 2)}" rx="2" fill="${CAT[g === 'otro' ? 'sin' : g] || '#B9B3C7'}"/>`; }
-        if (hp >= .5) { y -= hp; s += `<rect x="${x}" y="${y + 1}" width="${bw}" height="${Math.max(0, hp - 2)}" rx="2" fill="${CAT[g === 'otro' ? 'sin' : g] || '#B9B3C7'}" opacity=".28"/>`; } return s; }).join('');
+        const col = CAT[g === 'otro' ? 'sin' : g] || '#B9B3C7', r3 = Math.max(0, z.g[g].v3 - c), h3 = r3 / mx * (H - B - T), hq = Math.max(0, hp - h3);
+        if (hc >= .5) { y -= hc; s += `<rect x="${x}" y="${y + 1}" width="${bw}" height="${Math.max(0, hc - 2)}" rx="2" fill="${col}"/>`; }
+        if (h3 >= .5) { y -= h3; s += `<rect x="${x}" y="${y + 1}" width="${bw}" height="${Math.max(0, h3 - 2)}" rx="2" fill="${col}" opacity=".55"/>`; }
+        if (hq >= .5) { y -= hq; s += `<rect x="${x + .75}" y="${y + 1.75}" width="${bw - 1.5}" height="${Math.max(0, hq - 3.5)}" rx="2" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="4 3"/>`; } return s; }).join('');
       return `<g class="tv-hit" tabindex="0" role="button" data-dv="anio:${z.y}"><title>${z.y}: ${esc(m(z.v))} a crear/capturar, ${esc(m(z.c))} capturado (aprox.). Clic para ver las iniciativas</title><rect x="${paso * i}" y="0" width="${paso}" height="${H}" fill="transparent"/>${seg}<text x="${x + bw / 2}" y="${y - 7}" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${z.v ? esc(m(z.v)) : ''}</text><text x="${x + bw / 2}" y="${H - 24}" text-anchor="middle" font-size="12.5" font-weight="800">${z.y}</text><text x="${x + bw / 2}" y="${H - 7}" text-anchor="middle" font-size="11.5" class="mu">${z.c ? `capturado ${esc(m(z.c))}` : z.y > +D.d.hoy.slice(0, 4) ? 'por venir' : 'sin captura'}</text></g>`; }).join('')}<line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" class="ax"/></svg>`;
   }
 
@@ -237,10 +259,10 @@
       ${sub}
       
       <div class="tv-kpi tv-kpi3">${kpis(D)}</div>
-      <div class="tv-g"><section class="tv-p"><div class="tv-t"><h2>¿Cuánto valor vamos a crear y capturar?</h2><small>valor a crear/capturar ${D.PV.d}–${D.PV.h}, por año: lo capturado (color lleno) y lo que falta (claro); clic en un año</small><span class="sp"></span>${App.esAdmin && App.esAdmin() ? `<button class="t-lnk" data-periodo>Periodo ${D.PV.d}–${D.PV.h}</button>` : ''}</div>
+      <div class="tv-g"><section class="tv-p"><div class="tv-t"><h2>¿Cuánto valor vamos a crear y capturar?</h2><small>valor a crear/capturar ${D.PV.d}–${D.PV.h}, por año; clic en un año</small><span class="sp"></span>${App.esAdmin && App.esAdmin() ? `<button class="t-lnk" data-periodo>Periodo ${D.PV.d}–${D.PV.h}</button>` : ''}</div>
         <div class="tv-big"><div><div class="n">${esc(m(D.ofTot))}</div><div class="s">${D.ofNotion ? `${esc(m(D.ofNotion))} es la cifra de Notion` : 'Aún no hay valor a crear/capturar'}${D.ofCaso ? `; ${esc(m(D.ofCaso))} viene de casos de negocio de iniciativas sin cifra en Notion` : ''}.</div>
-          <div class="tv-rows">${['nuevo', 'efi', 'otro'].filter(g => D.ofGT[g] > 0).map(g => `<div><i style="background:${CAT[g === 'otro' ? 'sin' : g]}"></i><span>${esc(App.grupoLabel(g))}</span><b>${esc(m(D.ofGT[g]))}</b><em>${D.ofTot ? Math.round(D.ofGT[g] / D.ofTot * 100) : 0} %</em></div>`).join('')}</div>
-          <div class="tv-cap2"><span>Capturado a la fecha, aprox. <b>${esc(m(D.capPer))}</b></span><span>Por capturar <b>${esc(m(Math.max(0, D.ofTot - D.capPer)))}</b></span></div></div>${D.ofTot ? barrasV(D) : '<p class="tv-vacio">Aún no hay valor a crear/capturar ni casos con beneficios en el periodo.</p>'}</div>
+          <div class="tv-rows">${['nuevo', 'efi', 'otro'].filter(g => D.ofGT[g] > 0).map(g => `<div><i style="background:${CAT[g === 'otro' ? 'sin' : g]}"></i><span>${esc(App.grupoLabel(g))}</span><b>${esc(m(D.ofGT[g]))}</b></div>`).join('')}</div>
+          <div class="tv-tonos"><span><i class="t1"></i>Ya capturado, aprox. <b>${esc(m(D.capPer))}</b></span><span><i class="t2"></i>Por capturar en iniciativas en escalamiento <b>${esc(m(Math.max(0, D.of3 - D.capPer)))}</b></span><span><i class="t3"></i>Potencial de iniciativas en planeación y ejecución <b>${esc(m(Math.max(0, D.ofTot - D.of3)))}</b></span></div></div>${D.ofTot ? barrasV(D) : '<p class="tv-vacio">Aún no hay valor a crear/capturar ni casos con beneficios en el periodo.</p>'}</div>
         <p class="tv-nota">Aparte, los casos de negocio proyectan ${esc(m(D.tot))} a ${d.anios.length} años: <a href="#/casos">ver en Valor</a>.${D.atip.length ? ` Hay un caso con años fuera de rango: <a href="#/proyectos/${D.atip[0].top.x.p.id}/caso">${esc(nom(D.atip[0].top.x.p))}</a> (revisar si sus cifras están en pesos o millones).` : ''}</p></section></div>
       <div class="tv-g g2">
         <section class="tv-p"><div class="tv-t"><h2>¿Cuánto se va capturando?</h2><small>aproximado, acumulado en el año, clic en un mes</small><span class="sp"></span><label class="tv-mini">Año <select data-tvf="anio">${d.anios.map(y => `<option ${y === Y ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
@@ -258,7 +280,7 @@
         <section class="tv-p"><div class="tv-t"><h2>Novedades recientes</h2><small>lo último que contaron los equipos</small></div>${novedades(D)}</section>
       </div>`;
 
-    main.insertAdjacentHTML('beforeend', ranking(D)); // al final: qué iniciativas capturan más valor
+    main.insertAdjacentHTML('beforeend', potencialHTML(D) + iceHTML(D)); // al final: potencial por iniciativa e ICE de todas
     main.onchange = e => { const k = e.target.dataset.tvf; if (!k) return; F[k] = k === 'anio' ? Number(e.target.value) : e.target.value; guardar(); App.render(); };
     main.onclick = e => {
       if (e.target.closest('.burger')) return App.toggleSide();
@@ -270,6 +292,7 @@
         pp.onclick = ev => { if (!ev.target.closest('[data-pv=ok]')) return; const d0 = +pp.querySelector('[data-pv=d]').value, h0 = +pp.querySelector('[data-pv=h]').value; if (h0 < d0) return App.toast('«Hasta» no puede ser antes de «Desde»', true);
           App.guard(async () => { App.S.tablero = await App.api('PUT', '/api/config/tablero', { valor_desde: d0, valor_hasta: h0 }); App.closePop(true); App.render(); }); }; return; }
       if (e.target.closest('[data-qe-ed]')) return App.Mejoras.editarQueEs(e.target.closest('[data-qe-ed]'));
+      const ph = e.target.closest('[data-ph]'); if (ph) { PH.h = +ph.dataset.ph; App.store.set('tablero.ph', PH.h); const sec = main.querySelector('#tvPot'); if (sec) sec.outerHTML = potencialHTML(D); return; }
       const t = e.target.closest('[data-dv]'); if (!t) return;
       if (App.aud() && t.dataset.dv === 'kpi:rev') return App.go('#/agenda');
       const [k, ...rest] = t.dataset.dv.split(':'), v = rest.join(':');

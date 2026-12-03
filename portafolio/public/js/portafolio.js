@@ -146,7 +146,7 @@
   /* ---------- tabla ---------- */
   function mini(r) {
     const pl = r.pl;
-    if (App.escalada(r.p)) return `<span class="pf-oper" title="Implementada en el negocio: el cronograma queda como registro y se sigue por la captura de valor">En operación${(() => { const d = r.p.escala_desde || (pl.fin && pl.fin <= App.d.today() ? pl.fin : ''); return d ? `<small>desde ${esc(App.d.MES3[+d.slice(5, 7) - 1])} ${d.slice(2, 4)}</small>` : ''; })()}</span>`;
+    if (App.escalada(r.p)) return `<span class="pf-oper" title="Implementada en el negocio: el cronograma queda como registro y se sigue por la captura de valor">En operación${(() => { const d0 = r.p.escala_desde || (pl.fin && pl.fin <= App.d.today() ? pl.fin : ''), d = /^\d{4}$/.test(d0) ? d0 + '-07' : d0; return d ? `<small>desde ${esc(App.d.MES3[+d.slice(5, 7) - 1])} ${d.slice(2, 4)}</small>` : ''; })()}</span>`;
     if (!pl.ini) return `<span class="faint" title="${esc(App.sinPlan(r.p).largo)}">${inactiva(r) ? '—' : 'Sin cronograma'}</span>`;
     const y0 = +App.d.today().slice(0, 4), a = `${y0}-01-01`, b = `${y0 + 1}-12-31`, tot = App.d.diff(a, b);
     const pos = iso => Math.max(0, Math.min(1, App.d.diff(a, iso < a ? a : iso > b ? b : iso) / tot));
@@ -179,7 +179,8 @@
       valor: `<td class="pf-calc" title="Se calcula del caso de negocio (o del Income si no hay caso)">${caso}</td>`,
       escala: (() => { const e = escala(r), ed = App.esAdmin() ? ` data-esc-ed="${r.p.id}"` : '';
         if (!e) return `<td class="pf-calc" title="Se marca al pasar la iniciativa a Fase 3 (escalamiento): desde ese mes empieza a contar la captura de valor"><span class="faint">—</span></td>`;
-        return `<td class="pf-calc ${ed ? 'pf-ed' : ''}"${ed} title="${e.fijo ? '' : 'Fecha deducida: confírmela. '}Desde este mes cuenta la captura de valor${ed ? '. Clic para cambiarla' : ''}"><span class="pf-esc"><b>${esc(mesAno(e.d))}</b>${e.activa ? '<small class="ok">captura activa</small>' : '<small>suma al cerrar el mes</small>'}${e.fijo ? '' : '<small class="pc">por confirmar</small>'}</span></td>`; })(),
+        const soloA = /^\d{4}$/.test(r.p.escala_desde || '');
+        return `<td class="pf-calc ${ed ? 'pf-ed' : ''}"${ed} title="${soloA ? 'Solo se sabe el año: la captura se cuenta desde julio (mitad del año). ' : e.fijo ? '' : 'Fecha deducida: confírmela. '}Desde este mes cuenta la captura de valor${ed ? '. Clic para cambiarla' : ''}"><span class="pf-esc"><b>${esc(soloA ? r.p.escala_desde : mesAno(e.d))}</b>${soloA ? '<small>solo el año</small>' : ''}${e.activa ? '<small class="ok">captura activa</small>' : '<small>suma al cerrar el mes</small>'}${e.fijo ? '' : '<small class="pc">por confirmar</small>'}</span></td>`; })(),
       captura: (() => { const k = captura(r), meta = dosAnios(r), pc = capPct(r);
         const mesD = k.desde ? `${App.d.MES3[+k.desde.slice(5, 7) - 1]} ${k.desde.slice(0, 4)}` : '';
         const tip = `Captado a la fecha, aprox.: ${m(k.cap)}${k.g.nuevo ? `\nNuevo negocio ${m(k.g.nuevo)}` : ''}${k.g.efi ? `\nEficiencia ${m(k.g.efi)}` : ''}${k.g.otro ? `\nSin clasificar ${m(k.g.otro)}` : ''}${mesD ? `\nCuenta desde ${mesD} (escalamiento), mes a mes hasta el mes pasado` : ''}${k.ver ? `\nVerificado ${m(k.ver)}` : ''}${meta ? `\nValor a dos años ${m(meta)}` : ''}\nLo registrado a mano en la captura, o si no, lo que proyecta su caso.`;
@@ -446,14 +447,23 @@
   function editarEscala(anchor, pid, main) {
     if (!App.esAdmin()) return;
     const p = App.byId('projects', pid), c = App.caseOf(pid), actual = (App.Valor && App.Valor.escalaDesde(p, c)) || App.d.today().slice(0, 7);
-    const pop = App.openPop(anchor, `<div class="lbl">Inicio del escalamiento</div><div style="padding:0 10px 6px;font-size:12.5px" class="faint">Mes en que «${esc(App.projectName(p))}» pasó a Fase 3. Desde ese mes cuenta la captura de valor (se suma cada mes cerrado).</div>
-      <div style="padding:0 10px 10px;display:flex;gap:8px"><input class="fld" type="month" value="${esc(actual)}" max="${App.d.today().slice(0, 7)}" data-esc-v style="flex:1"><button class="btn primary sm" data-esc-ok>Guardar</button></div>`, { width: 300 });
+    const soloA = /^\d{4}$/.test(p.escala_desde || ''), hoyM = App.d.today().slice(0, 7);
+    const pop = App.openPop(anchor, `<div class="lbl">Inicio del escalamiento</div><div style="padding:0 10px 6px;font-size:12.5px" class="faint">Cuándo «${esc(App.projectName(p))}» pasó a Fase 3. Desde ahí cuenta la captura de valor (se suma cada mes cerrado).</div>
+      <div style="padding:0 10px 6px;display:flex;flex-direction:column;gap:6px;font-size:13px">
+        <label><input type="radio" name="escT" value="mes" ${soloA ? '' : 'checked'}> Sé el mes <input class="fld" type="month" value="${esc(soloA ? '' : actual)}" max="${hoyM}" data-esc-m style="margin-left:6px"></label>
+        <label><input type="radio" name="escT" value="anio" ${soloA ? 'checked' : ''}> Solo sé el año <input class="fld" type="number" min="2015" max="${hoyM.slice(0, 4)}" value="${esc(soloA ? p.escala_desde : actual.slice(0, 4))}" data-esc-a style="width:90px;margin-left:6px"></label>
+        <span class="faint" style="font-size:12px">Con solo el año, la captura se cuenta desde julio de ese año (mitad del año).</span></div>
+      <div style="padding:0 10px 10px;display:flex;justify-content:flex-end"><button class="btn primary sm" data-esc-ok>Guardar</button></div>`, { width: 330 });
     pop.onclick = ev => {
+      if (ev.target.closest('[data-esc-m]')) pop.querySelector('input[value=mes]').checked = true;
+      if (ev.target.closest('[data-esc-a]')) pop.querySelector('input[value=anio]').checked = true;
       if (!ev.target.closest('[data-esc-ok]')) return;
-      const v = pop.querySelector('[data-esc-v]').value; if (!/^\d{4}-\d{2}$/.test(v)) return App.toast('Elija un mes', true);
+      const anio = pop.querySelector('input[value=anio]').checked;
+      const v = anio ? String(pop.querySelector('[data-esc-a]').value || '').trim() : pop.querySelector('[data-esc-m]').value;
+      if (anio ? !/^\d{4}$/.test(v) || v > hoyM.slice(0, 4) : !/^\d{4}-\d{2}$/.test(v) || v > hoyM) return App.toast(anio ? 'Escriba el año, p. ej. 2025' : 'Elija el mes', true);
       App.guard(async () => {
         await App.patch('projects', pid, { escala_desde: v });
-        if (c && c.plan_captura && c.plan_captura.desde) await App.patch('cases', c.id, { plan_captura: Object.assign({}, c.plan_captura, { desde: v }) });
+        if (c && c.plan_captura && c.plan_captura.desde) await App.patch('cases', c.id, { plan_captura: Object.assign({}, c.plan_captura, { desde: anio ? v + '-07' : v }) });
         App.closePop(true); App.toast('Inicio del escalamiento guardado: la captura se recalculó'); render(main);
       });
     };
