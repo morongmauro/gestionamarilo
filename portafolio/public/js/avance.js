@@ -14,6 +14,7 @@
   const { esc } = App;
   const verificado = caso => (caso && caso.moneda !== 'USD' ? (caso.captado || []) : []).filter(x => App.Mejoras.verificado(x, caso)).reduce((a, x) => a + (Number(x.valor) || 0), 0);
   // Beneficios de los dos primeros años con beneficios (la misma base del Income)
+  const enAnios = (f, n) => { const b = (f && f.beneficios) || [], t = b.findIndex(v => v > 0); if (t < 0) return 0; let s = 0; for (let i = t; i < t + n; i++) s += b[i] || 0; return s; };
   const dosAnios = f => { const b = (f && f.beneficios) || [], t = b.findIndex(v => v > 0); return t < 0 ? 0 : (b[t] || 0) + (b[t + 1] || 0); };
 
   function de(p) {
@@ -66,5 +67,5 @@
       : `Para pasar a <b>${esc(a.sig.nombre)}</b> le falta: ${no.map(c => `<a href="${c.href}">${esc((/^[A-ZÁÉÍÓÚ][a-záéíóúñ]/.test(c.txt) ? c.txt.charAt(0).toLowerCase() + c.txt.slice(1) : c.txt))}</a>`).join('; ')}.${si.length ? ` <span class="faint">Ya cumple: ${si.map(c => esc((/^[A-ZÁÉÍÓÚ][a-záéíóúñ]/.test(c.txt) ? c.txt.charAt(0).toLowerCase() + c.txt.slice(1) : c.txt))).join('; ')}.</span>` : ''}`}</div>`;
   }
 
-  App.Avance = { de, html, htmlLinea, verificado, dosAnios };
+  App.Avance = { de, html, htmlLinea, verificado, dosAnios, enAnios };
 })();

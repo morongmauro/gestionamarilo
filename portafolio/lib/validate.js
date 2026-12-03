@@ -74,7 +74,9 @@ const SCHEMAS = {
   // Proyecto: sus columnas (las define la tabla, como en Notion) van en props
   // Además, lo del plan de trabajo: fecha meta, línea base e involucrados ({nombre, area, rol})
   // Vista mejorada: «en una frase», área beneficiada, origen (cuando nace de una propuesta) y aprendizajes al cerrar
-  projects: { escala_desde: 'str', props: 'obj', position: 'num', fecha_meta: 'date', linea_base_at: 'stamp', miembros: 'objs', frase: 'str', area: 'str', origen: 'obj', aprendizajes: 'text', riesgos: 'objs', ejemplo: 'bool' },
+  projects: { escala_desde: 'str', props: 'obj', position: 'num', fecha_meta: 'date', linea_base_at: 'stamp', miembros: 'objs', frase: 'str', area: 'str', origen: 'obj', aprendizajes: 'text', riesgos: 'objs', ejemplo: 'bool',
+    estimado: 'obj', // valor dado a mano: { monto, anios (2|5|10), grupo (nuevo|efi), desde (año), por, fecha }
+  },
   // Actividades e hitos del cronograma (plan de trabajo, igual que en la app de gestión):
   // capítulo, duración en días hábiles, precedencias con su tipo (FC/CC/FF/CF y desfase),
   // fechas reales, línea base, entregable y área responsable
@@ -90,6 +92,7 @@ const SCHEMAS = {
     problema: 'text', objetivo: 'text', alcance: 'text', fuera_alcance: 'text', beneficios_cual: 'text',
     riesgos: 'text', supuestos: 'text', recomendacion: 'text', consideraciones: 'text',
     tasa: 'num', anios: 'num', anio_inicio: 'num', moneda: 'str', flujos: 'objs', escenarios: 'obj', captado: 'objs',
+    estimado_firma: 'str', // caso armado desde el valor estimado: si no se ha tocado, se rehace al cambiar el valor
     libro: 'obj', // el caso como libro de Excel: { hojas: [{ nombre, anchos, filas: [{ t, n, rol, c: [valores o =fórmulas] }] }], flujo }
     plan_captura: 'obj', // { frecuencia: mensual|trimestral|semestral|anual, mes, hasta (años del caso), monto (fijo por período, o según el caso), categoria, desde: 'AAAA-MM', activo }
     recurrentes: 'objs', // capturas que se repiten cada mes: { id, categoria, valor, desde: 'AAAA-MM', activo }

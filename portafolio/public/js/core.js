@@ -55,6 +55,34 @@ App.titleCol = () => App.S.columns.find(c => c.type === 'title') || App.S.column
 App.projectName = p => (p && (p.props || {})[App.titleCol().id]) || 'Iniciativa sin nombre';
 // Fase 3 (escalamiento): ya está implementada en el negocio; el cronograma queda como registro y se sigue por la captura de valor
 App.escalada = p => { const ec = App.estadoCol(); return !!(ec && window.Fases && Fases.clasificar(((p && p.props) || {})[ec.id] || '') === 3); };
+/* ---------- Valor estimado a mano (cuando no hay caso de negocio) ----------
+   Se da un valor a 2, 5 o 10 años y se arma un caso de negocio general, en borrador, con una curva de adopción:
+   40 % del valor anual pleno el primer año, 80 % el segundo y 100 % desde el tercero. Con esa curva se estiman los otros horizontes. */
+App.Estimado = (() => {
+  const RAMPA = [0.4, 0.8, 1, 1, 1, 1, 1, 1, 1, 1];
+  const acum = n => RAMPA.slice(0, n).reduce((a, v) => a + v, 0);   // 2 años = 1,2 · 5 años = 4,2 · 10 años = 9,2 veces el valor anual pleno
+  const anual = (monto, anios) => monto / acum(anios);
+  const a = (monto, de, n) => anual(monto, de) * acum(n);
+  const CAT = { nuevo: 'ingresos', efi: 'eficiencia' };
+  const valores = e => { const s = anual(e.monto, e.anios); return RAMPA.map(r => Math.round(s * r)); }; // 10 años desde el año en que empieza a generar valor
+  const firma = v => v.join(',');
+  // El caso general que sale del valor estimado
+  function caso(p, e) {
+    const v = valores(e);
+    return { project_id: p.id, estado: 'Borrador', origen: 'estimado', tasa: 12, anios: 9, moneda: 'COP', anio_inicio: Number(e.desde) || +App.d.today().slice(0, 4),
+      supuestos: `Caso estimado: ${App.moneyShort(e.monto)} a ${e.anios} años${e.por ? ', valor dado por ' + e.por : ''}. Curva de adopción: 40 % del valor anual pleno el primer año, 80 % el segundo y 100 % desde el tercero. Reemplazar con las cifras reales cuando se tengan.`,
+      consideraciones: `Valor estimado a ${e.anios} años: ${App.moneyShort(e.monto)}${e.por ? ' (' + e.por + ')' : ''}. Con la misma curva equivale a unos ${App.moneyShort(a(e.monto, e.anios, 2))} a 2 años, ${App.moneyShort(a(e.monto, e.anios, 5))} a 5 años y ${App.moneyShort(a(e.monto, e.anios, 10))} a 10 años.`,
+      estimado_firma: firma(v),
+      flujos: [
+        { id: App.uid(), concepto: 'Inversión (por definir)', tipo: 'inversion', valores: [] },
+        { id: App.uid(), concepto: 'Costos de operación (por definir)', tipo: 'costo', valores: [] },
+        { id: App.uid(), concepto: `${e.grupo === 'nuevo' ? 'Nuevo negocio' : 'Eficiencia'} estimado (valor a ${e.anios} años)`, tipo: 'beneficio', categoria: CAT[e.grupo] || 'eficiencia', valores: v }] };
+  }
+  // ¿El caso estimado sigue como se armó? (si alguien lo editó, no se pisa sin preguntar)
+  const intacto = c => !!(c && c.origen === 'estimado' && !(c.libro && (c.libro.hojas || []).length) && (c.flujos || []).filter(f => f.tipo === 'beneficio').map(f => (f.valores || []).join(',')).join('|') === c.estimado_firma);
+  return { RAMPA, acum, a, caso, intacto, valores };
+})();
+
 App.estadoCol = () => App.S.columns.find(c => c.type === 'select' && /estado|fase/i.test(c.name)) || App.S.columns.find(c => c.type === 'select');
 // Cada persona con su color (el mismo en toda la app), para distinguir habilitadores y realizadores
 const COLORES_PERSONA = ['azul', 'verde', 'naranja', 'morado', 'rosa', 'amarillo', 'cafe'];

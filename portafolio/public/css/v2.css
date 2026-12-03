@@ -791,3 +791,12 @@ small.r,p.r,b.r{color:var(--crit)!important;font-weight:600}
 .tv-ic .vl{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
 .tv-ic-ax{min-height:18px}.tv-ic-ax .tr em{position:absolute;top:2px;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--muted)}
 @media(max-width:900px){.tv-po,.tv-ic{grid-template-columns:1fr;gap:4px}.tv-po .nm,.tv-ic .nm{text-align:left}.tv-ic-ax{display:none}}
+
+/* Portafolio: valor estimado a mano */
+.pf-est-ed{font:inherit;font-size:12px;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:2px 4px;border-radius:6px;margin-left:4px}
+.pf-est-ed:hover{background:var(--hover);color:var(--ink)}
+.pf-estf{display:flex;flex-direction:column;gap:9px;padding:0 10px 10px;font-size:13px}.pf-estf>label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12px}
+.pf-estf .fld{font-size:13px}.pf-estr{display:flex;gap:12px;color:var(--ink);font-size:13px}.pf-estr label{display:flex;gap:4px;align-items:center}
+.pf-esteq{font-size:12.5px;background:var(--card);border-radius:8px;padding:8px 10px;line-height:1.45}
+/* Las ventanitas emergentes quedan por encima del botón «Preguntar» del agente */
+.pop{z-index:160}

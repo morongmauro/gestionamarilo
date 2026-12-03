@@ -114,7 +114,8 @@
     valor: { t: 'valor a dos años', v: r => dosAnios(r) || r.valor || null, dir: -1 },
     escala: { t: 'inicio del escalamiento', v: r => (escala(r) || {}).d || null, dir: 1 },
     captura: { t: 'valor captado a la fecha', v: r => { const p = capPct(r); return p != null ? p : captura(r).cap ? 0.001 : null; }, dir: -1 },
-    valor10: { t: 'valor a 10 años', v: r => r.valor || null, dir: -1 },
+    valor5: { t: 'valor a 5 años', v: r => (r.f && App.Avance ? App.Avance.enAnios(r.f, 5) : 0) || null, dir: -1 },
+    valor10: { t: 'valor a 10 años', v: r => (r.f && App.Avance ? App.Avance.enAnios(r.f, 10) : 0) || r.valor || null, dir: -1 },
     alertas: { t: 'alertas', v: r => (r.al.length ? r.al[0].sev * 100 + r.al.length : sinDatos(r) ? 0.5 : inactiva(r) ? null : 0), dir: -1 },
   };
   function ordenar(l) {
@@ -164,8 +165,10 @@
     const tipos = r.cats.length ? `<span class="pf-tv" style="--c:var(--cat-${r.cats[0]})" title="${todos}">${esc(App.catLabel(r.cats[0]))}</span>${r.cats.length > 1 ? `<span class="pf-mas2" title="${todos}">+${r.cats.length - 1}</span>` : ''}` : '<span class="faint">—</span>';
     const av = App.escalada(r.p) ? '<span class="pf-impl" title="Fase 3: implementada en el negocio">✓ Implementado</span>' : r.pl.acts.length ? `<span class="pf-av"><span class="t"><i style="width:${r.pl.avance}%"></i>${r.esp != null ? `<u style="left:${r.esp}%" title="Esperado a hoy: ${r.esp} %"></u>` : ''}</span><b>${r.pl.avance} %</b></span>` : '<span class="faint">—</span>';
     const v2 = dosAnios(r);
-    const caso = r.x.caso ? `<span class="pf-caso" title="Valor a dos años: beneficios de los dos primeros años del caso${r.valor ? `, total del caso ${esc(m(r.valor))}` : ''}${r.f && r.f.vpn != null && r.f.totalInversion ? `, VPN ${esc(m(r.f.vpn))}` : ''}"><b>${v2 ? esc(m(v2)) : r.valor ? esc(m(r.valor)) : '—'}</b><span class="pill pf-est cl-${App.Caso.estadoColor(r.x.caso.estado)}">${esc(r.x.caso.estado || 'Borrador')}</span> <span class="pf-go">↗</span></span>`
-      : r.valor ? `<span class="pf-caso"><b>${esc(m(r.valor))}</b><small class="pf-inc" title="Sin caso de negocio: valor del Income"> Income</small></span>` : '<span class="faint">Sin caso</span>';
+    const c0 = r.x.caso, estimable = App.canEdit() && (!c0 || c0.origen === 'estimado' || c0.origen === 'ice');
+    const lapiz = estimable ? `<button class="pf-est-ed" data-est-ed="${r.p.id}" title="${c0 && c0.origen === 'estimado' ? 'Cambiar el valor estimado' : 'Dar un valor estimado (a 2, 5 o 10 años): se arma un caso de negocio general'}">✎</button>` : '';
+    const caso = (r.x.caso ? `<span class="pf-caso" title="Valor a dos años: beneficios de los dos primeros años del caso${r.valor ? `, total del caso ${esc(m(r.valor))}` : ''}${r.f && r.f.vpn != null && r.f.totalInversion ? `, VPN ${esc(m(r.f.vpn))}` : ''}"><b>${v2 ? esc(m(v2)) : r.valor ? esc(m(r.valor)) : '—'}</b>${r.x.caso.origen === 'estimado' ? `<span class="pill pf-est cl-gris" title="${esc((r.p.estimado && `Valor dado a ${r.p.estimado.anios} años${r.p.estimado.por ? ' por ' + r.p.estimado.por : ''}: ${m(r.p.estimado.monto)}`) || 'Caso estimado')}">Estimado</span>` : `<span class="pill pf-est cl-${App.Caso.estadoColor(r.x.caso.estado)}">${esc(r.x.caso.estado || 'Borrador')}</span>`} <span class="pf-go">↗</span></span>`
+      : r.valor ? `<span class="pf-caso"><b>${esc(m(r.valor))}</b><small class="pf-inc" title="Sin caso de negocio: valor del Income"> Income</small></span>` : '<span class="faint">Sin caso</span>') + lapiz;
     const al = r.al[0];
     const C = {
       nombre: `<td class="pf-nm"><a href="#/proyectos/${r.p.id}"><b>${esc(App.projectName(r.p))}</b></a>${App.tagEjemplo(r.p)}${(() => { const dd = diasSinCambio(r.p); return dd > 30 && !inactiva(r) ? `<small class="pf-viejo" title="Última edición del avance, el caso o la captura">sin cambios hace ${dd} días</small>` : ''; })()}</td>`,
@@ -186,7 +189,8 @@
         const tip = `Captado a la fecha, aprox.: ${m(k.cap)}${k.g.nuevo ? `\nNuevo negocio ${m(k.g.nuevo)}` : ''}${k.g.efi ? `\nEficiencia ${m(k.g.efi)}` : ''}${k.g.otro ? `\nSin clasificar ${m(k.g.otro)}` : ''}${mesD ? `\nCuenta desde ${mesD} (escalamiento), mes a mes hasta el mes pasado` : ''}${k.ver ? `\nVerificado ${m(k.ver)}` : ''}${meta ? `\nValor a dos años ${m(meta)}` : ''}\nLo registrado a mano en la captura, o si no, lo que proyecta su caso.`;
         if (!k.cap) return `<td class="pf-calc" title="${k.desde ? 'Escaló este mes: empieza a sumar el mes entrante' : 'Empieza a sumar cuando la iniciativa pasa a Fase 3 (escalamiento) o registra captura'}"><span class="faint">${k.desde ? '$0' : '—'}</span></td>`;
         return `<td class="pf-calc" title="${esc(tip)}"><a class="pf-cap" href="#/proyectos/${r.p.id}/valor/captura">${pc != null ? `<span class="t"><i style="width:${Math.min(100, pc)}%"></i>${k.ver && meta ? `<u style="width:${Math.min(100, Math.round(k.ver / meta * 100))}%"></u>` : ''}</span>` : ''}<span class="v"><b>${esc(m(k.cap))}</b>${pc != null ? `<small>${pc} %</small>` : ''}</span></a></td>`; })(),
-      valor10: `<td class="n">${r.x.caso && r.valor ? `<span class="pf-v10" title="Total de beneficios del caso, todos sus años">${esc(m(r.valor))}</span>` : '<span class="faint">—</span>'}</td>`,
+      valor5: (() => { const v = r.f && App.Avance ? App.Avance.enAnios(r.f, 5) : 0; return `<td class="n">${v ? `<span class="pf-v10" title="Beneficios de los primeros 5 años del caso${r.x.caso && r.x.caso.origen === 'estimado' ? ' (estimado)' : ''}">${esc(m(v))}</span>` : '<span class="faint">—</span>'}</td>`; })(),
+      valor10: `<td class="n">${r.x.caso && (App.Avance.enAnios(r.f, 10) || r.valor) ? `<span class="pf-v10" title="Beneficios de los primeros 10 años del caso">${esc(m(App.Avance.enAnios(r.f, 10) || r.valor))}</span>` : '<span class="faint">—</span>'}</td>`,
       alertas: `<td class="pf-calc">${al ? `<span class="pf-al ${al.sev >= 3 ? 'crit' : 'warn'}" title="${esc(r.al.map(o => '• ' + o.txt).join('\n'))}">${al.sev >= 3 ? '●' : '▲'} ${esc(cortoAlerta(al.txt))}${r.al.length > 1 ? ` <em>+${r.al.length - 1}</em>` : ''}</span>` : (() => { const av = App.Avance && App.Avance.de(r.p); return av && av.listo ? `<span class="pf-listo" title="Cumple los criterios: confirme el cambio de fase en su ficha">Lista para ${esc(av.sig.corto)}</span>` : inactiva(r) ? '<span class="faint">—</span>' : sinDatos(r) ? '<span class="pf-sd" title="No tiene cronograma ni caso de negocio: no hay con qué medir si va bien">Sin datos</span>' : `<span class="pf-ok" title="Sin alertas en lo que tiene cargado">✓ Al día</span>${!r.x.caso ? '<small class="pf-falta">falta el caso</small>' : !r.pl.acts.length ? '<small class="pf-falta">falta el cronograma</small>' : ''}`; })()}</td>`,
     };
     return `<tr data-pid="${r.p.id}" class="${inactiva(r) ? 'pf-inact' : ''}">${colsVis().map(k => C[k] != null ? C[k] : celdaProp(k, r)).join('')}</tr>`;
@@ -195,7 +199,7 @@
   const cortoAlerta = t => t.replace(/ en el cronograma$/, '').replace(/^(\d+) actividad(?:es)? atrasadas?$/, (_, n) => n + (n === '1' ? ' atrasada' : ' atrasadas')).replace(/^1 compromiso de comité vencido$/, 'Compromiso vencido').replace(/^Captura (rezagada|por debajo): (\d+)%.*/, 'Captura al $2 %').replace(/^Termina (\d+) días? hábil(es)? después de la fecha meta$/, 'Meta +$1 días').replace(/ de comité vencidos?$/, ' vencido').replace(/^(\d+) actividad(es)? de la ruta crítica en riesgo$/, 'Ruta crítica en riesgo');
   const COLS_PER = ['habilitadores', 'realizadores'];
   // Columnas del Resumen. Las «p:<id>» son columnas del portafolio (atributos de la iniciativa): se editan en la celda.
-  const BASE = [['nombre', 'Iniciativa'], ['fase', 'Fase'], ['habilitadores', 'Habilitadores'], ['realizadores', 'Realizadores'], ['okr', 'OKR'], ['tipo', 'Tipo de valor'], ['ice', 'ICE'], ['avance', 'Avance'], ['fin', 'Cronograma'], ['valor', 'Valor a 2 años'], ['escala', 'Inicio escalamiento'], ['captura', 'Captado a la fecha'], ['valor10', 'Valor a 10 años'], ['alertas', 'Alertas']];
+  const BASE = [['nombre', 'Iniciativa'], ['fase', 'Fase'], ['habilitadores', 'Habilitadores'], ['realizadores', 'Realizadores'], ['okr', 'OKR'], ['tipo', 'Tipo de valor'], ['ice', 'ICE'], ['avance', 'Avance'], ['fin', 'Cronograma'], ['valor', 'Valor a 2 años'], ['valor5', 'Valor a 5 años'], ['valor10', 'Valor a 10 años'], ['escala', 'Inicio escalamiento'], ['captura', 'Captado a la fecha'], ['alertas', 'Alertas']];
   const POR_DEFECTO = BASE.map(b => b[0]);
   const colsVis = () => { const v = App.S.vistaPf && Array.isArray(App.S.vistaPf.cols) ? App.S.vistaPf.cols : POR_DEFECTO;
     // Una columna nueva del sitio entra sola después de su vecina, salvo que la vista guardada ya la conociera
@@ -262,7 +266,7 @@
       </div>
       ${R.graf && R.modo !== 'riesgos' && R.modo !== 'cargar' ? lentes(rows) : ''}
       ${R.modo === 'cargar' ? viejasHTML() + cargaHTML(vis) : R.modo === 'riesgos' && App.Riesgos ? App.Riesgos.portafolioHTML(vis.map(r => r.p)) : R.modo === 'mapa' ? mapaHTML(visMapa(vis)) : `<section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl">
-        <thead><tr>${colsVis().map(k => ({ nombre: th('nombre', 'Iniciativa'), fase: '<th>Fase</th>', habilitadores: '<th>Habilitadores</th>', realizadores: '<th>Realizadores</th>', okr: th('okr', 'OKR'), tipo: th('tipo', 'Tipo de valor'), ice: th('ice', 'ICE', '', 'n'), avance: th('avance', 'Avance', 'real, ┃ esperado'), fin: th('fin', 'Cronograma', `${+d.hoy.slice(0, 4)} – ${+d.hoy.slice(0, 4) + 1}`), valor: th('valor', 'Valor a 2 años', 'caso de negocio'), escala: th('escala', 'Inicio escalamiento', 'desde ahí cuenta la captura'), captura: th('captura', 'Captado a la fecha', 'aprox., % del valor a 2 años'), valor10: th('valor10', 'Valor a 10 años', '', 'n'), alertas: th('alertas', 'Alertas') })[k] || `<th>${esc(nombreCol(k))}</th>`).join('')}</tr></thead>
+        <thead><tr>${colsVis().map(k => ({ nombre: th('nombre', 'Iniciativa'), fase: '<th>Fase</th>', habilitadores: '<th>Habilitadores</th>', realizadores: '<th>Realizadores</th>', okr: th('okr', 'OKR'), tipo: th('tipo', 'Tipo de valor'), ice: th('ice', 'ICE', '', 'n'), avance: th('avance', 'Avance', 'real, ┃ esperado'), fin: th('fin', 'Cronograma', `${+d.hoy.slice(0, 4)} – ${+d.hoy.slice(0, 4) + 1}`), valor: th('valor', 'Valor a 2 años', 'caso de negocio'), escala: th('escala', 'Inicio escalamiento', 'desde ahí cuenta la captura'), captura: th('captura', 'Captado a la fecha', 'aprox., % del valor a 2 años'), valor5: th('valor5', 'Valor a 5 años', '', 'n'), valor10: th('valor10', 'Valor a 10 años', '', 'n'), alertas: th('alertas', 'Alertas') })[k] || `<th>${esc(nombreCol(k))}</th>`).join('')}</tr></thead>
         <tbody>${cuerpo(vis)}${(ejV => ejV.length ? `<tr class="pf-grp pf-grp-ej"><td colspan="${colsVis().length + 1}"><b>Ejemplo</b><small>no suma en los totales ni en el tablero</small></td></tr>${ejV.map(filaHTML).join('')}` : '')(ejs.filter(r => pasaFiltros(r)))}${cuerpo(vis) ? '' : `<tr><td colspan="${colsVis().length + 1}"><div class="t-vacio">${rows.length ? 'Ninguna iniciativa cumple estos filtros.' : fuera ? `Ninguna iniciativa está en el foco DGV. <button class="t-lnk" data-pf="dgv">Ver las ${fuera} iniciativas</button>` : 'Aún no hay iniciativas.'}</div></td></tr>`}${App.canEdit() ? `<tr class="pf-add"><td colspan="${colsVis().length + 1}"><input data-pf-nueva placeholder="+ Nueva iniciativa: escriba el nombre y presione Enter" aria-label="Nueva iniciativa"></td></tr>` : ''}</tbody></table></div>
         <div class="t-pie t-pie-row"><span class="t-tag">${vis.length} de ${rows.length} iniciativas, ordenadas por ${ORDEN[oAct].t}${R.okr != null ? `, OKR «${esc(R.okr || 'sin asignar')}»` : ''}${fuera ? `, <button class="t-lnk" data-pf="dgv">${fuera} archivadas ocultas (fuera del foco DGV)</button>` : ''}</span><span class="t-tag">Clic en un encabezado ordena, clic en un grupo lo pliega</span></div></section>`}`;
     const svg = $('#pfMapa', main); if (svg) dibujarMapa(svg, visMapa(vis), main);
@@ -293,6 +297,7 @@
       const v = e.target.closest('[data-vista-pf]'); if (v) return App.Tabla.setView(v.dataset.vistaPf);
       const or = e.target.closest('[data-ord]'); if (or) { const k = or.dataset.ord; if (R.orden === k) R.dir = R.dir === 1 ? -1 : 1; else { R.orden = k; R.dir = ORDEN[k].dir; } guardar(); return render(main); }
       const ir = e.target.closest('[data-rk-ir]'); if (ir) return App.go('#/proyectos/' + ir.dataset.rkIr + '/riesgos');
+      const ee = e.target.closest('[data-est-ed]'); if (ee) { e.stopPropagation(); e.preventDefault(); return editarEstimado(ee, ee.dataset.estEd, main); }
       const es = e.target.closest('[data-esc-ed]'); if (es) { e.stopPropagation(); return editarEscala(es, es.dataset.escEd, main); }
       const ic = e.target.closest('[data-ice-ed]'); if (ic) { e.stopPropagation(); const pp = App.byId('projects', ic.dataset.iceEd); if (pp && App.canEdit() && App.Proyecto.iceEditor) App.Proyecto.iceEditor(ic, pp); return; }
       // la fila ya no abre la iniciativa: solo el nombre (es un enlace); lo demás se edita en la celda
@@ -443,6 +448,37 @@
   const setModo = v => { R.modo = v; guardar(); };
   App.Portafolio = { render, lentesTablero, filtrar, filtrarFase, setModo };
 
+  // Valor estimado a mano: el valor que se conoce (a 2, 5 o 10 años) arma un caso de negocio general en borrador
+  function editarEstimado(anchor, pid, main) {
+    const p = App.byId('projects', pid), c = App.caseOf(pid), E = App.Estimado, e0 = p.estimado || {};
+    if (c && c.origen !== 'estimado' && c.origen !== 'ice') return App.toast('Esta iniciativa ya tiene caso de negocio: el valor sale de ahí', true);
+    const fase3 = App.escalada(p), desde0 = e0.desde || (fase3 && App.Valor && App.Valor.escalaDesde(p, c) ? App.Valor.escalaDesde(p, c).slice(0, 4) : App.d.today().slice(0, 4));
+    const pop = App.openPop(anchor, `<div class="lbl">Valor estimado de «${esc(App.projectName(p))}»</div>
+      <div class="pf-estf">
+        <label>Valor <input class="fld" data-e="monto" inputmode="decimal" placeholder="p. ej. 2.000M o 2 mil millones" value="${e0.monto ? esc(App.num(e0.monto)) : ''}"></label>
+        <label>Es el valor a <span class="pf-estr">${[2, 5, 10].map(n => `<label><input type="radio" name="estA" value="${n}" ${(e0.anios || 2) === n ? 'checked' : ''}> ${n} años</label>`).join('')}</span></label>
+        <label>Tipo <select class="fld" data-e="grupo"><option value="nuevo" ${e0.grupo === 'nuevo' ? 'selected' : ''}>Nuevo negocio</option><option value="efi" ${e0.grupo !== 'nuevo' ? 'selected' : ''}>Eficiencia</option></select></label>
+        <label>Empieza a generar valor en <input class="fld" type="number" data-e="desde" min="2015" max="2045" value="${esc(desde0)}" style="width:100px"></label>
+        <label>Quién lo estimó <input class="fld" data-e="por" placeholder="Opcional" value="${esc(e0.por || '')}"></label>
+        <div class="pf-esteq" data-e="eq"></div>
+        <div class="faint" style="font-size:11.5px">Se arma un caso de negocio general, en borrador, con 40 % del valor anual el primer año, 80 % el segundo y 100 % desde el tercero. Cuando tenga el caso real, reemplácelo y el valor saldrá de ahí.</div>
+        <div style="display:flex;justify-content:flex-end"><button class="btn primary sm" data-e="ok">Guardar y armar el caso</button></div></div>`, { width: 380 });
+    const leer = () => ({ monto: App.Hoja.parseQty(pop.querySelector('[data-e=monto]').value), anios: +((pop.querySelector('input[name=estA]:checked') || {}).value || 2), grupo: pop.querySelector('[data-e=grupo]').value, desde: +pop.querySelector('[data-e=desde]').value || +App.d.today().slice(0, 4), por: pop.querySelector('[data-e=por]').value.trim() });
+    const eq = () => { const e = leer(), box = pop.querySelector('[data-e=eq]'); box.innerHTML = e.monto > 0 ? `Equivale a unos <b>${esc(m(E.a(e.monto, e.anios, 2)))}</b> a 2 años, <b>${esc(m(E.a(e.monto, e.anios, 5)))}</b> a 5 años y <b>${esc(m(E.a(e.monto, e.anios, 10)))}</b> a 10 años.` : '<span class="faint">Escriba el valor para ver cuánto equivale a 2, 5 y 10 años.</span>'; };
+    pop.oninput = eq; pop.onchange = eq; eq();
+    pop.onclick = ev => {
+      if (!ev.target.closest('[data-e=ok]')) return;
+      const e = leer(); if (!(e.monto > 0)) return App.toast('Escriba el valor, p. ej. 2.000M', true);
+      if (c && c.origen === 'estimado' && !E.intacto(c) && !confirm('El caso estimado ya fue modificado a mano. ¿Reemplazarlo con este valor?')) return;
+      if (c && c.origen === 'ice' && !confirm('Esta iniciativa tiene un caso preliminar armado desde el ICE. ¿Reemplazarlo con este valor estimado?')) return;
+      App.guard(async () => {
+        await App.patch('projects', pid, { estimado: { ...e, fecha: App.d.today(), por: e.por || (App.S.me || {}).name || '' } });
+        const nuevo = E.caso(p, { ...e, por: e.por });
+        if (c) { const { project_id, ...resto } = nuevo; await App.patch('cases', c.id, { ...resto, libro: null }); } else await App.create('cases', nuevo);
+        App.closePop(true); App.toast('Valor estimado guardado: el caso general quedó armado'); render(main);
+      });
+    };
+  }
   // Cambiar el mes de inicio del escalamiento (solo administradores): desde ahí se recalcula la captura
   function editarEscala(anchor, pid, main) {
     if (!App.esAdmin()) return;
