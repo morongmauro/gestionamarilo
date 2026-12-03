@@ -445,7 +445,7 @@
     document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
   }
 
-  App.Tabla = { TYPES, renderValue, openEditor, render, openAddColumn };
+  App.Tabla = { TYPES, renderValue, openEditor, render, openAddColumn, setValue };
   function setView(v) { P.view = v; savePrefs(); App.render(); }
   App.Tabla.setView = setView;
   App.views.proyectos = { render: main => render(main) };

@@ -160,7 +160,7 @@
     const ec = App.estadoCol(), est = r.x.estado, ice = r.x.ice;
     const okr = r.okrs.length ? `<span class="pf-okrs" title="${esc(r.okrs.join('\n'))}"><span class="t">${esc(r.okrs[0])}</span>${r.okrs.length > 1 ? `<em>+${r.okrs.length - 1}</em>` : ''}</span>` : '<span class="faint">—</span>';
     // Las columnas que son datos se editan aquí mismo; las calculadas solo se muestran
-    const edA = id => { const c = id === 'estado' ? App.estadoCol() : App.S.columns.find(x => x.id === id); return c && App.canEdit() ? ` class="pf-ed" data-pedit="${r.p.id}" data-col="${c.id}" title="Clic para editar"` : ''; };
+    const edA = id => { const c = id === 'estado' ? App.estadoCol() : App.S.columns.find(x => x.id === id); return c && App.canEdit() ? ` class="pf-ed" data-pedit="${r.p.id}" data-col="${c.id}" title="Doble clic para editar"` : ''; };
     const todos = esc(r.cats.map(App.catLabel).join(', '));
     const tipos = r.cats.length ? `<span class="pf-tv" style="--c:var(--cat-${r.cats[0]})" title="${todos}">${esc(App.catLabel(r.cats[0]))}</span>${r.cats.length > 1 ? `<span class="pf-mas2" title="${todos}">+${r.cats.length - 1}</span>` : ''}` : '<span class="faint">—</span>';
     const av = App.escalada(r.p) ? '<span class="pf-impl" title="Fase 3: implementada en el negocio">✓ Implementado</span>' : r.pl.acts.length ? `<span class="pf-av"><span class="t"><i style="width:${r.pl.avance}%"></i>${r.esp != null ? `<u style="left:${r.esp}%" title="Esperado a hoy: ${r.esp} %"></u>` : ''}</span><b>${r.pl.avance} %</b></span>` : '<span class="faint">—</span>';
@@ -171,19 +171,19 @@
       : r.valor ? `<span class="pf-caso"><b>${esc(m(r.valor))}</b><small class="pf-inc" title="Sin caso de negocio: valor del Income"> Income</small></span>` : '<span class="faint">Sin caso</span>') + lapiz;
     const al = r.al[0];
     const C = {
-      nombre: `<td class="pf-nm"><a href="#/proyectos/${r.p.id}"><b>${esc(App.projectName(r.p))}</b></a>${App.tagEjemplo(r.p)}${(() => { const dd = diasSinCambio(r.p); return dd > 30 && !inactiva(r) ? `<small class="pf-viejo" title="Última edición del avance, el caso o la captura">sin cambios hace ${dd} días</small>` : ''; })()}</td>`,
-      fase: `<td class="pf-fase-c">${ec ? `<button class="pf-fase" data-fase-ed="${r.p.id}" ${App.canEdit() ? '' : 'disabled'} title="${esc(est || 'Sin fase')}${App.canEdit() ? ', clic para cambiarla' : ''}"><span class="pill cl-${App.optColor(ec, est) || 'gris'}">${esc(est ? est.replace(/\s*·.*$/, '') : 'Sin fase')}</span></button>` : ''}</td>`,
-      habilitadores: `${['habilitadores'].map(k => { const c = App.S.columns.find(x => x.id === k); const v = (r.p.props || {})[k]; return `<td class="pf-per-c ${c && App.canEdit() ? 'pf-ed' : ''}" ${c && App.canEdit() ? `data-pedit="${r.p.id}" data-col="${c.id}" title="Clic para editar"` : ''}>${c && v && (!Array.isArray(v) || v.length) ? App.Tabla.renderValue(c, v) : '<span class="faint">—</span>'}</td>`; }).join('')}`,
-      realizadores: `${['realizadores'].map(k => { const c = App.S.columns.find(x => x.id === k); const v = (r.p.props || {})[k]; return `<td class="pf-per-c ${c && App.canEdit() ? 'pf-ed' : ''}" ${c && App.canEdit() ? `data-pedit="${r.p.id}" data-col="${c.id}" title="Clic para editar"` : ''}>${c && v && (!Array.isArray(v) || v.length) ? App.Tabla.renderValue(c, v) : '<span class="faint">—</span>'}</td>`; }).join('')}`,
+      nombre: `<td class="pf-nm"><button class="pf-rev" data-rev="${r.p.id}" title="Revisar esta iniciativa: valor, captura y cronograma, sin salir del Portafolio">Revisar</button><a href="#/proyectos/${r.p.id}"><b>${esc(App.projectName(r.p))}</b></a>${App.tagEjemplo(r.p)}${(() => { const dd = diasSinCambio(r.p); return dd > 30 && !inactiva(r) ? `<small class="pf-viejo" title="Última edición del avance, el caso o la captura">sin cambios hace ${dd} días</small>` : ''; })()}</td>`,
+      fase: `<td class="pf-fase-c">${ec ? `<button class="pf-fase" data-fase-ed="${r.p.id}" ${App.canEdit() ? '' : 'disabled'} title="${esc(est || 'Sin fase')}${App.canEdit() ? ', doble clic para cambiarla' : ''}"><span class="pill cl-${App.optColor(ec, est) || 'gris'}">${esc(est ? est.replace(/\s*·.*$/, '') : 'Sin fase')}</span></button>` : ''}</td>`,
+      habilitadores: `${['habilitadores'].map(k => { const c = App.S.columns.find(x => x.id === k); const v = (r.p.props || {})[k]; return `<td class="pf-per-c ${c && App.canEdit() ? 'pf-ed' : ''}" ${c && App.canEdit() ? `data-pedit="${r.p.id}" data-col="${c.id}" title="Doble clic para editar"` : ''}>${c && v && (!Array.isArray(v) || v.length) ? App.Tabla.renderValue(c, v) : '<span class="faint">—</span>'}</td>`; }).join('')}`,
+      realizadores: `${['realizadores'].map(k => { const c = App.S.columns.find(x => x.id === k); const v = (r.p.props || {})[k]; return `<td class="pf-per-c ${c && App.canEdit() ? 'pf-ed' : ''}" ${c && App.canEdit() ? `data-pedit="${r.p.id}" data-col="${c.id}" title="Doble clic para editar"` : ''}>${c && v && (!Array.isArray(v) || v.length) ? App.Tabla.renderValue(c, v) : '<span class="faint">—</span>'}</td>`; }).join('')}`,
       okr: `<td${edA('okrs')}>${okr}</td>`, tipo: `<td${edA('tipo_valor')}><div class="pf-tvs">${tipos}</div></td>`,
-      ice: `<td class="n ${App.canEdit() ? 'pf-ed' : ''}" ${App.canEdit() ? `data-ice-ed="${r.p.id}" title="Clic para editar el ICE (Income, confianza, esfuerzo)"` : ''}>${ice == null ? '<span class="faint">—</span>' : `<b>${esc(App.num(ice, 1))}</b>`}</td>`,
+      ice: `<td class="n ${App.canEdit() ? 'pf-ed' : ''}" ${App.canEdit() ? `data-ice-ed="${r.p.id}" title="Doble clic para editar el ICE (Income, confianza, esfuerzo)"` : ''}>${ice == null ? '<span class="faint">—</span>' : `<b>${esc(App.num(ice, 1))}</b>`}</td>`,
       avance: `<td class="pf-calc" title="Se calcula del cronograma">${av}</td>`,
       fin: `<td class="pf-calc" title="Se calcula del cronograma"><span class="pf-crono">${mini(r)}</span></td>`,
       valor: `<td class="pf-calc" title="Se calcula del caso de negocio (o del Income si no hay caso)">${caso}</td>`,
       escala: (() => { const e = escala(r), ed = App.esAdmin() ? ` data-esc-ed="${r.p.id}"` : '';
         if (!e) return `<td class="pf-calc" title="Se marca al pasar la iniciativa a Fase 3 (escalamiento): desde ese mes empieza a contar la captura de valor"><span class="faint">—</span></td>`;
         const soloA = /^\d{4}$/.test(r.p.escala_desde || '');
-        return `<td class="pf-calc ${ed ? 'pf-ed' : ''}"${ed} title="${soloA ? 'Solo se sabe el año: la captura se cuenta desde julio (mitad del año). ' : e.fijo ? '' : 'Fecha deducida: confírmela. '}Desde este mes cuenta la captura de valor${ed ? '. Clic para cambiarla' : ''}"><span class="pf-esc"><b>${esc(soloA ? r.p.escala_desde : mesAno(e.d))}</b>${soloA ? '<small>solo el año</small>' : ''}${e.activa ? '<small class="ok">captura activa</small>' : '<small>suma al cerrar el mes</small>'}${e.fijo ? '' : '<small class="pc">por confirmar</small>'}</span></td>`; })(),
+        return `<td class="pf-calc ${ed ? 'pf-ed' : ''}"${ed} title="${soloA ? 'Solo se sabe el año: la captura se cuenta desde julio (mitad del año). ' : e.fijo ? '' : 'Fecha deducida: confírmela. '}Desde este mes cuenta la captura de valor${ed ? '. Doble clic para cambiarla' : ''}"><span class="pf-esc"><b>${esc(soloA ? r.p.escala_desde : mesAno(e.d))}</b>${soloA ? '<small>solo el año</small>' : ''}${r.p.captura_hasta ? `<small>hasta ${esc(/^\d{4}$/.test(r.p.captura_hasta) ? r.p.captura_hasta : mesAno(r.p.captura_hasta))}</small>` : e.activa ? '<small class="ok">captura activa</small>' : '<small>suma al cerrar el mes</small>'}${e.fijo ? '' : '<small class="pc">por confirmar</small>'}</span></td>`; })(),
       captura: (() => { const k = captura(r), meta = dosAnios(r), pc = capPct(r);
         const mesD = k.desde ? `${App.d.MES3[+k.desde.slice(5, 7) - 1]} ${k.desde.slice(0, 4)}` : '';
         const tip = `Captado a la fecha, aprox.: ${m(k.cap)}${k.g.nuevo ? `\nNuevo negocio ${m(k.g.nuevo)}` : ''}${k.g.efi ? `\nEficiencia ${m(k.g.efi)}` : ''}${k.g.otro ? `\nSin clasificar ${m(k.g.otro)}` : ''}${mesD ? `\nCuenta desde ${mesD} (escalamiento), mes a mes hasta el mes pasado` : ''}${k.ver ? `\nVerificado ${m(k.ver)}` : ''}${meta ? `\nValor a dos años ${m(meta)}` : ''}\nLo registrado a mano en la captura, o si no, lo que proyecta su caso.`;
@@ -211,7 +211,7 @@
   function celdaProp(k, r) {
     const c = App.S.columns.find(x => 'p:' + x.id === k); if (!c) return '<td></td>';
     const v = (r.p.props || {})[c.id], vacio = v == null || v === '' || (Array.isArray(v) && !v.length);
-    return `<td class="pf-prop ${App.canEdit() ? 'ed' : ''}" data-pedit="${r.p.id}" data-col="${c.id}" title="${App.canEdit() ? 'Clic para editar' : ''}">${vacio ? '<span class="faint">—</span>' : App.Tabla.renderValue(c, v)}</td>`;
+    return `<td class="pf-prop ${App.canEdit() ? 'ed' : ''}" data-pedit="${r.p.id}" data-col="${c.id}" title="${App.canEdit() ? 'Doble clic para editar' : ''}">${vacio ? '<span class="faint">—</span>' : App.Tabla.renderValue(c, v)}</td>`;
   }
   const guardarVista = cols => { const conocidas = BASE.map(b => b[0]); App.S.vistaPf = { cols, conocidas }; App.api('PUT', '/api/config/vista-portafolio', { cols, conocidas }).then(v => { App.S.vistaPf = v; }).catch(e => App.toast(e.message || 'No se pudo guardar', true)); };
   function panelColumnas(anchor, main) {
@@ -241,6 +241,7 @@
     // Iniciativas activas: las que tienen «¿Revisión DGV?» en SI. Las demás se ocultan mientras el filtro esté puesto.
     const rows = todas.filter(r => App.enAlcance(r.p)), fuera = todas.length - rows.length;
     const vis = ordenar(rows.filter(r => pasaFiltros(r)));
+    ULT.orden = vis.map(r => r.p.id).concat(ejs.map(r => r.p.id)); ULT.filas = new Map(conEj.map(r => [r.p.id, r]));
     const oAct = ORDEN[R.orden] ? R.orden : 'ice';
     const th = (k, lbl, sm, cls) => `<th class="pf-ord ${cls || ''} ${oAct === k ? 'on' : ''}" data-ord="${k}" title="Clic para ordenar por ${ORDEN[k].t}" aria-sort="${oAct === k ? (R.dir === 1 ? 'ascending' : 'descending') : 'none'}">${lbl}<i>${oAct === k ? (R.dir === 1 ? '▴' : '▾') : ''}</i>${sm ? `<small>${sm}</small>` : ''}</th>`;
     const ec = App.estadoCol();
@@ -268,7 +269,7 @@
       ${R.modo === 'cargar' ? viejasHTML() + cargaHTML(vis) : R.modo === 'riesgos' && App.Riesgos ? App.Riesgos.portafolioHTML(vis.map(r => r.p)) : R.modo === 'mapa' ? mapaHTML(visMapa(vis)) : `<section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl">
         <thead><tr>${colsVis().map(k => ({ nombre: th('nombre', 'Iniciativa'), fase: '<th>Fase</th>', habilitadores: '<th>Habilitadores</th>', realizadores: '<th>Realizadores</th>', okr: th('okr', 'OKR'), tipo: th('tipo', 'Tipo de valor'), ice: th('ice', 'ICE', '', 'n'), avance: th('avance', 'Avance', 'real, ┃ esperado'), fin: th('fin', 'Cronograma', `${+d.hoy.slice(0, 4)} – ${+d.hoy.slice(0, 4) + 1}`), valor: th('valor', 'Valor a 2 años', 'caso de negocio'), escala: th('escala', 'Inicio escalamiento', 'desde ahí cuenta la captura'), captura: th('captura', 'Captado a la fecha', 'aprox., % del valor a 2 años'), valor5: th('valor5', 'Valor a 5 años', '', 'n'), valor10: th('valor10', 'Valor a 10 años', '', 'n'), alertas: th('alertas', 'Alertas') })[k] || `<th>${esc(nombreCol(k))}</th>`).join('')}</tr></thead>
         <tbody>${cuerpo(vis)}${(ejV => ejV.length ? `<tr class="pf-grp pf-grp-ej"><td colspan="${colsVis().length + 1}"><b>Ejemplo</b><small>no suma en los totales ni en el tablero</small></td></tr>${ejV.map(filaHTML).join('')}` : '')(ejs.filter(r => pasaFiltros(r)))}${cuerpo(vis) ? '' : `<tr><td colspan="${colsVis().length + 1}"><div class="t-vacio">${rows.length ? 'Ninguna iniciativa cumple estos filtros.' : fuera ? `Ninguna iniciativa está en el foco DGV. <button class="t-lnk" data-pf="dgv">Ver las ${fuera} iniciativas</button>` : 'Aún no hay iniciativas.'}</div></td></tr>`}${App.canEdit() ? `<tr class="pf-add"><td colspan="${colsVis().length + 1}"><input data-pf-nueva placeholder="+ Nueva iniciativa: escriba el nombre y presione Enter" aria-label="Nueva iniciativa"></td></tr>` : ''}</tbody></table></div>
-        <div class="t-pie t-pie-row"><span class="t-tag">${vis.length} de ${rows.length} iniciativas, ordenadas por ${ORDEN[oAct].t}${R.okr != null ? `, OKR «${esc(R.okr || 'sin asignar')}»` : ''}${fuera ? `, <button class="t-lnk" data-pf="dgv">${fuera} archivadas ocultas (fuera del foco DGV)</button>` : ''}</span><span class="t-tag">Clic en un encabezado ordena, clic en un grupo lo pliega</span></div></section>`}`;
+        <div class="t-pie t-pie-row"><span class="t-tag">${vis.length} de ${rows.length} iniciativas, ordenadas por ${ORDEN[oAct].t}${R.okr != null ? `, OKR «${esc(R.okr || 'sin asignar')}»` : ''}${fuera ? `, <button class="t-lnk" data-pf="dgv">${fuera} archivadas ocultas (fuera del foco DGV)</button>` : ''}</span><span class="t-tag">Clic en una celda: la selecciona (Ctrl+C y Ctrl+V copian y pegan, flechas para moverse) · doble clic: edita o abre la revisión · clic en un encabezado ordena</span></div></section>`}`;
     const svg = $('#pfMapa', main); if (svg) dibujarMapa(svg, visMapa(vis), main);
     const q = $('#pfq', main);
     q.oninput = () => { R.q = q.value; const pos = q.selectionStart; render(main); const n = $('#pfq', main); n.focus(); n.setSelectionRange(pos, pos); };
@@ -281,7 +282,13 @@
     main.ondragover = e => { if (!arr) return; const t = e.target.closest('th[data-pfcol]'); if (!t || t.dataset.pfcol === 'nombre') return; e.preventDefault(); const r = t.getBoundingClientRect(); main.querySelectorAll('th.col-ant,th.col-des').forEach(x => x.classList.remove('col-ant', 'col-des')); if (t.dataset.pfcol !== arr) t.classList.add(e.clientX < r.left + r.width / 2 ? 'col-ant' : 'col-des'); };
     main.ondrop = e => { if (!arr) return; const t = e.target.closest('th[data-pfcol]'); const de = arr; arr = null; limpia(); if (!t || t.dataset.pfcol === de || t.dataset.pfcol === 'nombre') return; e.preventDefault();
       const v = colsVis().filter(k => k !== de), r = t.getBoundingClientRect(), j = v.indexOf(t.dataset.pfcol); v.splice(e.clientX < r.left + r.width / 2 ? j : j + 1, 0, de); guardarVista(v); App.toast('Orden de columnas guardado para todos'); render(main); };
+    marcarCeldas(main);
+    main.ondblclick = e => { const celda = e.target.closest('.pf-tbl tr[data-pid] > td'); if (!celda || e.target.closest('a,button:not([data-fase-ed]),input,select')) return; seleccionar(celda); accionCelda(celda, main); };
     main.onclick = e => {
+      // Clic en una celda: se selecciona (como en Excel). Clic otra vez o doble clic: se edita, o se abre la revisión
+      const celda = e.target.closest('.pf-tbl tr[data-pid] > td'), fe0 = e.target.closest('[data-fase-ed]');
+      if (e.target.closest('[data-rev]')) { e.stopPropagation(); return revisar(e.target.closest('[data-rev]').dataset.rev, main); }
+      if (celda && (fe0 || !e.target.closest('a,button,input,select,label'))) { e.stopPropagation(); const ya = SEL.td === celda; seleccionar(celda); if (ya) accionCelda(celda, main); return; }
       const pe = e.target.closest('[data-pedit]'); if (pe) { e.stopPropagation(); if (App.canEdit()) App.Tabla.openEditor(pe, pe.dataset.pedit, pe.dataset.col); return; }
       const fe = e.target.closest('[data-fase-ed]'); if (fe) { e.stopPropagation(); if (App.canEdit() && App.estadoCol()) App.Tabla.openEditor(fe, fe.dataset.faseEd, App.estadoCol().id); return; }
       if (e.target.closest('.burger')) return App.toggleSide();
@@ -298,7 +305,6 @@
       const or = e.target.closest('[data-ord]'); if (or) { const k = or.dataset.ord; if (R.orden === k) R.dir = R.dir === 1 ? -1 : 1; else { R.orden = k; R.dir = ORDEN[k].dir; } guardar(); return render(main); }
       const ir = e.target.closest('[data-rk-ir]'); if (ir) return App.go('#/proyectos/' + ir.dataset.rkIr + '/riesgos');
       const ee = e.target.closest('[data-est-ed]'); if (ee) { e.stopPropagation(); e.preventDefault(); return editarEstimado(ee, ee.dataset.estEd, main); }
-      const es = e.target.closest('[data-esc-ed]'); if (es) { e.stopPropagation(); return editarEscala(es, es.dataset.escEd, main); }
       const ic = e.target.closest('[data-ice-ed]'); if (ic) { e.stopPropagation(); const pp = App.byId('projects', ic.dataset.iceEd); if (pp && App.canEdit() && App.Proyecto.iceEditor) App.Proyecto.iceEditor(ic, pp); return; }
       // la fila ya no abre la iniciativa: solo el nombre (es un enlace); lo demás se edita en la celda
       const gr = e.target.closest('[data-grp]'); if (gr && !e.target.closest('a,button')) { R.cerr = Object.assign({}, R.cerr); if (R.cerr[gr.dataset.grp]) delete R.cerr[gr.dataset.grp]; else R.cerr[gr.dataset.grp] = true; guardar(); return render(main); }
@@ -448,8 +454,128 @@
   const setModo = v => { R.modo = v; guardar(); };
   App.Portafolio = { render, lentesTablero, filtrar, filtrarFase, setModo };
 
+  /* ---------- Selección de celdas, copiar y pegar, y revisión ---------- */
+  const ULT = { orden: [], filas: new Map() };
+  const SEL = { td: null, pid: null, k: null };
+  const CLIP = { col: null, raw: undefined, text: '' };
+  const editable = td => !!(td && (td.dataset.pedit || td.querySelector('[data-fase-ed]')));
+  // Cada celda sabe su fila y su columna (para no perder la selección al redibujar)
+  function marcarCeldas(main) {
+    const ks = colsVis();
+    main.querySelectorAll('.pf-tbl tr[data-pid]').forEach(tr => [...tr.children].forEach((td, i) => { td.dataset.k = ks[i] || ''; }));
+    if (SEL.pid) { const td = main.querySelector(`.pf-tbl tr[data-pid="${SEL.pid}"] > td[data-k="${SEL.k}"]`); if (td) { SEL.td = td; td.classList.add('pf-sel'); } else SEL.td = null; }
+  }
+  function seleccionar(td) {
+    document.querySelectorAll('.pf-sel').forEach(x => x.classList.remove('pf-sel'));
+    SEL.td = td; SEL.pid = td ? td.parentElement.dataset.pid : null; SEL.k = td ? td.dataset.k : null;
+    if (td) { td.classList.add('pf-sel'); td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  }
+  // Qué hace una celda al «abrirla»: editar si se puede; si es una cifra o el cronograma, la revisión
+  function accionCelda(td, main) {
+    const pid = td.parentElement.dataset.pid, k = td.dataset.k, fe = td.querySelector('[data-fase-ed]');
+    if (td.dataset.escEd) return editarEscala(td, pid, main);
+    if (td.dataset.iceEd) { const p = App.byId('projects', pid); if (p && App.canEdit() && App.Proyecto.iceEditor) App.Proyecto.iceEditor(td, p); return; }
+    if (fe && App.canEdit() && App.estadoCol()) return App.Tabla.openEditor(fe, pid, App.estadoCol().id);
+    if (td.dataset.pedit && App.canEdit()) return App.Tabla.openEditor(td, pid, td.dataset.col);
+    if (['valor', 'valor5', 'valor10', 'captura', 'escala', 'avance', 'fin', 'alertas', 'nombre'].includes(k)) return revisar(pid, main, k);
+  }
+  // Texto de la celda (lo que se copia) y su valor de origen (si es una columna de la iniciativa)
+  function copiar(ev) {
+    if (!SEL.td) return; const td = SEL.td, p = App.byId('projects', SEL.pid);
+    const colId = td.dataset.col || (td.querySelector('[data-fase-ed]') && App.estadoCol() ? App.estadoCol().id : null);
+    const raw = colId && p ? (p.props || {})[colId] : undefined;
+    const text = raw !== undefined && raw !== null ? (Array.isArray(raw) ? raw.join(', ') : String(raw)) : td.innerText.replace(/\s+/g, ' ').trim();
+    Object.assign(CLIP, { col: colId, raw, text });
+    ev.clipboardData.setData('text/plain', text); ev.preventDefault();
+    App.toast('Copiado: ' + (text.length > 40 ? text.slice(0, 40) + '…' : text || '(vacío)'));
+  }
+  // Convierte lo pegado al tipo de la columna destino
+  function convertir(c, text, raw) {
+    const t = String(text == null ? '' : text).trim(), opts = (c.options || []).map(o => o.name), busca = x => opts.find(o => o.toLowerCase() === String(x).trim().toLowerCase());
+    if (c.type === 'select') { if (!t) return { v: '' }; const o = busca(Array.isArray(raw) ? raw[0] : t); return o ? { v: o } : { err: `«${t}» no es una opción de «${c.name}»` }; }
+    if (c.type === 'multi') { const l = (Array.isArray(raw) ? raw : t.split(/[,;\n]/)).map(x => String(x).trim()).filter(Boolean), ok = l.map(busca).filter(Boolean); return l.length && !ok.length ? { err: `Ninguna de esas opciones existe en «${c.name}»` } : { v: ok }; }
+    if (c.type === 'people') return { v: (Array.isArray(raw) ? raw : t.split(/[,;\n]/)).map(x => String(x).trim()).filter(Boolean) };
+    if (c.type === 'number') { if (!t) return { v: null }; const n = App.Hoja && App.Hoja.parseQty ? App.Hoja.parseQty(t) : Number(t.replace(/\./g, '').replace(',', '.')); return n == null || isNaN(n) ? { err: `«${t}» no es un número` } : { v: n }; }
+    if (c.type === 'date') { if (!t) return { v: null }; let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return { v: m[0] }; m = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/); return m ? { v: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` } : { err: `«${t}» no es una fecha (use AAAA-MM-DD)` }; }
+    if (c.type === 'check') return { v: /^(s[ií]|true|x|1|ok)$/i.test(t) };
+    return { v: Array.isArray(raw) ? raw.join(', ') : t };
+  }
+  function pegar(ev) {
+    if (!SEL.td) return; const td = SEL.td;
+    if (!App.canEdit()) return App.toast('No tiene permiso para editar el Portafolio', true);
+    const colId = td.dataset.col || (td.querySelector('[data-fase-ed]') && App.estadoCol() ? App.estadoCol().id : null);
+    if (!colId) return App.toast('Esa celda se calcula sola: no se puede pegar ahí', true);
+    const c = App.S.columns.find(x => x.id === colId); if (!c) return;
+    const text = ev.clipboardData.getData('text/plain'); ev.preventDefault();
+    const r = convertir(c, text, CLIP.text === text && CLIP.raw !== undefined ? CLIP.raw : undefined);
+    if (r.err) return App.toast(r.err, true);
+    App.Tabla.setValue(SEL.pid, colId, r.v).then(() => App.toast('Pegado en «' + c.name + '»'));
+  }
+  const enPortafolio = () => /^#\/proyectos\/?$/.test(location.hash) && document.querySelector('.pf-tbl');
+  const escribiendo = () => { const a = document.activeElement; return a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+  document.addEventListener('copy', ev => { if (enPortafolio() && SEL.td && !escribiendo() && !String(window.getSelection() || '')) copiar(ev); });
+  document.addEventListener('paste', ev => { if (enPortafolio() && SEL.td && !escribiendo() && !(App.popOpen && App.popOpen())) pegar(ev); });
+  document.addEventListener('keydown', ev => {
+    if (!enPortafolio() || !SEL.td || escribiendo() || (App.popOpen && App.popOpen()) || document.querySelector('.drawer-bg')) return;
+    const td = SEL.td, tr = td.parentElement, i = [...tr.children].indexOf(td);
+    const mover = el => { if (el) { ev.preventDefault(); seleccionar(el); } };
+    const filaV = dir => { let t = tr; do { t = dir > 0 ? t.nextElementSibling : t.previousElementSibling; } while (t && !t.matches('tr[data-pid]')); return t; };
+    if (ev.key === 'ArrowRight') return mover(td.nextElementSibling);
+    if (ev.key === 'ArrowLeft') return mover(td.previousElementSibling);
+    if (ev.key === 'ArrowDown') { const t = filaV(1); return mover(t && t.children[i]); }
+    if (ev.key === 'ArrowUp') { const t = filaV(-1); return mover(t && t.children[i]); }
+    if (ev.key === 'Enter') { ev.preventDefault(); return accionCelda(td, document.getElementById('main')); }
+    if (ev.key === 'Escape') { seleccionar(null); SEL.pid = null; }
+  });
+
+  // Revisión de una iniciativa sin salir del Portafolio: valor (2, 5, 10 años y flujo por año), captura y cronograma
+  function revisar(pid, main, foco) {
+    const r = ULT.filas.get(pid); const p = App.byId('projects', pid); if (!r || !p) return;
+    const c = r.x.caso, f = r.f, E = App.Estimado, est = E.norm(p.estimado), lst = ULT.orden, idx = lst.indexOf(pid);
+    const anios = [2, 5, 10].map(n => ({ n, v: f && App.Avance ? App.Avance.enAnios(f, n) : 0 }));
+    const fuente = !c ? (r.valor ? 'Sin caso: cifra del Income' : 'Sin caso de negocio ni valor estimado') : c.origen === 'estimado' && est ? `Estimado: ${m(est.anual)} al año desde ${est.desde}, ${est.arranque === 'gradual' ? 'arranque gradual' : 'completo'}, ${est.duracion} año${est.duracion === 1 ? '' : 's'}${est.por ? ', por ' + est.por : ''}` : c.origen === 'ice' ? 'Caso preliminar desde el ICE' : `Caso de negocio, ${c.estado || 'Borrador'}`;
+    // flujo por año, en nuevo negocio y eficiencia
+    const hoyY = +App.d.today().slice(0, 4); let y0 = null; for (let y = hoyY - 8; y <= hoyY + 15; y++) if (App.CATS.some(k => r.x.anual(k.id, y) > 0)) { y0 = y; break; }
+    const fl = y0 == null ? [] : Array.from({ length: 10 }, (_, t) => { const y = y0 + t, g = { nuevo: 0, efi: 0, otro: 0 }; App.CATS.forEach(k => { g[App.grupoDe(k.id)] += r.x.anual(k.id, y) || 0; }); return { y, ...g, t: g.nuevo + g.efi + g.otro }; });
+    const k = captura(r), e = escala(r), pl = r.pl, hoyD = App.d.today();
+    const prox = pl.acts.filter(a => (a.avance || 0) < 100 && a.fin).sort((a, b) => a.fin.localeCompare(b.fin)).slice(0, 5);
+    const estimable = App.canEdit() && (!c || c.origen === 'estimado' || c.origen === 'ice');
+    const html = `<div class="d-top"><div style="display:flex;gap:8px;align-items:center">${idx > 0 ? `<button class="btn sm" data-rv-ir="${lst[idx - 1]}" title="Anterior">‹</button>` : ''}<span class="faint">${idx + 1} de ${lst.length}</span>${idx < lst.length - 1 ? `<button class="btn sm" data-rv-ir="${lst[idx + 1]}" title="Siguiente">›</button>` : ''}</div><button class="x" data-close="1" title="Cerrar">✕</button></div>
+      <h2 class="rv-h"><a href="#/proyectos/${pid}">${esc(App.projectName(p))}</a></h2><div class="faint" style="margin:-4px 0 12px">${esc(r.x.estado || 'Sin fase')}</div>
+      <section class="rv-s ${foco && /valor/.test(foco) ? 'on' : ''}"><h4>Valor</h4>
+        <div class="rv-k">${anios.map(z => `<div><b>${z.v ? esc(m(z.v)) : '—'}</b><span>a ${z.n} años</span></div>`).join('')}</div>
+        <p class="faint">${esc(fuente)}</p>
+        ${fl.length ? `<div class="rv-fl">${fl.map(z => `<div class="${z.t ? '' : 'z'}"><small>${z.y}</small><b>${z.t ? esc(m(z.t)) : '$0'}</b>${z.nuevo && z.efi ? `<em>${esc(m(z.nuevo))} nuevo · ${esc(m(z.efi))} efic.</em>` : ''}</div>`).join('')}</div>` : ''}
+        <div class="rv-acc">${estimable ? `<button class="btn sm" data-rv-est>${c && c.origen === 'estimado' ? 'Cambiar el valor estimado' : 'Dar un valor estimado'}</button>` : ''}${c ? `<a class="btn sm" href="#/proyectos/${pid}/caso">Abrir el caso completo</a>` : ''}</div></section>
+      <section class="rv-s ${foco && /captura|escala/.test(foco) ? 'on' : ''}"><h4>Captura de valor</h4>
+        ${e ? `<div class="rv-f"><span>Inicio del escalamiento</span><b>${esc(/^\d{4}$/.test(p.escala_desde || '') ? p.escala_desde + ' (solo el año)' : mesAno(e.d))}</b>${App.esAdmin() ? '<button class="t-lnk" data-rv-esc>Cambiar</button>' : ''}</div>` : '<p class="faint">Empieza a contar cuando la iniciativa pasa a Fase 3 (escalamiento).</p>'}
+        <div class="rv-f"><span>Captura hasta</span>${App.esAdmin() ? `<input class="fld" data-rv-hasta placeholder="sigue capturando" value="${esc(p.captura_hasta || '')}" style="width:150px"><button class="t-lnk" data-rv-hasta-ok>Guardar</button>` : `<b>${esc(p.captura_hasta || 'sigue capturando')}</b>`}</div>
+        <p class="faint" style="font-size:12px">Año (p. ej. 2028) o mes (2028-06) en que deja de capturar. Vacío: sigue capturando.</p>
+        <div class="rv-f"><span>Captado a la fecha, aprox.</span><b>${k.cap ? esc(m(k.cap)) : '—'}</b>${k.ver ? `<em class="faint">verificado ${esc(m(k.ver))}</em>` : ''}</div>
+        <div class="rv-acc"><a class="btn sm" href="#/proyectos/${pid}/valor/captura">Abrir la captura</a></div></section>
+      <section class="rv-s ${foco && /avance|fin/.test(foco) ? 'on' : ''}"><h4>Cronograma</h4>
+        ${pl.acts.length ? `<div class="rv-k"><div><b>${App.escalada(p) ? 'Implementado' : pl.avance + ' %'}</b><span>avance</span></div><div><b>${pl.fin ? esc(App.d.fmtShort(pl.fin)) : '—'}</b><span>fin</span></div><div><b class="${pl.atrasadas ? 'r' : ''}">${pl.atrasadas}</b><span>atrasadas</span></div></div>
+          ${prox.length ? `<ul class="rv-l">${prox.map(a => `<li class="${a.fin < hoyD ? 'r' : ''}"><span>${esc(App.d.fmtShort(a.fin))}</span>${esc(a.name || 'Actividad')}${a.hito ? ' ◆' : ''}<em>${a.avance || 0} %</em></li>`).join('')}</ul>` : ''}` : '<p class="faint">Sin cronograma.</p>'}
+        <div class="rv-acc"><a class="btn sm" href="#/proyectos/${pid}/cronograma">Abrir el cronograma</a></div></section>`;
+    const d = App.openDrawer(html, { onClose: () => {} });
+    const box = document.querySelector('.drawer');
+    box.onclick = ev => {
+      if (ev.target.closest('[data-close]')) return App.closeDrawer();
+      if (ev.target.closest('a[href^="#/"]')) return App.closeDrawer();
+      const ir = ev.target.closest('[data-rv-ir]'); if (ir) return revisar(ir.dataset.rvIr, main, foco);
+      if (ev.target.closest('[data-rv-est]')) return editarEstimado(ev.target.closest('[data-rv-est]'), pid, main, () => revisar(pid, main, 'valor'));
+      if (ev.target.closest('[data-rv-esc]')) return editarEscala(ev.target.closest('[data-rv-esc]'), pid, main, () => revisar(pid, main, 'captura'));
+      if (ev.target.closest('[data-rv-hasta-ok]')) {
+        const v = box.querySelector('[data-rv-hasta]').value.trim();
+        if (v && !/^\d{4}(-\d{2})?$/.test(v)) return App.toast('Escriba el año (2028) o el mes (2028-06)', true);
+        App.guard(async () => { await App.patch('projects', pid, { captura_hasta: v }); App.toast(v ? 'Captura hasta ' + v + ': guardado' : 'Sigue capturando: guardado'); render(main); revisar(pid, main, 'captura'); });
+      }
+    };
+    return d;
+  }
+
   // Valor estimado a mano: cuánto genera en un año, desde cuándo, cómo arranca y cuántos años (se escribe en cada iniciativa)
-  function editarEstimado(anchor, pid, main) {
+  function editarEstimado(anchor, pid, main, despues) {
     const p = App.byId('projects', pid), c = App.caseOf(pid), E = App.Estimado, e0 = E.norm(p.estimado) || {};
     if (c && c.origen !== 'estimado' && c.origen !== 'ice') return App.toast('Esta iniciativa ya tiene caso de negocio: el valor sale de ahí', true);
     const fase3 = App.escalada(p), desde0 = p.estimado ? e0.desde : (fase3 && App.Valor && App.Valor.escalaDesde(p, c) ? App.Valor.escalaDesde(p, c).slice(0, 4) : App.d.today().slice(0, 4));
@@ -490,13 +616,13 @@
         await App.patch('projects', pid, { estimado: est });
         const nuevo = E.caso(p, est);
         if (c) { const { project_id, ...resto } = nuevo; await App.patch('cases', c.id, { ...resto, libro: null }); } else await App.create('cases', nuevo);
-        App.closePop(true); App.toast('Valor estimado guardado: el flujo del caso quedó armado'); render(main);
+        App.closePop(true); App.toast('Valor estimado guardado: el flujo del caso quedó armado'); render(main); if (despues) despues();
       });
     };
     pinta();
   }
   // Cambiar el mes de inicio del escalamiento (solo administradores): desde ahí se recalcula la captura
-  function editarEscala(anchor, pid, main) {
+  function editarEscala(anchor, pid, main, despues) {
     if (!App.esAdmin()) return;
     const p = App.byId('projects', pid), c = App.caseOf(pid), actual = (App.Valor && App.Valor.escalaDesde(p, c)) || App.d.today().slice(0, 7);
     const soloA = /^\d{4}$/.test(p.escala_desde || ''), hoyM = App.d.today().slice(0, 7);
@@ -516,7 +642,7 @@
       App.guard(async () => {
         await App.patch('projects', pid, { escala_desde: v });
         if (c && c.plan_captura && c.plan_captura.desde) await App.patch('cases', c.id, { plan_captura: Object.assign({}, c.plan_captura, { desde: anio ? v + '-07' : v }) });
-        App.closePop(true); App.toast('Inicio del escalamiento guardado: la captura se recalculó'); render(main);
+        App.closePop(true); App.toast('Inicio del escalamiento guardado: la captura se recalculó'); render(main); if (despues) despues();
       });
     };
   }

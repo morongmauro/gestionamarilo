@@ -75,6 +75,7 @@ const SCHEMAS = {
   // Además, lo del plan de trabajo: fecha meta, línea base e involucrados ({nombre, area, rol})
   // Vista mejorada: «en una frase», área beneficiada, origen (cuando nace de una propuesta) y aprendizajes al cerrar
   projects: { escala_desde: 'str', props: 'obj', position: 'num', fecha_meta: 'date', linea_base_at: 'stamp', miembros: 'objs', frase: 'str', area: 'str', origen: 'obj', aprendizajes: 'text', riesgos: 'objs', ejemplo: 'bool',
+    captura_hasta: 'str', // último año (AAAA) o mes (AAAA-MM) en que la iniciativa captura valor; vacío: sigue
     estimado: 'obj', // valor dado a mano: { anual, grupo (nuevo|efi), desde (año), arranque (completo|gradual), duracion (años), por, fecha }
   },
   // Actividades e hitos del cronograma (plan de trabajo, igual que en la app de gestión):

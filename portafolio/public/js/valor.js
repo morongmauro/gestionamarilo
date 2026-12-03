@@ -48,6 +48,8 @@
   // Desde qué mes cuenta la captura automática: el mes en que la iniciativa pasó a escalamiento (Fase 3).
   // Si no quedó anotado, se busca en la trazabilidad; si tampoco, desde el inicio del caso.
   const MES_ABR = { ENE: 1, FEB: 2, MAR: 3, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AGO: 8, SEP: 9, OCT: 10, NOV: 11, DIC: 12 };
+  // Hasta cuándo captura (si se sabe): después de ese mes ya no se suma valor aproximado
+  const capHasta = p => { const h = p && p.captura_hasta; return !h ? null : /^\d{4}$/.test(h) ? h + '-12' : h; };
   function escalaDesde(p, c) {
     if (!p) return null;
     const ec = App.estadoCol(), fa = window.Fases && ec ? Fases.clasificar((p.props || {})[ec.id]) : null;
@@ -65,7 +67,7 @@
   // Lo capturado en un mes: lo registrado a mano si existe; si no, lo que proyecta el caso (aproximado) desde el escalamiento
   const manualMes = (c, ym, cat) => (c.captado || []).filter(x => x.mes === ym && (!cat || x.categoria === cat));
   function autoMes(c, ym, cat) {
-    const p = App.byId('projects', c.project_id), d = escalaDesde(p, c); if (!d || ym < d || ym >= mesHoy()) return 0;
+    const p = App.byId('projects', c.project_id), d = escalaDesde(p, c), h = capHasta(p); if (!d || ym < d || ym >= mesHoy() || (h && ym > h)) return 0;
     const vc = Number(((p || {}).props || {}).valor_crear) || 0, y = +ym.slice(0, 4), PV = App.periodoValor();
     if (vc > 0) { const tv = App.S.columns.find(x => x.id === 'tipo_valor'); return y >= PV.d && y <= PV.h && cat === App.catDeTipoValor(tv ? (p.props || {})[tv.id] : '') ? vc / PV.n / 12 : 0; }
     return planDe(c) ? programado(c, ym, cat) : proyAnio(c, y, cat) / 12;
@@ -396,5 +398,5 @@
   // Casos de negocio pasa a ser la primera pestaña de Valor
   const casos = App.views.casos;
   if (casos) App.views.casos = { render: (main, params) => { casos.render(main, params); if ((params || [])[0]) return; const t = main.querySelector('.pg-top'); if (t) { t.querySelector('h1').textContent = 'Valor'; const kl = t.querySelector('.kl'); const hd = document.createElement('div'); hd.className = 'pf-head vl-head'; t.before(hd); hd.appendChild(t); hd.insertAdjacentHTML('beforeend', subnav('casos')); if (kl) { kl.classList.add('pf-kl'); hd.after(kl); } } } };
-  App.Valor = { captura, okrProyecto, avanceObj, objetivos, iniciativasDe, pendientes, planDe, programado, esperadoHasta, escalaDesde, capMes, capAnio };
+  App.Valor = { capHasta, captura, okrProyecto, avanceObj, objetivos, iniciativasDe, pendientes, planDe, programado, esperadoHasta, escalaDesde, capMes, capAnio };
 })();
