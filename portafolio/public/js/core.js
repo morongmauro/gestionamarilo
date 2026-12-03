@@ -56,31 +56,38 @@ App.projectName = p => (p && (p.props || {})[App.titleCol().id]) || 'Iniciativa 
 // Fase 3 (escalamiento): ya está implementada en el negocio; el cronograma queda como registro y se sigue por la captura de valor
 App.escalada = p => { const ec = App.estadoCol(); return !!(ec && window.Fases && Fases.clasificar(((p && p.props) || {})[ec.id] || '') === 3); };
 /* ---------- Valor estimado a mano (cuando no hay caso de negocio) ----------
-   Se da un valor a 2, 5 o 10 años y se arma un caso de negocio general, en borrador, con una curva de adopción:
-   40 % del valor anual pleno el primer año, 80 % el segundo y 100 % desde el tercero. Con esa curva se estiman los otros horizontes. */
+   Se parte de lo que se sabe: cuánto genera en un año ya andando, desde qué año, cómo arranca y cuántos años genera
+   (esto último se escribe a mano en cada iniciativa: el sitio no supone duraciones). Con eso se arma el flujo año por año
+   en un caso de negocio general, en borrador; el valor a 2, 5 y 10 años es la suma de ese flujo. */
 App.Estimado = (() => {
-  const RAMPA = [0.4, 0.8, 1, 1, 1, 1, 1, 1, 1, 1];
-  const acum = n => RAMPA.slice(0, n).reduce((a, v) => a + v, 0);   // 2 años = 1,2 · 5 años = 4,2 · 10 años = 9,2 veces el valor anual pleno
-  const anual = (monto, anios) => monto / acum(anios);
-  const a = (monto, de, n) => anual(monto, de) * acum(n);
   const CAT = { nuevo: 'ingresos', efi: 'eficiencia' };
-  const valores = e => { const s = anual(e.monto, e.anios); return RAMPA.map(r => Math.round(s * r)); }; // 10 años desde el año en que empieza a generar valor
+  const RAMPA = [0.4, 0.8]; // arranque gradual: 40 % el primer año, 80 % el segundo, 100 % desde el tercero
+  // Datos del valor estimado (compatibles con la versión anterior, que guardaba un valor a 2, 5 o 10 años)
+  const norm = e => {
+    if (!e) return null;
+    const anual = Number(e.anual) || (Number(e.monto) && Number(e.anios) ? Number(e.monto) / Number(e.anios) : 0);
+    return { anual, grupo: e.grupo === 'nuevo' ? 'nuevo' : 'efi', desde: Number(e.desde) || +App.d.today().slice(0, 4), arranque: e.arranque === 'gradual' ? 'gradual' : 'completo', duracion: Math.max(1, Math.min(30, Number(e.duracion) || Number(e.anios) || 1)), por: e.por || '' };
+  };
+  // El flujo: lo que genera cada año (y ceros después, para que se vea dónde termina); siempre al menos 10 años
+  const valores = e0 => { const e = norm(e0); const n = Math.max(e.duracion, 10);
+    return Array.from({ length: n }, (_, k) => (k >= e.duracion ? 0 : Math.round(e.anual * (e.arranque === 'gradual' && k < RAMPA.length ? RAMPA[k] : 1)))); };
+  const suma = (e, n) => valores(e).slice(0, n).reduce((a, v) => a + v, 0);
   const firma = v => v.join(',');
-  // El caso general que sale del valor estimado
-  function caso(p, e) {
-    const v = valores(e);
-    return { project_id: p.id, estado: 'Borrador', origen: 'estimado', tasa: 12, anios: 9, moneda: 'COP', anio_inicio: Number(e.desde) || +App.d.today().slice(0, 4),
-      supuestos: `Caso estimado: ${App.moneyShort(e.monto)} a ${e.anios} años${e.por ? ', valor dado por ' + e.por : ''}. Curva de adopción: 40 % del valor anual pleno el primer año, 80 % el segundo y 100 % desde el tercero. Reemplazar con las cifras reales cuando se tengan.`,
-      consideraciones: `Valor estimado a ${e.anios} años: ${App.moneyShort(e.monto)}${e.por ? ' (' + e.por + ')' : ''}. Con la misma curva equivale a unos ${App.moneyShort(a(e.monto, e.anios, 2))} a 2 años, ${App.moneyShort(a(e.monto, e.anios, 5))} a 5 años y ${App.moneyShort(a(e.monto, e.anios, 10))} a 10 años.`,
+  function caso(p, e0) {
+    const e = norm(e0), v = valores(e), m = App.moneyShort;
+    const como = `${m(e.anual)} al año desde ${e.desde}, ${e.arranque === 'gradual' ? 'con arranque gradual (40 %, 80 %, 100 %)' : 'completo desde el primer año'}, durante ${e.duracion} año${e.duracion === 1 ? '' : 's'}`;
+    return { project_id: p.id, estado: 'Borrador', origen: 'estimado', tasa: 12, anios: v.length - 1, moneda: 'COP', anio_inicio: e.desde,
+      supuestos: `Caso estimado: ${como}${e.por ? '. Valor dado por ' + e.por : ''}. Reemplazar con las cifras reales cuando se tengan.`,
+      consideraciones: `Valor estimado: ${como}. Acumulado: ${m(suma(e, 2))} a 2 años, ${m(suma(e, 5))} a 5 años y ${m(suma(e, 10))} a 10 años.`,
       estimado_firma: firma(v),
       flujos: [
         { id: App.uid(), concepto: 'Inversión (por definir)', tipo: 'inversion', valores: [] },
         { id: App.uid(), concepto: 'Costos de operación (por definir)', tipo: 'costo', valores: [] },
-        { id: App.uid(), concepto: `${e.grupo === 'nuevo' ? 'Nuevo negocio' : 'Eficiencia'} estimado (valor a ${e.anios} años)`, tipo: 'beneficio', categoria: CAT[e.grupo] || 'eficiencia', valores: v }] };
+        { id: App.uid(), concepto: `${e.grupo === 'nuevo' ? 'Nuevo negocio' : 'Eficiencia'} estimado`, tipo: 'beneficio', categoria: CAT[e.grupo], valores: v }] };
   }
   // ¿El caso estimado sigue como se armó? (si alguien lo editó, no se pisa sin preguntar)
   const intacto = c => !!(c && c.origen === 'estimado' && !(c.libro && (c.libro.hojas || []).length) && (c.flujos || []).filter(f => f.tipo === 'beneficio').map(f => (f.valores || []).join(',')).join('|') === c.estimado_firma);
-  return { RAMPA, acum, a, caso, intacto, valores };
+  return { norm, valores, suma, caso, intacto };
 })();
 
 App.estadoCol = () => App.S.columns.find(c => c.type === 'select' && /estado|fase/i.test(c.name)) || App.S.columns.find(c => c.type === 'select');

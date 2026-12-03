@@ -167,7 +167,7 @@
     const v2 = dosAnios(r);
     const c0 = r.x.caso, estimable = App.canEdit() && (!c0 || c0.origen === 'estimado' || c0.origen === 'ice');
     const lapiz = estimable ? `<button class="pf-est-ed" data-est-ed="${r.p.id}" title="${c0 && c0.origen === 'estimado' ? 'Cambiar el valor estimado' : 'Dar un valor estimado (a 2, 5 o 10 años): se arma un caso de negocio general'}">✎</button>` : '';
-    const caso = (r.x.caso ? `<span class="pf-caso" title="Valor a dos años: beneficios de los dos primeros años del caso${r.valor ? `, total del caso ${esc(m(r.valor))}` : ''}${r.f && r.f.vpn != null && r.f.totalInversion ? `, VPN ${esc(m(r.f.vpn))}` : ''}"><b>${v2 ? esc(m(v2)) : r.valor ? esc(m(r.valor)) : '—'}</b>${r.x.caso.origen === 'estimado' ? `<span class="pill pf-est cl-gris" title="${esc((r.p.estimado && `Valor dado a ${r.p.estimado.anios} años${r.p.estimado.por ? ' por ' + r.p.estimado.por : ''}: ${m(r.p.estimado.monto)}`) || 'Caso estimado')}">Estimado</span>` : `<span class="pill pf-est cl-${App.Caso.estadoColor(r.x.caso.estado)}">${esc(r.x.caso.estado || 'Borrador')}</span>`} <span class="pf-go">↗</span></span>`
+    const caso = (r.x.caso ? `<span class="pf-caso" title="Valor a dos años: beneficios de los dos primeros años del caso${r.valor ? `, total del caso ${esc(m(r.valor))}` : ''}${r.f && r.f.vpn != null && r.f.totalInversion ? `, VPN ${esc(m(r.f.vpn))}` : ''}"><b>${v2 ? esc(m(v2)) : r.valor ? esc(m(r.valor)) : '—'}</b>${r.x.caso.origen === 'estimado' ? `<span class="pill pf-est cl-gris" title="${esc((() => { const e = App.Estimado.norm(r.p.estimado); return e ? `Estimado: ${m(e.anual)} al año desde ${e.desde}, ${e.duracion} año${e.duracion === 1 ? '' : 's'}${e.por ? ', por ' + e.por : ''}` : 'Caso estimado'; })())}">Estimado</span>` : `<span class="pill pf-est cl-${App.Caso.estadoColor(r.x.caso.estado)}">${esc(r.x.caso.estado || 'Borrador')}</span>`} <span class="pf-go">↗</span></span>`
       : r.valor ? `<span class="pf-caso"><b>${esc(m(r.valor))}</b><small class="pf-inc" title="Sin caso de negocio: valor del Income"> Income</small></span>` : '<span class="faint">Sin caso</span>') + lapiz;
     const al = r.al[0];
     const C = {
@@ -448,36 +448,52 @@
   const setModo = v => { R.modo = v; guardar(); };
   App.Portafolio = { render, lentesTablero, filtrar, filtrarFase, setModo };
 
-  // Valor estimado a mano: el valor que se conoce (a 2, 5 o 10 años) arma un caso de negocio general en borrador
+  // Valor estimado a mano: cuánto genera en un año, desde cuándo, cómo arranca y cuántos años (se escribe en cada iniciativa)
   function editarEstimado(anchor, pid, main) {
-    const p = App.byId('projects', pid), c = App.caseOf(pid), E = App.Estimado, e0 = p.estimado || {};
+    const p = App.byId('projects', pid), c = App.caseOf(pid), E = App.Estimado, e0 = E.norm(p.estimado) || {};
     if (c && c.origen !== 'estimado' && c.origen !== 'ice') return App.toast('Esta iniciativa ya tiene caso de negocio: el valor sale de ahí', true);
-    const fase3 = App.escalada(p), desde0 = e0.desde || (fase3 && App.Valor && App.Valor.escalaDesde(p, c) ? App.Valor.escalaDesde(p, c).slice(0, 4) : App.d.today().slice(0, 4));
+    const fase3 = App.escalada(p), desde0 = p.estimado ? e0.desde : (fase3 && App.Valor && App.Valor.escalaDesde(p, c) ? App.Valor.escalaDesde(p, c).slice(0, 4) : App.d.today().slice(0, 4));
+    const dur0 = p.estimado ? e0.duracion : null, comunes = [2, 3, 5, 10];
     const pop = App.openPop(anchor, `<div class="lbl">Valor estimado de «${esc(App.projectName(p))}»</div>
       <div class="pf-estf">
-        <label>Valor <input class="fld" data-e="monto" inputmode="decimal" placeholder="p. ej. 2.000M o 2 mil millones" value="${e0.monto ? esc(App.num(e0.monto)) : ''}"></label>
-        <label>Es el valor a <span class="pf-estr">${[2, 5, 10].map(n => `<label><input type="radio" name="estA" value="${n}" ${(e0.anios || 2) === n ? 'checked' : ''}> ${n} años</label>`).join('')}</span></label>
-        <label>Tipo <select class="fld" data-e="grupo"><option value="nuevo" ${e0.grupo === 'nuevo' ? 'selected' : ''}>Nuevo negocio</option><option value="efi" ${e0.grupo !== 'nuevo' ? 'selected' : ''}>Eficiencia</option></select></label>
-        <label>Empieza a generar valor en <input class="fld" type="number" data-e="desde" min="2015" max="2045" value="${esc(desde0)}" style="width:100px"></label>
+        <label>¿Cuánto genera en un año, cuando ya está andando? <input class="fld" data-e="anual" inputmode="decimal" placeholder="p. ej. 500M" value="${e0.anual ? esc(App.num(e0.anual)) : ''}"></label>
+        <div class="pf-est2"><label>Tipo <select class="fld" data-e="grupo"><option value="efi" ${e0.grupo !== 'nuevo' ? 'selected' : ''}>Eficiencia</option><option value="nuevo" ${e0.grupo === 'nuevo' ? 'selected' : ''}>Nuevo negocio</option></select></label>
+          <label>Desde qué año <input class="fld" type="number" data-e="desde" min="2015" max="2045" value="${esc(desde0)}"></label></div>
+        <label>¿Cómo arranca? <span class="pf-esto">${[['completo', 'Completo desde el primer año'], ['gradual', 'Gradual (40 %, 80 %, 100 %)']].map(([k, t]) => `<button type="button" data-arr="${k}" class="${(e0.arranque || 'completo') === k ? 'on' : ''}">${t}</button>`).join('')}</span></label>
+        <label>¿Cuántos años genera valor? <span class="pf-esto">${comunes.map(n => `<button type="button" data-dur="${n}" class="${dur0 === n ? 'on' : ''}">${n}</button>`).join('')}<input class="fld" type="number" min="1" max="30" data-e="durOtro" placeholder="otro" value="${dur0 && !comunes.includes(dur0) ? dur0 : ''}" style="width:80px"></span></label>
         <label>Quién lo estimó <input class="fld" data-e="por" placeholder="Opcional" value="${esc(e0.por || '')}"></label>
         <div class="pf-esteq" data-e="eq"></div>
-        <div class="faint" style="font-size:11.5px">Se arma un caso de negocio general, en borrador, con 40 % del valor anual el primer año, 80 % el segundo y 100 % desde el tercero. Cuando tenga el caso real, reemplácelo y el valor saldrá de ahí.</div>
-        <div style="display:flex;justify-content:flex-end"><button class="btn primary sm" data-e="ok">Guardar y armar el caso</button></div></div>`, { width: 380 });
-    const leer = () => ({ monto: App.Hoja.parseQty(pop.querySelector('[data-e=monto]').value), anios: +((pop.querySelector('input[name=estA]:checked') || {}).value || 2), grupo: pop.querySelector('[data-e=grupo]').value, desde: +pop.querySelector('[data-e=desde]').value || +App.d.today().slice(0, 4), por: pop.querySelector('[data-e=por]').value.trim() });
-    const eq = () => { const e = leer(), box = pop.querySelector('[data-e=eq]'); box.innerHTML = e.monto > 0 ? `Equivale a unos <b>${esc(m(E.a(e.monto, e.anios, 2)))}</b> a 2 años, <b>${esc(m(E.a(e.monto, e.anios, 5)))}</b> a 5 años y <b>${esc(m(E.a(e.monto, e.anios, 10)))}</b> a 10 años.` : '<span class="faint">Escriba el valor para ver cuánto equivale a 2, 5 y 10 años.</span>'; };
-    pop.oninput = eq; pop.onchange = eq; eq();
+        <div style="display:flex;justify-content:flex-end"><button class="btn primary sm" data-e="ok">Guardar y armar el caso</button></div></div>`, { width: 420 });
+    let arr = e0.arranque || 'completo', dur = dur0;
+    const leer = () => ({ anual: App.Hoja.parseQty(pop.querySelector('[data-e=anual]').value), grupo: pop.querySelector('[data-e=grupo]').value, desde: +pop.querySelector('[data-e=desde]').value || +App.d.today().slice(0, 4), arranque: arr, duracion: dur, por: pop.querySelector('[data-e=por]').value.trim() });
+    const pinta = () => {
+      const e = leer(), box = pop.querySelector('[data-e=eq]');
+      pop.querySelectorAll('[data-arr]').forEach(b => b.classList.toggle('on', b.dataset.arr === arr));
+      pop.querySelectorAll('[data-dur]').forEach(b => b.classList.toggle('on', +b.dataset.dur === dur));
+      if (!(e.anual > 0) || !dur) { box.innerHTML = `<span class="faint">${!(e.anual > 0) ? 'Escriba cuánto genera en un año' : 'Elija cuántos años genera valor'} para ver el flujo.</span>`; return; }
+      const v = E.valores(e), ver = v.slice(0, Math.min(v.length, 10));
+      box.innerHTML = `<b>Así queda el flujo del caso</b><div class="pf-estfl">${ver.map((x, k) => `<span class="${x ? '' : 'z'}"><small>${e.desde + k}</small>${x ? esc(m(x)) : '$0'}</span>`).join('')}</div>
+        <div class="pf-estac">${[2, 5, 10].map(n => `<span><b>${esc(m(E.suma(e, n)))}</b>a ${n} años</span>`).join('')}</div>`;
+    };
+    pop.oninput = e => { if (e.target.dataset.e === 'durOtro') { dur = +e.target.value || null; } pinta(); };
+    pop.onchange = pinta;
     pop.onclick = ev => {
+      const a = ev.target.closest('[data-arr]'); if (a) { arr = a.dataset.arr; return pinta(); }
+      const d = ev.target.closest('[data-dur]'); if (d) { dur = +d.dataset.dur; pop.querySelector('[data-e=durOtro]').value = ''; return pinta(); }
       if (!ev.target.closest('[data-e=ok]')) return;
-      const e = leer(); if (!(e.monto > 0)) return App.toast('Escriba el valor, p. ej. 2.000M', true);
+      const e = leer(); if (!(e.anual > 0)) return App.toast('Escriba cuánto genera en un año, p. ej. 500M', true);
+      if (!e.duracion) return App.toast('Elija cuántos años genera valor', true);
       if (c && c.origen === 'estimado' && !E.intacto(c) && !confirm('El caso estimado ya fue modificado a mano. ¿Reemplazarlo con este valor?')) return;
       if (c && c.origen === 'ice' && !confirm('Esta iniciativa tiene un caso preliminar armado desde el ICE. ¿Reemplazarlo con este valor estimado?')) return;
       App.guard(async () => {
-        await App.patch('projects', pid, { estimado: { ...e, fecha: App.d.today(), por: e.por || (App.S.me || {}).name || '' } });
-        const nuevo = E.caso(p, { ...e, por: e.por });
+        const est = { ...e, fecha: App.d.today(), por: e.por || (App.S.me || {}).name || '' };
+        await App.patch('projects', pid, { estimado: est });
+        const nuevo = E.caso(p, est);
         if (c) { const { project_id, ...resto } = nuevo; await App.patch('cases', c.id, { ...resto, libro: null }); } else await App.create('cases', nuevo);
-        App.closePop(true); App.toast('Valor estimado guardado: el caso general quedó armado'); render(main);
+        App.closePop(true); App.toast('Valor estimado guardado: el flujo del caso quedó armado'); render(main);
       });
     };
+    pinta();
   }
   // Cambiar el mes de inicio del escalamiento (solo administradores): desde ahí se recalcula la captura
   function editarEscala(anchor, pid, main) {

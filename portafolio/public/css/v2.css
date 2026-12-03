@@ -768,19 +768,19 @@ small.r,p.r,b.r{color:var(--crit)!important;font-weight:600}
 /* Tablero: tres tonos (capturado, por capturar en escalamiento, potencial de Fase 1 y 2) */
 .tv-tonos{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:12.5px;color:var(--muted)}.tv-tonos b{color:var(--ink)}
 .tv-tonos i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px;background:#F08A5D}
-.tv-tonos i.t2{opacity:.55}.tv-tonos i.t3{background:rgba(240,138,93,.16);border:1.5px dashed rgba(240,138,93,.8)}
+.tv-tonos i.t2{opacity:.35}.tv-tonos i.t3{background:#CFC9DC}.tv-tonos .h{font-weight:700;color:var(--ink);margin-top:4px}
 /* Potencial por iniciativa */
 .tv-pot,.tv-ice{margin-top:12px}
 .tv-po-c{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:6px 0 10px}
 .tv-seg{display:inline-flex;background:var(--card);border-radius:999px;padding:3px}.tv-seg button{font:inherit;font-size:12.5px;font-weight:600;border:0;background:transparent;border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--ink)}.tv-seg button.on{background:var(--ink);color:var(--paper,#fff)}
 .tv-po-tot b{color:var(--ink);font-size:16px}
-.tv-pot .tv-lg i.ya{background:#F08A5D}.tv-pot .tv-lg i.por{background:rgba(240,138,93,.16);border:1.5px dashed rgba(240,138,93,.8)}
+.tv-pot .tv-lg i.por{background:#CFC9DC}
 .tv-po-g{margin-top:12px}.tv-po-h{display:flex;gap:10px;align-items:baseline;margin:0 0 6px;font-size:13px}.tv-po-h span{color:var(--muted);font-size:12px}
 .tv-po{display:grid;grid-template-columns:minmax(140px,300px) minmax(0,1fr) 270px;gap:14px;align-items:center;color:inherit;text-decoration:none;padding:3px 6px;border-radius:8px}
 .tv-po:hover{background:var(--hover)}
 .tv-po .nm{font-size:13px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv-po .br{display:flex;gap:2px;height:16px}.tv-po .br i{display:block;height:100%;border-radius:3px;min-width:2px;background:var(--c)}
-.tv-po.por .br i{background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 75%,transparent)}
+.tv-po.por .br i{background:#CFC9DC}
 .tv-po .vl{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tv-po .vl b{color:var(--ink)}
 /* ICE con puntos */
 .tv-ic-l{display:flex;flex-direction:column;gap:2px}
@@ -800,3 +800,8 @@ small.r,p.r,b.r{color:var(--crit)!important;font-weight:600}
 .pf-esteq{font-size:12.5px;background:var(--card);border-radius:8px;padding:8px 10px;line-height:1.45}
 /* Las ventanitas emergentes quedan por encima del botón «Preguntar» del agente */
 .pop{z-index:160}
+
+.pf-est2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pf-est2 label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12px}
+.pf-esto{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.pf-esto button{font:inherit;font-size:12.5px;font-weight:600;border:0;border-radius:999px;padding:6px 12px;background:var(--card);color:var(--ink);cursor:pointer}.pf-esto button.on{background:var(--ink);color:var(--paper,#fff)}
+.pf-estfl{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0}.pf-estfl span{background:var(--card-bg,#fff);border-radius:6px;padding:4px 6px;font-size:11.5px;font-weight:700}.pf-estfl span small{display:block;font-weight:400;color:var(--muted);font-size:10.5px}.pf-estfl span.z{color:#B9B3C7;font-weight:400}
+.pf-estac{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.pf-estac span{font-size:11px;color:var(--muted)}.pf-estac b{display:block;font-size:14px;color:var(--ink)}

@@ -57,7 +57,7 @@
     return `<section class="tv-p tv-pot" id="tvPot"><div class="tv-t"><h2>Potencial de valor por iniciativa</h2><small>cuánto puede capturar cada una en el horizonte elegido, según su caso de negocio (o su cifra de Notion)</small></div>
       <div class="tv-po-c">Potencial a <span class="tv-seg">${[2, 5, 10].map(h => `<button data-ph="${h}" class="${h === H ? 'on' : ''}">${h} años</button>`).join('')}</span>
         <span class="tv-po-tot"><b>${esc(m(tot(fil)))}</b> potencial a ${H} años de ${fil.length} iniciativas</span></div>
-      <div class="tv-lg"><span><i style="background:${CAT.nuevo}"></i>Nuevo negocio</span><span><i style="background:${CAT.efi}"></i>Eficiencia</span><span><i class="ya"></i>Color lleno: ya capturando (escalamiento)</span><span><i class="por"></i>Claro y punteado: potencial, aún no captura</span></div>
+      <div class="tv-lg"><span><i style="background:${CAT.nuevo}"></i>Nuevo negocio</span><span><i style="background:${CAT.efi}"></i>Eficiencia</span><span><i class="por"></i>Gris: iniciativas que aún no capturan (Fase 1 y 2)</span></div>
       ${fil.length ? grupo(ya, 'ya', 'Ya capturando · Fase 3, escalamiento', `potencial a ${H} años`) + grupo(por, 'por', 'Aún no capturan · Fase 1 y Fase 2', `potencial a ${H} años`) : '<p class="tv-vacio">Aún no hay casos de negocio ni cifras de valor para calcular el potencial.</p>'}</section>`;
   }
   // ICE de todas las iniciativas, de mayor a menor (puntos con el color de su fase)
@@ -124,16 +124,25 @@
     return { PV, porY, ofTot: porY.reduce((a, z) => a + z.v, 0), capPer: porY.reduce((a, z) => a + z.c, 0), of3: porY.reduce((a, z) => a + z.v3, 0), ofNotion: X.filter(x => x.base === 'notion').reduce((a, x) => a + ofX(x), 0), ofCaso: X.filter(x => x.base === 'caso').reduce((a, x) => a + ofX(x), 0),
       ofY: (porY.find(z => z.y === Y) || { v: 0 }).v, ofGT: Object.fromEntries(G.map(k => [k, porY.reduce((a, z) => a + z.g[k].v, 0)])), ofX, ofGx: ofG, capGx: capG2, sinBase: X.filter(x => !x.base).length };
   }
+  // Por año, dos barras: la izquierda, lo de las iniciativas que ya capturan (Fase 3): fuerte lo capturado y suave lo que falta
+  // del año; la derecha, el potencial de las que están en planeación y ejecución (Fase 1 y 2), en gris.
   function barrasV(D) {
-    const { porY } = D, W = 1000, H = 250, B = 44, T = 24, n = porY.length || 1, paso = W / n, bw = Math.min(paso * .5, 160);
-    const mx = Math.max(...porY.map(z => z.v), ...porY.map(z => z.c), 1), G = ['efi', 'nuevo', 'otro'];
-    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Valor a crear y capturar por año">${porY.map((z, i) => { const x = paso * i + (paso - bw) / 2; let y = H - B;
-      const seg = G.map(g => { const c = z.g[g].c, v = Math.max(z.g[g].v, c), hc = c / mx * (H - B - T), hp = (v - c) / mx * (H - B - T); let s = '';
-        const col = CAT[g === 'otro' ? 'sin' : g] || '#B9B3C7', r3 = Math.max(0, z.g[g].v3 - c), h3 = r3 / mx * (H - B - T), hq = Math.max(0, hp - h3);
-        if (hc >= .5) { y -= hc; s += `<rect x="${x}" y="${y + 1}" width="${bw}" height="${Math.max(0, hc - 2)}" rx="2" fill="${col}"/>`; }
-        if (h3 >= .5) { y -= h3; s += `<rect x="${x}" y="${y + 1}" width="${bw}" height="${Math.max(0, h3 - 2)}" rx="2" fill="${col}" opacity=".55"/>`; }
-        if (hq >= .5) { y -= hq; s += `<rect x="${x + .75}" y="${y + 1.75}" width="${bw - 1.5}" height="${Math.max(0, hq - 3.5)}" rx="2" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="4 3"/>`; } return s; }).join('');
-      return `<g class="tv-hit" tabindex="0" role="button" data-dv="anio:${z.y}"><title>${z.y}: ${esc(m(z.v))} a crear/capturar, ${esc(m(z.c))} capturado (aprox.). Clic para ver las iniciativas</title><rect x="${paso * i}" y="0" width="${paso}" height="${H}" fill="transparent"/>${seg}<text x="${x + bw / 2}" y="${y - 7}" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${z.v ? esc(m(z.v)) : ''}</text><text x="${x + bw / 2}" y="${H - 24}" text-anchor="middle" font-size="12.5" font-weight="800">${z.y}</text><text x="${x + bw / 2}" y="${H - 7}" text-anchor="middle" font-size="11.5" class="mu">${z.c ? `capturado ${esc(m(z.c))}` : z.y > +D.d.hoy.slice(0, 4) ? 'por venir' : 'sin captura'}</text></g>`; }).join('')}<line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" class="ax"/></svg>`;
+    const { porY } = D, W = 1000, H = 290, B = 62, T = 28, n = porY.length || 1, paso = W / n, bw = Math.min(paso * .3, 58), gap = 8, G = ['nuevo', 'efi', 'otro'];
+    const pot = z => Math.max(0, z.v - z.v3), izq = z => G.reduce((a, g) => a + Math.max(z.g[g].v3, z.g[g].c), 0);
+    const mx = Math.max(1, ...porY.map(z => Math.max(izq(z), pot(z)))), h = v => v / mx * (H - B - T), hoyY = +D.d.hoy.slice(0, 4);
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Valor por año: lo que ya se captura y el potencial">${porY.map((z, i) => {
+      const cx = paso * i + paso / 2, x1 = cx - bw - gap / 2, x2 = cx + gap / 2; let y = H - B, s = '';
+      G.forEach(g => { const col = CAT[g === 'otro' ? 'sin' : g] || '#B9B3C7', c = z.g[g].c, r = Math.max(0, z.g[g].v3 - c), hc = h(c), hr = h(r);
+        if (hc >= .5) { y -= hc; s += `<rect x="${x1}" y="${y + 1}" width="${bw}" height="${Math.max(0, hc - 2)}" rx="3" fill="${col}"/>`; }
+        if (hr >= .5) { y -= hr; s += `<rect x="${x1}" y="${y + 1}" width="${bw}" height="${Math.max(0, hr - 2)}" rx="3" fill="${col}" opacity=".35"/>`; } });
+      const tI = izq(z), tP = pot(z), hp = h(tP);
+      if (tI) s += `<text x="${x1 + bw / 2}" y="${y - 7}" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${esc(m(tI))}</text>`;
+      if (hp >= .5) s += `<rect x="${x2}" y="${H - B - hp + 1}" width="${bw}" height="${Math.max(0, hp - 2)}" rx="3" fill="#CFC9DC"/>`;
+      if (tP) s += `<text x="${x2 + bw / 2}" y="${H - B - hp - 7}" text-anchor="middle" font-size="12" font-weight="700" fill="#6C6880">${esc(m(tP))}</text>`;
+      return `<g class="tv-hit" tabindex="0" role="button" data-dv="anio:${z.y}"><title>${z.y}: ya capturando ${esc(m(tI))} (capturado ${esc(m(z.c))}); potencial de Fase 1 y 2 ${esc(m(tP))}. Clic para ver las iniciativas</title><rect x="${paso * i}" y="0" width="${paso}" height="${H}" fill="transparent"/>${s}
+        <text x="${x1 + bw / 2}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="#6C6880">capturando</text><text x="${x2 + bw / 2}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="#6C6880">potencial</text>
+        <text x="${cx}" y="${H - B + 34}" text-anchor="middle" font-size="12.5" font-weight="800">${z.y}</text><text x="${cx}" y="${H - B + 50}" text-anchor="middle" font-size="11" fill="#6C6880">${z.y < hoyY ? (z.c ? 'capturado ' + esc(m(z.c)) : 'sin captura') : z.y === hoyY ? 'capturado ' + esc(m(z.c)) : 'por venir'}</text></g>`; }).join('')}
+      <line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="#B9B3C7"/></svg>`;
   }
 
   /* ---------- el detalle: una lista de iniciativas con su enlace ---------- */
@@ -262,7 +271,7 @@
       <div class="tv-g"><section class="tv-p"><div class="tv-t"><h2>¿Cuánto valor vamos a crear y capturar?</h2><small>valor a crear/capturar ${D.PV.d}–${D.PV.h}, por año; clic en un año</small><span class="sp"></span>${App.esAdmin && App.esAdmin() ? `<button class="t-lnk" data-periodo>Periodo ${D.PV.d}–${D.PV.h}</button>` : ''}</div>
         <div class="tv-big"><div><div class="n">${esc(m(D.ofTot))}</div><div class="s">${D.ofNotion ? `${esc(m(D.ofNotion))} es la cifra de Notion` : 'Aún no hay valor a crear/capturar'}${D.ofCaso ? `; ${esc(m(D.ofCaso))} viene de casos de negocio de iniciativas sin cifra en Notion` : ''}.</div>
           <div class="tv-rows">${['nuevo', 'efi', 'otro'].filter(g => D.ofGT[g] > 0).map(g => `<div><i style="background:${CAT[g === 'otro' ? 'sin' : g]}"></i><span>${esc(App.grupoLabel(g))}</span><b>${esc(m(D.ofGT[g]))}</b></div>`).join('')}</div>
-          <div class="tv-tonos"><span><i class="t1"></i>Ya capturado, aprox. <b>${esc(m(D.capPer))}</b></span><span><i class="t2"></i>Por capturar en iniciativas en escalamiento <b>${esc(m(Math.max(0, D.of3 - D.capPer)))}</b></span><span><i class="t3"></i>Potencial de iniciativas en planeación y ejecución <b>${esc(m(Math.max(0, D.ofTot - D.of3)))}</b></span></div></div>${D.ofTot ? barrasV(D) : '<p class="tv-vacio">Aún no hay valor a crear/capturar ni casos con beneficios en el periodo.</p>'}</div>
+          <div class="tv-tonos"><span class="h">Barra izquierda · ya capturando (Fase 3)</span><span><i class="t1"></i>Capturado, aprox. <b>${esc(m(D.capPer))}</b></span><span><i class="t2"></i>Falta por capturar <b>${esc(m(Math.max(0, D.of3 - D.capPer)))}</b></span><span class="h">Barra derecha · potencial (Fase 1 y 2)</span><span><i class="t3"></i>En planeación y ejecución <b>${esc(m(Math.max(0, D.ofTot - D.of3)))}</b></span></div></div>${D.ofTot ? barrasV(D) : '<p class="tv-vacio">Aún no hay valor a crear/capturar ni casos con beneficios en el periodo.</p>'}</div>
         <p class="tv-nota">Aparte, los casos de negocio proyectan ${esc(m(D.tot))} a ${d.anios.length} años: <a href="#/casos">ver en Valor</a>.${D.atip.length ? ` Hay un caso con años fuera de rango: <a href="#/proyectos/${D.atip[0].top.x.p.id}/caso">${esc(nom(D.atip[0].top.x.p))}</a> (revisar si sus cifras están en pesos o millones).` : ''}</p></section></div>
       <div class="tv-g g2">
         <section class="tv-p"><div class="tv-t"><h2>¿Cuánto se va capturando?</h2><small>aproximado, acumulado en el año, clic en un mes</small><span class="sp"></span><label class="tv-mini">Año <select data-tvf="anio">${d.anios.map(y => `<option ${y === Y ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
