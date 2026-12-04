@@ -148,7 +148,7 @@
       const vc = Number((p.props || {}).valor_crear) || 0, dos = caso && App.Avance && window.Finanzas ? App.Avance.dosAnios(Finanzas.calc(caso)) : 0;
       o.push([vc ? `valor a crear/capturar (Notion): ${m(vc)}` : '', caso ? `caso de negocio: ${(caso.estado || 'borrador').toLowerCase()}${dos ? ', ' + m(dos) + ' a dos años' : ''}` : 'sin caso de negocio',
         f ? `capturado ${Y} aprox.: ${m(f.cap)}` : '', f && f.desde ? `capturando desde ${f.desde}` : '', App.iceOf(p) != null ? `ICE ${App.num(App.iceOf(p), 1)}` : ''].filter(Boolean).join('; '));
-      if (rr && rr.n) o.push(`riesgos abiertos: ${rr.n} (${rr.criticos} críticos, ${rr.altos} altos): ` + App.Riesgos.lista(p).filter(r => r.estado !== 'Cerrado').sort((a, b) => App.Riesgos.actual(b) - App.Riesgos.actual(a)).slice(0, 3).map(r => r.titulo || 'sin título').join(' | '));
+      if (rr && rr.n) o.push(`riesgos abiertos: ${rr.n} (${rr.criticos} críticos, ${rr.altos} altos): ` + App.Riesgos.lista(p).filter(r => r.estado !== 'Cerrado').sort((a, b) => App.Riesgos.actual(b) - App.Riesgos.actual(a)).map(r => `${r.titulo || 'sin título'} (nivel ${App.Riesgos.actual(r) || 'sin evaluar'}${r.dueno ? ', dueño ' + r.dueno : ''})`).join(' | '));
       const nv = App.Novedades ? App.Novedades.lista(p.id).slice(0, 6) : [];
       if (nv.length) o.push('novedades recientes: ' + nv.map(n => `${n.fecha} ${App.Novedades.TIPOS[n.tipo] || ''}: ${n.texto}${n.tipo === 'auto' ? '' : ' (' + (n.autor || '') + ')'}`).join(' || '));
       const ses = App.S.sessions.filter(s => (s.proyectos || []).includes(p.id) && s.fecha >= App.d.today() && s.estado !== 'Cancelada').map(s => s.fecha).sort()[0];
@@ -160,6 +160,19 @@
     // Columnas del portafolio (para cambiar campos de una iniciativa)
     L.push('Columnas del portafolio (id: nombre, tipo, opciones): ' + App.S.columns.filter(c => c.type !== 'title').map(c => `${c.id}: ${c.name}, ${c.type}${(c.options || []).length ? ', opciones: ' + c.options.slice(0, 20).map(o => o.name).join(' / ') : ''}`).join(' || '));
     // La iniciativa abierta en pantalla: su libro del caso (celdas con fórmulas y resultados) y su cronograma (con ids)
+    // Cronogramas completos de todas las iniciativas: cada actividad con su referencia corta (a:xxxxxxxx) para citarla como fuente
+    const hoyC = App.d.today();
+    const estadoAct = x => (x.avance || 0) >= 100 ? 'completada' : x.fin && x.fin < hoyC ? 'atrasada' : x.inicio && x.inicio <= hoyC ? 'en curso' : 'por iniciar';
+    const crono = ps.map(p => {
+      const acts = App.actsOf(p.id); if (!acts.length) return '';
+      const secs = (App.S.sections || []).filter(x => x.project_id === p.id), sec = new Map(secs.map(x => [x.id, x]));
+      const ruta = id => { const r = []; let x = sec.get(id), k = 0; while (x && k++ < 5) { r.unshift(x.name); x = sec.get(x.parent_id); } return r.join(' › '); };
+      const orden = new Map(secs.slice().sort((a, b) => (a.position || 0) - (b.position || 0)).map((x, i) => [x.id, i]));
+      const ls = acts.slice().sort((a, b) => (orden.get(a.section_id) ?? 999) - (orden.get(b.section_id) ?? 999) || (a.position || 0) - (b.position || 0))
+        .map(x => `- [a:${String(x.id).slice(0, 8)}] ${ruta(x.section_id) ? ruta(x.section_id) + ' › ' : ''}${x.name || 'sin nombre'} | ${x.inicio || '¿?'} → ${x.fin || '¿?'} | ${x.avance || 0} % | ${estadoAct(x)}${x.hito ? ' | HITO' : ''}${x.responsable ? ' | resp.: ' + x.responsable : ''}${x.entregable ? ' | entregable: ' + x.entregable : ''}${x.real_fin ? ' | terminó: ' + x.real_fin : ''}${x.notas ? ' | notas: ' + String(x.notas).slice(0, 200) : ''}`);
+      return `## Cronograma de id=${p.id} · ${App.projectName(p)}${p.fecha_meta ? ' (fecha meta ' + p.fecha_meta + ')' : ''}\n` + ls.join('\n');
+    }).filter(Boolean);
+    if (crono.length) L.push('# CRONOGRAMAS DETALLADOS (actividad | inicio → fin | avance | estado | hito | responsable | entregable)\n' + crono.join('\n\n'));
     const m0 = /^#\/proyectos\/([^/]+)/.exec(location.hash), abierta = m0 && App.byId('projects', decodeURIComponent(m0[1]));
     if (abierta) {
       L.push(`# INICIATIVA ABIERTA EN PANTALLA: id=${abierta.id} · ${App.projectName(abierta)}`);
@@ -169,7 +182,7 @@
       const acts = App.actsOf(abierta.id).slice().sort((a, b) => (a.position || 0) - (b.position || 0));
       if (secs.length || acts.length) L.push('## Cronograma\nEtapas: ' + secs.map(x => `${x.id}=${x.name}`).join(' | ') + '\nActividades (id | etapa | nombre | inicio | fin | avance | responsable):\n' + acts.map(a => [a.id, a.section_id || '', a.name || '', a.inicio || '', a.fin || '', (a.avance || 0) + '%', a.responsable || ''].join(' | ')).join('\n'));
     } else L.push('No hay ninguna iniciativa abierta en pantalla: para cambiar el libro de un caso o un cronograma, pida abrir esa iniciativa.');
-    return L.join('\n\n').slice(0, 170000);
+    return L.join('\n\n').slice(0, 340000);
   }
 
   const numTxt = v => (typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v));
@@ -268,15 +281,27 @@
   }
 
   // Texto de la respuesta: negritas, listas y nombres de iniciativa que se abren
+  // Al abrir una fuente que es una actividad: se espera a que el cronograma pinte, se lleva la fila a la vista y se resalta
+  function enfocar(ref) {
+    let n = 0; const paso = () => {
+      const tr = document.querySelector(`tr[data-a^="${CSS.escape(ref)}"]`);
+      if (!tr) { if (n++ < 30) setTimeout(paso, 150); return; }
+      tr.scrollIntoView({ block: 'center', behavior: 'smooth' }); tr.classList.remove('ag-foco'); void tr.offsetWidth; tr.classList.add('ag-foco');
+      setTimeout(() => tr.classList.remove('ag-foco'), 4000);
+    };
+    setTimeout(paso, 200);
+  }
   function formato(t) {
     let h = esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[\[([A-Za-z0-9_-]{6,64})\/(cronograma|caso|riesgos|valor|info)(?:\/a:([A-Za-z0-9_-]{4,64}))?\|([^\]\n]{1,200})\]\]/g, (_, id, tab, act, n) => App.byId('projects', id)
+        ? `<a class="ag-ini ag-src" href="#/proyectos/${id}/${tab === 'valor' ? 'valor/captura' : tab}"${act ? ` data-foco="${act}"` : ''} title="Abrir de dónde sale el dato">${n}</a>` : n)
       .replace(/\[\[([A-Za-z0-9_-]{6,64})\|([^\]\n]{1,160})\]\]/g, (_, id, n) => App.byId('projects', id) ? `<a class="ag-ini" href="#/proyectos/${id}">${n}</a>` : n);
     const out = []; let lista = false;
     for (const l of h.split('\n')) {
       const li = /^\s*(?:[-•*]|\d+\.)\s+(.*)$/.exec(l);
       if (li) { if (!lista) { out.push('<ul>'); lista = true; } out.push(`<li>${li[1]}</li>`); continue; }
       if (lista) { out.push('</ul>'); lista = false; }
-      out.push(l.trim() ? `<p>${l}</p>` : '');
+      out.push(l.trim() ? (/^\s*(?:<b>)?Fuentes?:/.test(l) ? `<p class="ag-fuente">${l.replace(/<\/?b>/g, '')}</p>` : `<p>${l}</p>`) : '');
     }
     if (lista) out.push('</ul>');
     return out.join('');
@@ -333,6 +358,7 @@
       const dp = e.target.closest('[data-dp]'); if (dp) { const pr = hist[+dp.dataset.dp].prop; pr.estado = 'descartado'; guardar(); return pintar(); }
       const ap = e.target.closest('[data-ap]'); if (ap) { const pr = hist[+ap.dataset.ap].prop; if (pr.estado !== 'pendiente') return; pr.estado = 'aplicando'; pintar();
         return aplicarCambios(pr).then(n => { guardar(); pintar(); App.toast(n ? `Aplicado${n === 1 ? '' : 's'} ${n} cambio${n === 1 ? '' : 's'}` : 'No se pudo aplicar ningún cambio', !n); if (n) App.render(); }); }
+      const fo = e.target.closest('[data-foco]'); if (fo) enfocar(fo.dataset.foco);
       if (e.target.closest('.ag-ini') && window.innerWidth < 760) cerrar();
     };
     pintar(); ta.focus();
