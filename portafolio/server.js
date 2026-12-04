@@ -1255,6 +1255,32 @@ async function prepare() {
     }
     await store.setConfig('migr_crono_nueva_sas_v1', true);
   }
+  // Migración (una sola vez): el cronograma de Contact Cartera con IA (Cronograma_Gestion_Cartera_CRM.xlsx, 4 dic. 2026),
+  // guardado en lib/semillas/contact-cartera-cronograma.json. Solo se carga si la iniciativa aún no tiene cronograma: nunca reemplaza.
+  const semCartera = path.join(__dirname, 'lib', 'semillas', 'contact-cartera-cronograma.json');
+  if (fs.existsSync(semCartera) && !(await store.getConfig('migr_crono_contact_cartera_v1')) && (await store.list('projects')).length) {
+    const cols = await store.getConfig('project_columns');
+    const t = (cols || []).find(c => c.type === 'title') || { id: 'proyecto' };
+    const sinTildes = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const pr = (await store.list('projects')).find(p => /contac\w*\b.*cartera/.test(sinTildes((p.props || {})[t.id])));
+    if (pr) {
+      const [acts, secs] = await Promise.all(['activities', 'sections'].map(c => store.list(c)));
+      if (acts.some(a => a.project_id === pr.id) || secs.some(x => x.project_id === pr.id)) console.log('Contact Cartera ya tiene cronograma: no se carga el del Excel');
+      else {
+        const sem = JSON.parse(fs.readFileSync(semCartera, 'utf8'));
+        const base = { project_id: pr.id, created_at: now(), updated_at: now(), updated_by_name: 'Sistema' };
+        let ns = 0, na = 0;
+        for (const s of sem.sections) if (!(await store.get('sections', s.id))) { await store.insert('sections', { ...cleanDoc('sections', s, true), ...base, id: s.id }); ns++; }
+        for (const a of sem.activities) if (!(await store.get('activities', a.id))) { await store.insert('activities', { ...cleanDoc('activities', a, true), ...base, id: a.id }); na++; }
+        await store.update('projects', pr.id, p => ({ ...p, fecha_meta: p.fecha_meta || sem.project.fecha_meta || null, updated_at: now() }));
+        await store.insert('historial', { id: newId(), created_at: now(), user_id: 'sistema', user_name: 'Sistema', accion: 'cargó el cronograma de', coll: 'projects', record_id: pr.id, nombre: `Contact Cartera: ${ns} etapas y ${na} actividades (desde ${sem.fuente})`, campos: [] });
+        const pend = (sem.pendientes || []).length ? ` Quedan por definir: ${sem.pendientes.join('; ')}.` : '';
+        await store.insert('novedades', { id: newId(), project_id: pr.id, tipo: 'auto', texto: `Se cargó el cronograma desde ${sem.fuente}: ${ns} etapas y ${na} actividades, con la demo funcional y el despliegue del MVP como hitos.${pend}`, fecha: hoyLocal(), created_at: now(), autor: 'Sistema', autor_id: 'sistema' });
+        console.log(`Cronograma de Contact Cartera cargado: ${ns} etapas y ${na} actividades`);
+      }
+    }
+    await store.setConfig('migr_crono_contact_cartera_v1', true);
+  }
   // Migración (una sola vez): los roles quedan en Administrador, Invitado editor e Invitado visualizador.
   // Quien era Editor pasa a Invitado editor y quien era Lector a Invitado visualizador, sin iniciativas: un administrador les asigna las suyas.
   if (!(await store.getConfig('migr_roles_v2'))) {
