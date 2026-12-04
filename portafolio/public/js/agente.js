@@ -149,8 +149,13 @@
       o.push([vc ? `valor a crear/capturar (Notion): ${m(vc)}` : '', caso ? `caso de negocio: ${(caso.estado || 'borrador').toLowerCase()}${dos ? ', ' + m(dos) + ' a dos años' : ''}` : 'sin caso de negocio',
         f ? `capturado ${Y} aprox.: ${m(f.cap)}` : '', f && f.desde ? `capturando desde ${f.desde}` : '', App.iceOf(p) != null ? `ICE ${App.num(App.iceOf(p), 1)}` : ''].filter(Boolean).join('; '));
       if (rr && rr.n) o.push(`riesgos abiertos: ${rr.n} (${rr.criticos} críticos, ${rr.altos} altos): ` + App.Riesgos.lista(p).filter(r => r.estado !== 'Cerrado').sort((a, b) => App.Riesgos.actual(b) - App.Riesgos.actual(a)).map(r => `${r.titulo || 'sin título'} (nivel ${App.Riesgos.actual(r) || 'sin evaluar'}${r.dueno ? ', dueño ' + r.dueno : ''})`).join(' | '));
-      const nv = App.Novedades ? App.Novedades.lista(p.id).slice(0, 6) : [];
-      if (nv.length) o.push('novedades recientes: ' + nv.map(n => `${n.fecha} ${App.Novedades.TIPOS[n.tipo] || ''}: ${n.texto}${n.tipo === 'auto' ? '' : ' (' + (n.autor || '') + ')'}`).join(' || '));
+      const nv = App.Novedades ? App.Novedades.lista(p.id).slice(0, 40) : [];
+      const actN = id => { const x = id && App.byId('activities', id); return x ? ` [sobre la actividad «${x.name}», a:${String(x.id).slice(0, 8)}]` : ''; };
+      if (nv.length) o.push('novedades y comentarios generales de la iniciativa (de la más reciente a la más antigua): ' + nv.map(n => `${n.fecha} ${App.Novedades.TIPOS[n.tipo] || ''}: ${n.texto}${n.tipo === 'auto' ? '' : ' (' + (n.autor || '') + ')'}${actN(n.activity_id)}`).join(' || '));
+      // Información general: todos los campos con contenido, con el nombre de su columna
+      const campos = App.S.columns.filter(c => c.type !== 'title').map(c => [c.name, prop(p, c.id)]).filter(([, v]) => v && v !== 'false').map(([n, v]) => `${n}: ${v.slice(0, 400)}`);
+      if (campos.length) o.push('información general: ' + campos.join('; '));
+      if (p.aprendizajes) o.push('aprendizajes: ' + String(p.aprendizajes).slice(0, 800));
       const ses = App.S.sessions.filter(s => (s.proyectos || []).includes(p.id) && s.fecha >= App.d.today() && s.estado !== 'Cancelada').map(s => s.fecha).sort()[0];
       if (ses) o.push('próximo comité: ' + ses);
       L.push(o.join('\n'));
@@ -169,10 +174,10 @@
       const ruta = id => { const r = []; let x = sec.get(id), k = 0; while (x && k++ < 5) { r.unshift(x.name); x = sec.get(x.parent_id); } return r.join(' › '); };
       const orden = new Map(secs.slice().sort((a, b) => (a.position || 0) - (b.position || 0)).map((x, i) => [x.id, i]));
       const ls = acts.slice().sort((a, b) => (orden.get(a.section_id) ?? 999) - (orden.get(b.section_id) ?? 999) || (a.position || 0) - (b.position || 0))
-        .map(x => `- [a:${String(x.id).slice(0, 8)}] ${ruta(x.section_id) ? ruta(x.section_id) + ' › ' : ''}${x.name || 'sin nombre'} | ${x.inicio || '¿?'} → ${x.fin || '¿?'} | ${x.avance || 0} % | ${estadoAct(x)}${x.hito ? ' | HITO' : ''}${x.responsable ? ' | resp.: ' + x.responsable : ''}${x.entregable ? ' | entregable: ' + x.entregable : ''}${x.real_fin ? ' | terminó: ' + x.real_fin : ''}${x.notas ? ' | notas: ' + String(x.notas).slice(0, 200) : ''}`);
+        .map(x => `- [a:${String(x.id).slice(0, 8)}] ${ruta(x.section_id) ? ruta(x.section_id) + ' › ' : ''}${x.name || 'sin nombre'} | ${x.inicio || '¿?'} → ${x.fin || '¿?'} | ${x.avance || 0} % | ${estadoAct(x)}${x.hito ? ' | HITO' : ''}${x.responsable ? ' | resp.: ' + x.responsable : ''}${x.entregable ? ' | entregable: ' + x.entregable : ''}${x.real_fin ? ' | terminó: ' + x.real_fin : ''}${x.notas ? ' | notas: ' + String(x.notas).slice(0, 300) : ''}${(x.comentarios || []).length ? ' | comentarios (nubecita): ' + x.comentarios.slice().sort((u, v) => String(u.createdAt).localeCompare(String(v.createdAt))).slice(-15).map(n => `${String(n.createdAt || '').slice(0, 10)} ${n.autor || ''}: ${String(n.texto || '').replace(/\s+/g, ' ').slice(0, 400)}`).join(' // ') : ''}`);
       return `## Cronograma de id=${p.id} · ${App.projectName(p)}${p.fecha_meta ? ' (fecha meta ' + p.fecha_meta + ')' : ''}\n` + ls.join('\n');
     }).filter(Boolean);
-    if (crono.length) L.push('# CRONOGRAMAS DETALLADOS (actividad | inicio → fin | avance | estado | hito | responsable | entregable)\n' + crono.join('\n\n'));
+    if (crono.length) L.push('# CRONOGRAMAS DETALLADOS (actividad | inicio → fin | avance | estado | hito | responsable | entregable | notas | comentarios de la nubecita)\n' + crono.join('\n\n'));
     const m0 = /^#\/proyectos\/([^/]+)/.exec(location.hash), abierta = m0 && App.byId('projects', decodeURIComponent(m0[1]));
     if (abierta) {
       L.push(`# INICIATIVA ABIERTA EN PANTALLA: id=${abierta.id} · ${App.projectName(abierta)}`);
