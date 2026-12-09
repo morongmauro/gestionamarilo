@@ -191,7 +191,7 @@
   }
   function mapa(D) {
     const W = 440, H = 250, L = 40, B = 28, T = 14, R = 12;
-    const pts = D.ps.map(p => { const v = p.props || {}; return { p, e: Number(v.ice_esfuerzo), i: Number(v.ice_income), f: fase(p) }; }).filter(z => z.e > 0 && z.i > 0);
+    const pts = D.ps.map(p => { const d = App.ICE.detalle(p) || {}; return { p, e: Number(d.esf), i: Number(d.income), f: fase(p) }; }).filter(z => z.e > 0 && z.i > 0);
     if (!pts.length) return '<p class="tv-vacio">Aún no hay iniciativas con Income y Esfuerzo.</p>';
     const mxI = Math.max(...pts.map(z => z.i), 1), x = v => L + Math.min(100, v) / 100 * (W - L - R), y = v => T + (1 - Math.sqrt(v / mxI)) * (H - T - B);
     // las que caen en el mismo punto van juntas, con su número
@@ -306,7 +306,7 @@
       const t = e.target.closest('[data-dv]'); if (!t) return;
       if (App.aud() && t.dataset.dv === 'kpi:rev') return App.go('#/agenda');
       const [k, ...rest] = t.dataset.dv.split(':'), v = rest.join(':');
-      if (k === 'pts') return detalle(t, 'Iniciativas en el mismo punto', v.split(',').map(id => App.byId('projects', id)).filter(Boolean).map(p => ({ nombre: nom(p), sub: 'Income ' + ((p.props || {}).ice_income || '—') + ', esfuerzo ' + ((p.props || {}).ice_esfuerzo || '—') + ' %', href: ir(p, 'valor/ice') })));
+      if (k === 'pts') return detalle(t, 'Iniciativas en el mismo punto', v.split(',').map(id => App.byId('projects', id)).filter(Boolean).map(p => ({ nombre: nom(p), sub: (d => 'Income ' + (d.income || '—') + ', esfuerzo ' + (d.esf || '—') + ' %')(App.ICE.detalle(p) || {}), href: ir(p, 'valor/ice') })));
       if (k === 'anio') { const y = +v, G = App.GRUPO_IDS; return detalle(t, `Valor a crear/capturar en ${y}`, D.X.map(x => ({ x, val: G.reduce((a, g) => a + D.ofGx(x, g, y), 0), cap: G.reduce((a, g) => a + D.capGx(x, g, y), 0) })).filter(z => z.val > 0 || z.cap > 0).sort((a, b) => b.val - a.val).map(z => ({ nombre: nom(z.x.p), sub: `${z.x.base === 'caso' ? 'según su caso' : 'cifra de Notion'}${z.cap ? `, capturado ${m(z.cap)}` : ''}`, v: m(z.val), href: ir(z.x.p, 'valor/captura') }))); }
       if (k === 'mes') { const i = +v, l = D.capPor[i].sort((a, b) => b.v - a.v); return detalle(t, `Capturado en ${App.d.MESES ? App.d.MESES[i] : App.d.MES3[i]} de ${Y}`, l.map(z => ({ nombre: nom(z.x.p), v: m(z.v), href: ir(z.x.p, 'caso') }))); }
       if (k === 'fase') {

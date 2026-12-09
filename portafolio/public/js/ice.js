@@ -44,7 +44,8 @@
   function calculados(p) {
     const out = {}, notas = {};
     const caso = App.caseOf(p.id);
-    if (caso && caso.moneda !== 'USD') {
+    // Un caso preliminar armado desde el mismo Income (origen «ice») no cuenta: sería circular
+    if (caso && caso.moneda !== 'USD' && caso.origen !== 'ice') {
       // Income: beneficios de los dos primeros años en que el caso tiene beneficios
       const f = Finanzas.calc(caso), b = f.beneficios || [];
       const t0 = b.findIndex(v => v > 0);
@@ -75,7 +76,13 @@
     const f = {}, notas = [], fuentes = new Set();
     const NOM = { income: 'Income', conf: 'Confianza', esf: 'Esfuerzo', os: 'OS' };
     const fmt = (k, x) => (k === 'conf' || k === 'esf' ? `${x} %` : k === 'os' ? String(x).replace('.', ',') : String(x));
+    // Income: con caso de negocio manda el del caso; lo registrado a mano queda como «Income inicial» (la estimación de la idea)
+    if (calc.out.income != null) {
+      f.income = calc.out.income; fuentes.add('caso'); notas.push(`Income ${f.income}: calculado del caso (${calc.notas.income})`);
+      if (reg.income != null && reg.income !== calc.out.income) notas.push(`Income inicial ${reg.income}: la estimación registrada antes del caso`);
+    }
     for (const k of ['income', 'conf', 'esf']) {
+      if (k === 'income' && f.income != null) continue;
       if (reg[k] != null) { f[k] = reg[k]; fuentes.add('manual'); notas.push(`${NOM[k]} ${fmt(k, f[k])}: registrado por la Oficina`); }
       else if (calc.out[k] != null) { f[k] = calc.out[k]; fuentes.add('caso'); notas.push(`${NOM[k]} ${fmt(k, f[k])}: calculado (${calc.notas[k]})`); }
     }
@@ -92,12 +99,12 @@
     return { ...f, origen, ice: formula(f.income, f.conf, f.esf, f.os), oficina: f.income >= UMBRAL_OFICINA, notas };
   }
 
-  // B6, Income registrado por la Oficina frente al que dan las cifras del caso (null si coinciden o falta alguno)
+  // B6, Income inicial (registrado antes del caso) frente al que dan las cifras del caso (null si coinciden o falta alguno). El ICE usa el del caso
   function diferenciaIncome(p) {
     const reg = fib((p.props || {}).ice_income), calc = calculados(p).out.income;
     return reg != null && calc != null && reg !== calc ? { reg, calc } : null;
   }
-  const avisoIncome = (p, ro) => { const d = diferenciaIncome(p); return d ? `<span class="ice-dif" title="El Income registrado y el que sale del caso de negocio no coinciden. El ICE usa el registrado.">La Oficina registró Income <b>${d.reg}</b>; el caso da <b>${d.calc}</b>${ro ? '' : ` <button class="t-lnk" data-usar-income="${d.calc}" data-pid="${p.id}">Usar ${d.calc}</button>`}</span>` : ''; };
+  const avisoIncome = (p, ro) => { const d = diferenciaIncome(p); return d ? `<span class="ice-dif" title="El ICE usa el Income que sale del caso de negocio. El inicial queda como referencia de cuánto cambió la estimación desde la idea.">El Income inicial era <b>${d.reg}</b>; con el caso de negocio quedó en <b>${d.calc}</b> ${d.calc > d.reg ? '▲' : '▼'}</span>` : ''; };
   // (este archivo también se carga en el servidor para exportar: allí no hay página)
   if (typeof document !== 'undefined') document.addEventListener('click', e => { const b = e.target.closest('[data-usar-income]'); if (!b || !App.canEdit()) return;
     App.guard(async () => { await App.patch('projects', b.dataset.pid, { props: { ice_income: Number(b.dataset.usarIncome) } }); App.toast('Income actualizado con el del caso'); App.render(); }); });

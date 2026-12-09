@@ -147,10 +147,10 @@
   // ICE con el método de la Oficina: Income × Confidence ÷ Effort × OS.
   // Cada factor se elige con su escala; «Automático» deja que se calcule del caso y del cronograma.
   function iceVista(box, p, ro) {
-    const d = App.ICE.detalle(p) || {}, n = d.notas || {};
+    const d = App.ICE.detalle(p) || {}, nl = Array.isArray(d.notas) ? d.notas : [], nt = rx => nl.filter(x => rx.test(x)).join(' · ') || null, n = { income: nt(/^Income/), conf: nt(/^Confianza/), esf: nt(/^Esfuerzo/), os: nt(/^OS/) };
     const F = [['Income', d.income, 'dinero captado o ahorrado a dos años, en escala de 1 a 55', n.income], ['Confianza', d.conf != null ? d.conf + ' %' : null, 'qué tan seguros estamos de lograrlo', n.conf], ['Esfuerzo', d.esf != null ? d.esf + ' %' : null, 'tiempo y recursos que pide (más alto, más esfuerzo)', n.esf], ['OS', d.os, 'alineación con los objetivos del semestre', n.os]];
     box.innerHTML = `<div class="vl-bar"><div class="vl-res"><span><b>${d.ice == null ? '—' : esc(App.num(d.ice, 1))}</b>ICE</span><span>${d.oficina ? 'va a la Oficina de Valor (Income 3 o más)' : d.income != null ? 'por debajo del umbral de la Oficina' : ''}</span></div><span class="sp"></span>${ro ? '' : '<button class="btn primary sm" data-p="ice">Editar ICE</button>'}</div>
-      <p class="faint vl-nota">ICE = Income × Confianza ÷ Esfuerzo × OS. Lo que no registre la Oficina se calcula con el caso de negocio y el cronograma.</p>
+      <p class="faint vl-nota">ICE = Income × Confianza ÷ Esfuerzo × OS. Con caso de negocio, el Income sale del caso (el registrado antes queda como Income inicial). Confianza y Esfuerzo que no registre la Oficina se calculan con el caso y el cronograma.</p>
       <div class="ice-f">${F.map(([t, v, s, nota]) => `<div><b>${v == null ? '—' : esc(String(v))}</b><span class="t">${t}</span><small>${esc(s)}</small>${nota ? `<small class="nota">${esc(nota)}</small>` : ''}</div>`).join('')}</div>`;
   }
   function iceEditor(anchor, p) {
@@ -160,7 +160,7 @@
     const sel = (k, actual, autoV, ops) => `<select class="fld" data-ice="${k}" style="margin:2px 0 8px"><option value="">Automático${autoV != null ? ', ' + autoV : ', sin datos'}</option>${ops.map(([val, l]) => `<option value="${val}" ${actual != null && String(actual) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const osAct = I.leeOS(v.ice_os);
     const pop = App.openPop(anchor, `<div class="lbl">ICE = Income × Confidence ÷ Effort × OS</div>
-      <div style="padding:0 10px"><label class="hint" style="margin:0">Income, dinero captado o ahorrado a dos años</label>${sel('ice_income', I.fib(v.ice_income), auto.income, I.FIB.map((n, i) => [n, `${n}, ${RANGO[i]}`]))}
+      <div style="padding:0 10px"><label class="hint" style="margin:0">${auto.income != null && App.caseOf(p.id) ? `Income inicial, la estimación antes del caso. <b>El ICE usa el del caso: ${auto.income}</b>` : 'Income, dinero captado o ahorrado a dos años'}</label>${sel('ice_income', I.fib(v.ice_income), auto.income, I.FIB.map((n, i) => [n, `${n}, ${RANGO[i]}`]))}
       <label class="hint" style="margin:0">Confidence, confianza en que el impacto se materialice</label>${sel('ice_confianza', I.redondeaPct(v.ice_confianza), auto.conf != null ? auto.conf + ' %' : null, [[100, '100 %, total'], [75, '75 %, alta'], [50, '50 %, media'], [25, '25 %, baja']])}
       <label class="hint" style="margin:0">Effort, tiempo y esfuerzo de implementación</label>${sel('ice_esfuerzo', I.redondeaPct(v.ice_esfuerzo), auto.esf != null ? auto.esf + ' %' : null, [[100, '100 %, 6 meses o más'], [75, '75 %, 4 a 6 meses'], [50, '50 %, 2 a 4 meses'], [25, '25 %, menos de 2 meses']])}
       <label class="hint" style="margin:0">OS, alineación con los objetivos del semestre</label>${sel('ice_os', osAct, 1, [[0.75, '0,75, no alineado'], [1, '1, alineado'], [1.25, '1,25, prioridad del semestre']])}

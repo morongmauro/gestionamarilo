@@ -436,7 +436,7 @@
     ['resp', 'Responsables', 1, p => lleno((p.props || {}).habilitadores) || lleno((p.props || {}).realizadores), 'info'],
     ['frase', 'Qué es', 1, p => lleno(p.frase), 'info'],
     ['okr', 'OKR', 1, p => App.okrsDe(p).length > 0, 'valor'],
-    ['ice', 'ICE', 1, p => ['ice_income', 'ice_confianza', 'ice_esfuerzo'].every(k => lleno((p.props || {})[k])), 'info'],
+    ['ice', 'ICE', 1, p => App.ICE.detalle(p).ice != null, 'info'],
     ['caso', 'Caso de negocio', 1, p => { const c = App.caseOf(p.id); return !!(c && c.origen !== 'ice' && (c.flujos || []).some(f => f.tipo === 'beneficio' && (f.valores || []).some(Number))); }, 'caso'],
     ['crono', 'Cronograma', 1, p => App.planOf(p.id).acts.length > 0, 'cronograma'],
     ['riesgos', 'Riesgos', 2, p => (App.Riesgos ? App.Riesgos.lista(p) : []).length > 0, 'riesgos'],
