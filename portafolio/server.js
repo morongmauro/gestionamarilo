@@ -933,14 +933,14 @@ const ARMAR = {
   Grupo Ventas (la venta de vivienda es el centro del negocio):
   · ingresos (Más ventas): ventas que sin la iniciativa no se harían (más unidades, más conversión, mejor precio, producto nuevo). Se registra el MARGEN de la venta, no la venta completa; diga en «calculo» qué margen usó.
   · velocidad (Ventas más rápidas): se vende, se escritura o se recauda antes. Valor = costo financiero ahorrado por tener la plata antes (saldo × días ganados × tasa), o el margen que entra antes dentro del horizonte. No cuente la venta completa: esa venta igual iba a ocurrir.
-  · retencion (Ventas retenidas): ventas ya hechas que se iban a caer y no se caen (desistimientos evitados). También al margen; si se ahorra volver a vender la unidad (comisión, pauta), eso va como ahorro.
+  · retencion (Ventas aseguradas): ventas firmadas cuyo dinero aún no llega y que se iban a caer (desistimientos evitados). La unidad que desiste vuelve al inventario y se puede revender, así que el valor NO es la venta completa ni todo el margen: es lo que cuesta el desistimiento = desistimientos evitados × (costo de revender: comisión y pauta + costo financiero de los meses sin vender + margen o descuento que se pierde si se revende más barato o no se alcanza a revender). Explique cada parte en «calculo».
   Grupo Menos costos:
   · ahorro (Costos directos): gastos que dejan de pagarse (proveedores, licencias, reprocesos, comisiones, papelería).
   · eficiencia (Personal): cargos que no hay que contratar, horas extra o tercerización que se evitan, personas que se reasignan, en pesos.
-  · tiempo (Tiempo liberado): horas × costo hora cargado, solo si se convierten en pesos; si no, no lo incluya como fila y menciónelo en beneficios_cual.
+  · tiempo (Tiempo liberado): horas liberadas × costo hora cargado (salario + prestaciones + puesto). Todo el portafolio se mide en pesos, así que siempre se lleva a pesos; solo no lo cuente si esas mismas horas ya están valoradas en otra fila (por ejemplo, si se usan para vender más y ya contó esa venta).
   Grupo Pérdida evitada:
   · riesgo (Cartera y riesgos): costo financiero de la mora, castigos de cartera, multas, fraudes. En cartera el valor es el costo financiero de los días de mora recortados y los castigos evitados, no todo el recaudo.
-  · otro (No financiero): solo si no tiene valor en pesos; no entra en la suma.
+  · otro (Por cuantificar): evítelo; todo beneficio debe quedar en pesos. Úselo solo si de verdad no hay forma de estimarlo y dígalo en beneficios_cual.
 - No cuente dos veces: si las horas liberadas se usan para vender más, cuente solo la venta.
 - Incluya inversión (desarrollo, implementación, consultoría) y costos de operación (licencias, nube, soporte, personas). Si no hay datos, estime con referencias de mercado colombiano y márquelo como supuesto.
 - Si la iniciativa tiene «valor a crear/capturar (Notion)», Income o un caso parecido en el portafolio, úselos como ancla de escala y explique la diferencia.

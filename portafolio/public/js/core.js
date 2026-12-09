@@ -388,15 +388,15 @@ App.CATS = [
   { id: 'ahorro', label: 'Costos directos', ayuda: 'Gastos que se dejan de pagar: proveedores, licencias, reprocesos, comisiones, papelería' },
   { id: 'ingresos', label: 'Más ventas', ayuda: 'Ventas que sin la iniciativa no se harían: más unidades, más conversión, mejor precio, un producto nuevo. Cuenta el margen' },
   { id: 'eficiencia', label: 'Personal', ayuda: 'Cargos que no hay que contratar, horas extra o tercerización que se evitan, personas que se reasignan' },
-  { id: 'tiempo', label: 'Tiempo liberado', ayuda: 'Horas que se liberan sin mover cargos. Solo suma si se convierten en pesos; si no, se reporta en horas' },
+  { id: 'tiempo', label: 'Tiempo liberado', ayuda: 'Horas que se liberan sin mover cargos, llevadas a pesos: horas × costo hora cargado' },
   { id: 'riesgo', label: 'Cartera y riesgos', ayuda: 'Pérdidas que no ocurren: costo financiero de la mora, castigos de cartera, multas, fraudes' },
-  { id: 'otro', label: 'No financiero', ayuda: 'Experiencia del cliente, marca, sostenibilidad: se reporta aparte y no entra en la suma' },
-  { id: 'retencion', label: 'Ventas retenidas', ayuda: 'Ventas ya hechas que se iban a caer y no se caen: desistimientos evitados. Cuenta el margen' },
+  { id: 'otro', label: 'Por cuantificar', ayuda: 'Beneficio que todavía no tiene cifra en pesos: hay que llevarlo a pesos en el caso de negocio' },
+  { id: 'retencion', label: 'Ventas aseguradas', ayuda: 'Ventas firmadas cuyo dinero aún no llega y que se iban a caer: desistimientos evitados. Cuenta lo que costaría el desistimiento' },
   { id: 'velocidad', label: 'Ventas más rápidas', ayuda: 'Se vende, se escritura o se recauda antes: cuenta el costo financiero que se ahorra (o el margen que entra antes)' }];
 // Cuatro grupos para leer y sumar la captura sin mezclar peras con manzanas. La venta es el centro del negocio: tiene su propio grupo
-App.GRUPOS = [['nuevo', 'Ventas', ['ingresos', 'velocidad', 'retencion']], ['efi', 'Menos costos', ['ahorro', 'eficiencia', 'tiempo']], ['perd', 'Pérdida evitada', ['riesgo']], ['otro', 'No financiero', ['otro']]];
+App.GRUPOS = [['nuevo', 'Ventas', ['ingresos', 'velocidad', 'retencion']], ['efi', 'Menos costos', ['ahorro', 'eficiencia', 'tiempo']], ['perd', 'Pérdida evitada', ['riesgo']], ['otro', 'Por cuantificar', ['otro']]];
 // Nombres que usó el sitio antes (quedan guardados en iniciativas): se siguen reconociendo
-App.CATS_ANTES = { 'Ahorro': 'ahorro', 'Nuevos ingresos': 'ingresos', 'Eficiencia': 'eficiencia', 'Pérdida evitada': 'riesgo', 'Otro': 'otro', 'Ingresos protegidos': 'retencion' };
+App.CATS_ANTES = { 'Ahorro': 'ahorro', 'Nuevos ingresos': 'ingresos', 'Eficiencia': 'eficiencia', 'Pérdida evitada': 'riesgo', 'Otro': 'otro', 'Ingresos protegidos': 'retencion', 'Ventas retenidas': 'retencion', 'No financiero': 'otro' };
 App.GRUPO_IDS = App.GRUPOS.map(g => g[0]);
 App.GRUPO_COL = { nuevo: '#F08A5D', efi: '#5B9BEA', perd: '#EE8FB6', otro: '#B9B3C7' };
 App.grupoCeros = () => Object.fromEntries(App.GRUPO_IDS.map(k => [k, 0]));
@@ -407,7 +407,7 @@ App.grupoLabel = g => (App.GRUPOS.find(x => x[0] === g) || App.GRUPOS.at(-1))[1]
 App.catLabel = id => (App.CATS.find(c => c.id === id) || App.CATS.find(c => c.id === 'otro')).label;
 App.inferCat = txt => {
   const n = String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  if (/desist|retenc|retenid|fuga de cliente|cancelacion|churn|recompra/.test(n)) return 'retencion';
+  if (/desist|retenc|retenid|asegurad|fuga de cliente|cancelacion|churn|recompra/.test(n)) return 'retencion';
   if (/castigo|cartera vencida|mora\b|costo financiero|fraude|multa|sancion/.test(n)) return 'riesgo';
   if (/velocidad|rotacion|mas rapid|agiliz.*venta|ciclo de venta|tiempo de venta|escritur.*antes|recaud.*antes/.test(n)) return 'velocidad';
   if (/ahorro|reduccion de costo|evita.*costo|menor costo|costo directo/.test(n)) return 'ahorro';
@@ -420,7 +420,7 @@ App.inferCat = txt => {
 App.catOf = row => row.categoria || App.inferCat(row.concepto);
 // «Tipo de valor» del proyecto (columna) → tipo de beneficio, para proyectos sin caso
 App.catDeTipoValor = v => { const n = String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return /retenc|retenid|protegid|desist/.test(n) ? 'retencion' : /rapid|velocidad|agiliz|rotacion/.test(n) ? 'velocidad' : /ingres|venta/.test(n) ? 'ingresos' : /eficien|personal|productiv/.test(n) ? 'eficiencia'
+  return /retenc|retenid|asegurad|protegid|desist/.test(n) ? 'retencion' : /rapid|velocidad|agiliz|rotacion/.test(n) ? 'velocidad' : /ingres|venta/.test(n) ? 'ingresos' : /eficien|personal|productiv/.test(n) ? 'eficiencia'
     : /riesg|cumpl|perdid|cartera/.test(n) ? 'riesgo' : /ahorr|costo/.test(n) ? 'ahorro' : /tiemp/.test(n) ? 'tiempo' : 'otro'; };
 // ICE = Impacto × Confianza × Facilidad (cada uno de 1 a 10)
 App.iceOf = p => { const v = (p.props || {}); const i = Number(v.impacto), c = Number(v.confianza), f = Number(v.facilidad); return i > 0 && c > 0 && f > 0 ? Math.round(i * c * f) : null; };

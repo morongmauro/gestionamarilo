@@ -6,31 +6,31 @@
   const PREGUNTAS = [
     ['¿Se venden unidades que sin la iniciativa no se venderían?', 'ingresos', 'Más conversión, mejor precio, un producto o canal nuevo.'],
     ['¿Se vende, se escritura o se recauda más rápido?', 'velocidad', 'La venta igual iba a ocurrir, pero llega antes: el valor es el costo financiero que se ahorra.'],
-    ['¿Evita que se caiga una venta que ya estaba hecha?', 'retencion', 'Desistimientos evitados.'],
+    ['¿Evita que se caiga una venta firmada cuyo dinero aún no llega?', 'retencion', 'Desistimientos evitados: la plata es futura (cuotas, crédito, escrituración) y la iniciativa evita que se vaya.'],
     ['¿Deja de pagarse un gasto?', 'ahorro', 'Un proveedor, una licencia, un reproceso, una comisión.'],
     ['¿Evita contratar o permite reasignar personas?', 'eficiencia', 'Cargos, horas extra o tercerización que ya no hacen falta.'],
-    ['¿Libera horas sin mover cargos?', 'tiempo', 'Solo suma si esas horas se convierten en pesos. Si no, se reporta en horas y no se suma.'],
+    ['¿Libera horas sin mover cargos?', 'tiempo', 'Se lleva a pesos con el costo hora cargado de quien las libera.'],
     ['¿Evita una pérdida que podía ocurrir?', 'riesgo', 'Costo financiero de la mora, castigos de cartera, multas, fraudes.'],
   ];
   const GRUPOS = [
     ['nuevo', 'Ventas', 'El centro del negocio. Se registra el margen que deja la venta, no la venta completa: es lo que de verdad queda para Amarilo.',
-      [['ingresos', 'Unidades adicionales × valor promedio × margen'], ['velocidad', 'Saldo que llega antes × días ganados × tasa de financiación'], ['retencion', 'Desistimientos evitados × valor promedio × margen']]],
+      [['ingresos', 'Unidades adicionales × valor promedio × margen'], ['velocidad', 'Saldo que llega antes × días ganados × tasa de financiación'], ['retencion', 'Desistimientos evitados × (margen que se pierde si la unidad no se revende + costo de revenderla + costo financiero del tiempo sin vender)']]],
     ['efi', 'Menos costos', 'Mueve la línea de gastos. Se registra lo que se deja de gastar, en pesos, en tres frentes: costos, personal y tiempo.',
-      [['ahorro', 'Gasto antes − gasto después'], ['eficiencia', 'Cargos, horas extra o tercerización que se evitan × su costo'], ['tiempo', 'Horas liberadas × costo hora cargado, solo si se convierten en pesos']]],
+      [['ahorro', 'Gasto antes − gasto después'], ['eficiencia', 'Cargos, horas extra o tercerización que se evitan × su costo'], ['tiempo', 'Horas liberadas × costo hora cargado (salario + prestaciones + puesto)']]],
     ['perd', 'Pérdida evitada', 'Evita que algo malo cueste plata. Se registra la pérdida esperada que deja de ocurrir.',
       [['riesgo', 'Exposición × reducción de la probabilidad (o del monto) de la pérdida']]],
   ];
   const EJEMPLOS = [
     ['Automatización de cotizaciones', 'Dos filas en el caso: <b>Tiempo liberado</b> de los asesores (si atienden más clientes) y <b>Más ventas</b> por la mayor conversión (cotizaciones × aumento de conversión × valor del negocio × margen). Si las horas liberadas se usan justamente para vender más, cuente solo la venta: es el mismo beneficio.'],
-    ['Riesgo de desistimiento', '<b>Ventas retenidas</b> (grupo Ventas): desistimientos evitados × valor del negocio × margen. Si además se ahorran costos de volver a vender la unidad (comisión, pauta), van como <b>Costos directos</b> en otra fila. Si el desistimiento se resuelve antes y la unidad se revende más rápido, eso es <b>Ventas más rápidas</b>.'],
+    ['Riesgo de desistimiento', '<b>Ventas aseguradas</b> (grupo Ventas). La plata de una venta firmada todavía no ha llegado, y un desistimiento no la pierde toda: la unidad vuelve al inventario y se puede revender. Por eso el valor es lo que <i>cuesta</i> el desistimiento: desistimientos evitados × (costo de revender: comisión y pauta + costo financiero de los meses sin vender + descuento o margen que se pierde si se revende más barato o no se alcanza a revender). Si el proyecto además trae ventas nuevas (por ejemplo, porque el cliente satisfecho refiere), eso es otra fila: <b>Más ventas</b>.'],
     ['Contact Cartera con IA', '<b>Cartera y riesgos</b>: el costo financiero de los días de mora que se recortan y los castigos de cartera que se evitan. No es todo el recaudo: esa plata ya era de Amarilo, solo llega antes. Las horas de los analistas van como <b>Personal</b> (si se evita contratar) o <b>Tiempo liberado</b>.'],
   ];
   function html() {
     return `<div class="gv"><header class="ia-dr-h"><div><b>Cómo clasificar y sumar el valor</b><small>Para no sumar peras con manzanas</small></div><span class="sp"></span><button class="t-lnk" data-gv-cerrar>Cerrar</button></header>
-      <div class="gv-regla"><b>La regla</b><p>Todo se suma en <b>pesos de utilidad</b>: lo que cambia el resultado de Amarilo. Por eso una venta adicional cuenta por su margen y un ahorro cuenta completo. Lo que no se puede expresar en pesos (horas que no se reasignan, satisfacción, imagen) se reporta aparte y no entra en la suma.</p></div>
+      <div class="gv-regla"><b>La regla</b><p>Todo se lleva a <b>pesos de utilidad</b>: lo que cambia el resultado de Amarilo. Una venta adicional cuenta por su margen, un ahorro cuenta completo y las horas liberadas por su costo hora. Lo que todavía no tiene cifra queda como <b>Por cuantificar</b> hasta que el caso de negocio lo lleve a pesos.</p></div>
       <h3>1. ¿Qué tipo de valor es? Responda en este orden</h3>
       <ol class="gv-p">${PREGUNTAS.map(([q, c, d]) => `<li><b>${esc(q)}</b><span>${dot(c)}${esc(App.catLabel(c))}</span><small>${esc(d)}</small></li>`).join('')}</ol>
-      <p class="gv-n">Una iniciativa puede tener varios tipos: una fila por beneficio en el caso de negocio, cada una con su cálculo. Lo que no tenga valor en pesos va como <b>No financiero</b>: se reporta, pero no entra en la suma.</p>
+      <p class="gv-n">Una iniciativa puede tener varios tipos: una fila por beneficio en el caso de negocio, cada una con su cálculo. <b>Cuando trae varios tipos</b> (por ejemplo, ventas nuevas y desistimientos evitados), cada uno va en su fila con su cálculo; el valor de la iniciativa es la suma de sus filas, y en el Tablero cada peso se ve en su grupo.</p>
       <h3>2. Cómo se agrupan y cómo se calcula cada uno</h3>
       <div class="gv-g">${GRUPOS.map(([g, t, d, cs]) => `<div class="gv-gr"><div class="gv-gh"><i style="background:${App.GRUPO_COL[g]}"></i><b>${esc(t)}</b></div><p>${esc(d)}</p><table>${cs.map(([c, f]) => `<tr><td>${dot(c)}${esc(App.catLabel(c))}</td><td>${esc(f)}</td></tr>`).join('')}</table></div>`).join('')}</div>
       <h3>3. Cómo se suma</h3>
