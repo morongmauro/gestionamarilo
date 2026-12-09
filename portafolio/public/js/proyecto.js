@@ -44,14 +44,16 @@
       <div class="p-head">
         <div class="ph-tit"><h1 class="p-title" data-p="titulo">${esc(App.projectName(p))}</h1>
           ${ec ? `<button class="f-fase" data-p="estado" ${ro ? 'disabled' : ''} title="${ro ? '' : 'Cambiar la fase'}"><span class="pill cl-${App.optColor(ec, estado) || 'gris'}">${esc(estado || 'Sin ' + ec.name.toLowerCase())}</span></button>` : ''}
+          ${App.esIA(p) ? `<button class="tag-ia grande" data-p="ia" ${ro ? 'disabled' : ''} title="Iniciativa de inteligencia artificial${ro ? '' : '. Clic para quitar la marca'}">IA</button>` : ''}
           ${App.esEjemplo(p) ? '<span class="ej-txt" title="Iniciativa de ejemplo: muestra cómo se ve una iniciativa completa. No suma en los totales ni en el tablero.">ejemplo, no suma en los totales</span>' : ''}</div>
         <!-- los datos de cada parte (avance, caso, ICE, comités) van en su propia pestaña -->
-        ${App.Novedades ? App.Novedades.ultimaHTML(id) : ''}
+        ${App.Novedades ? App.Novedades.ultimaHTML(id) + App.Novedades.rapidaHTML(id) : ''}
         ${App.Avance ? App.Avance.html(p, ro) : ''}
       </div>
       <nav class="ptabs">${TABS.map(([k, l]) => `<a href="#/proyectos/${id}/${k}" class="${k === tab ? 'on' : ''}">${k === 'valor' && App.aud() ? 'Captura y OKR' : l}${cuenta(k)}</a>`).join('')}</nav>
       <div id="pTab"></div>`;
     const box = $('#pTab', main);
+    if (App.Novedades) App.Novedades.rapidaBind(main, id);
     main.classList.toggle('ficha-caso', tab === 'caso');
 
     if (tab === 'info') {
@@ -86,19 +88,19 @@
     } else if (tab === 'cronograma') {
       // El cronograma con sus novedades al lado (en pantallas angostas, debajo)
       const abierto = App.store.get('nv.panel', true);
-      box.innerHTML = `<div class="cr-grid ${abierto ? '' : 'sin-nv'}"><div id="crPlan"></div><aside class="nv-panel" id="nvPanel" aria-label="Novedades"></aside></div>`;
+      box.innerHTML = App.ArmarIA.barra('cronograma', id) + `<div class="cr-grid ${abierto ? '' : 'sin-nv'}"><div id="crPlan"></div><aside class="nv-panel" id="nvPanel" aria-label="Novedades"></aside></div>`;
       App.PlanHost.render($('#crPlan', box), id);
       App.Novedades.panel($('#nvPanel', box), id);
     } else if (tab === 'caso') {
       const at = App.TableroVisual && App.TableroVisual.atipicoDe ? App.TableroVisual.atipicoDe(id) : [];
       if (at.length) setTimeout(() => { const bx = $('#pTab', main); if (bx && !bx.querySelector('.tv-atip')) bx.insertAdjacentHTML('afterbegin', `<div class="tv-atip"><i class="ico ico-alerta"></i><span><b>Revisar las cifras:</b> en ${at.map(z => z.y).join(' y ')} este caso aporta ${at.map(z => App.moneyShort(z.top.v)).join(' y ')}, más de 4 veces lo que suma todo el portafolio en un año normal (${App.moneyShort(at[0].med)}). Confirme que las cifras están en la unidad correcta (pesos o millones).</span></div>`); }, 0);
-      App.Caso.editor(box, id);
+      if (App.esAdmin()) { box.innerHTML = App.ArmarIA.barra('caso', id) + '<div class="ia-sub"></div>'; App.Caso.editor($('.ia-sub', box), id); } else App.Caso.editor(box, id);
     } else if (tab === 'valor') {
-      box.innerHTML = `<nav class="vl-sub ps-sub">${SUBV.map(([k, t]) => `<a href="#/proyectos/${id}/valor/${k}" class="${k === sub ? 'on' : ''}">${t}${k === 'okr' && nOkr ? ` <span class="n">${nOkr}</span>` : ''}${k === 'captura' && pendCap ? ` <span class="n a">${pendCap}</span>` : ''}</a>`).join('')}</nav><div id="pSub"></div>`;
+      box.innerHTML = `<nav class="vl-sub ps-sub">${SUBV.map(([k, t]) => `<a href="#/proyectos/${id}/valor/${k}" class="${k === sub ? 'on' : ''}">${t}${k === 'okr' && nOkr ? ` <span class="n">${nOkr}</span>` : ''}${k === 'captura' && pendCap ? ` <span class="n a">${pendCap}</span>` : ''}</a>`).join('')}</nav>${sub === 'captura' ? App.ArmarIA.barra('captura', id) : ''}<div id="pSub"></div>`;
       const sb = $('#pSub', box);
       if (sub === 'okr') App.Valor.okrProyecto(sb, id); else if (sub === 'ice') iceVista(sb, p, ro); else App.Valor.captura(sb, id);
     } else if (tab === 'riesgos') {
-      App.Riesgos.render(box, id);
+      if (App.esAdmin()) { box.innerHTML = App.ArmarIA.barra('riesgos', id) + '<div class="ia-sub"></div>'; App.Riesgos.render($('.ia-sub', box), id); } else App.Riesgos.render(box, id);
     } else {
       const abiertos = ses.flatMap(s => (s.compromisos || []).filter(k => !k.hecho && (k.texto || '').trim())).length;
       box.innerHTML = `<div class="vl-bar"><div class="vl-res"><span><b>${ses.length}</b>${ses.length === 1 ? 'sesión' : 'sesiones'}</span><span>${prox ? `próximo <b>${esc(App.d.fmtShort(prox.fecha))}</b>` : 'sin comité programado'}</span><span><b>${abiertos}</b>${abiertos === 1 ? 'compromiso abierto' : 'compromisos abiertos'}</span></div><span class="sp"></span>${ro ? '' : '<button class="btn primary sm" data-p="agendar">Agendar en comité</button>'}<a class="btn sm" href="#/agenda">Ver el comité</a></div><div class="card-box">
@@ -125,7 +127,9 @@
         return App.guard(async () => { await App.patch('projects', id, { props: { [ec.id]: nueva } }); App.toast('Cambió de fase'); App.render(); }); }
       if (a === 'editar') { const d = $('.fi-campos', main); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       if (a === 'agendar') App.Agenda.openNewSession(App.d.add(App.d.today(), 7), { proyectos: [id] });
-      if (a === 'menu') App.menu(b, [{ id: 'tabla', label: 'Ver en la tabla completa' }, { id: 'agenda', label: 'Agendar en comité' }, '-', { id: 'pdf', label: 'Ficha completa en PDF' }, { id: 'enlace', label: 'Compartir enlace de solo lectura' }, '-', { id: 'del', label: 'Eliminar iniciativa', danger: true }], m => {
+      if (a === 'ia') return App.guard(async () => { await App.patch('projects', id, { ia: 'no' }); App.toast('Ya no se marca como iniciativa de IA'); App.render(); });
+      if (a === 'menu') App.menu(b, [{ id: 'ia', label: App.esIA(p) ? 'Quitar la marca de IA' : 'Marcar como iniciativa de IA' }, '-', { id: 'tabla', label: 'Ver en la tabla completa' }, { id: 'agenda', label: 'Agendar en comité' }, '-', { id: 'pdf', label: 'Ficha completa en PDF' }, { id: 'enlace', label: 'Compartir enlace de solo lectura' }, '-', { id: 'del', label: 'Eliminar iniciativa', danger: true }], m => {
+        if (m === 'ia') return App.guard(async () => { const si = !App.esIA(p); await App.patch('projects', id, { ia: si ? 'si' : 'no' }); App.toast(si ? 'Marcada como iniciativa de IA' : 'Ya no se marca como iniciativa de IA'); App.render(); });
         if (m === 'pdf') return App.Exportar.pdf('ficha', id);
         if (m === 'enlace') return App.Exportar.compartir(b, id, 'ficha');
         if (m === 'tabla') App.go('#/proyectos');

@@ -154,6 +154,10 @@ document.addEventListener('click', e => {
   App.Tabla.setView('resumen'); App.render();
 }, true);
 App.esEjemplo = p => { const x = typeof p === 'string' ? App.byId('projects', p) : p; return !!(x && x.ejemplo); };
+// Iniciativas de inteligencia artificial: se marcan a mano (si/no); sin marca, se deduce del nombre (IA, AI, inteligencia artificial…)
+App.esIA = p => { if (!p) return false; if (p.ia === 'si') return true; if (p.ia === 'no') return false;
+  const n = String(App.projectName(p) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return /\b(ia|ai|genai|llm|gpt|copilot)\b|inteligencia artificial|machine learning|aprendizaje automatico|\bagente(s)? (de |con )?ia\b/i.test(n); };
+App.tagIA = p => (App.esIA(p) ? `<span class="tag-ia" title="Iniciativa de inteligencia artificial${p.ia === 'si' ? '' : ' (se deduce del nombre; puede cambiarse en la ficha)'}">IA</span>` : '');
 App.tagEjemplo = p => (App.esEjemplo(p) ? '<span class="tag-ej" title="Iniciativa de ejemplo: muestra cómo se ve una iniciativa completa. No suma en los totales ni en el tablero.">Ejemplo</span>' : '');
 // Una columna que ninguna iniciativa tiene diligenciada es una columna olvidada: no se muestra (sigue existiendo y se puede
 // volver a mostrar desde «Columnas»). No aplica al nombre, la fase ni «¿Revisión DGV?».

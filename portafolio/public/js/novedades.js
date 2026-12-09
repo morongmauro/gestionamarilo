@@ -37,6 +37,26 @@
     return `<a class="nv-ult" href="#/proyectos/${esc(pid)}/cronograma" data-nv-ver title="Ver todas las novedades"><span class="l">Última novedad</span>${tipoHTML(n)}<span class="t">${esc(n.texto)}</span><span class="m">${esc(fechaTxt(n.fecha))}${n.tipo === 'auto' ? '' : ', ' + esc(n.autor || '')}</span></a>`;
   }
 
+  // En la ficha: una línea para escribir la novedad, de la iniciativa en general o de una actividad
+  function rapidaHTML(pid) {
+    if (!puede()) return '';
+    const acts = App.actsOf(pid).slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    return `<form class="nv-rap" data-nv-rap autocomplete="off"><input class="fld" data-nv-rt maxlength="2000" placeholder="Escriba la última novedad: qué avanzó, qué se bloqueó o qué se decidió" aria-label="Nueva novedad">
+      <select class="fld" data-nv-rk aria-label="Tipo">${Object.keys(TIPOS).filter(k => k !== 'auto').map(k => `<option value="${k}">${TIPOS[k]}</option>`).join('')}</select>
+      <select class="fld" data-nv-ra aria-label="De qué"><option value="">De la iniciativa en general</option>${acts.length ? `<optgroup label="De una actividad del cronograma">${acts.map(a => `<option value="${esc(a.id)}">${esc(a.name || 'Actividad')}</option>`).join('')}</optgroup>` : ''}</select>
+      <button class="btn primary sm" type="submit">Guardar</button></form>`;
+  }
+  async function crear(pid, texto, tipo, act) {
+    const r = await App.api('POST', '/api/novedades', { project_id: pid, tipo: tipo || 'avance', texto, activity_id: act || null, fecha: App.d.today() });
+    App.S.novedades = [...todas(), r]; return r;
+  }
+  function rapidaBind(main, pid) {
+    const f = main.querySelector('[data-nv-rap]'); if (!f) return;
+    f.onsubmit = e => { e.preventDefault(); const t = f.querySelector('[data-nv-rt]'), texto = t.value.trim(); if (!texto) return t.focus();
+      const b = f.querySelector('button'); b.disabled = true;
+      App.guard(async () => { await crear(pid, texto, f.querySelector('[data-nv-rk]').value, f.querySelector('[data-nv-ra]').value); t.value = ''; App.toast('Novedad registrada: queda como la última de la iniciativa'); despues(pid); }).finally(() => { b.disabled = false; }); };
+  }
+
   // Panel al lado del cronograma
   const estado = { act: null, todas: false };
   function panel(el, pid) {
@@ -92,8 +112,8 @@
   }
   // Tras guardar: si está el panel, solo se refresca lo de novedades (el cronograma no se vuelve a pintar)
   function despues(pid) {
-    if (document.getElementById('nvPanel')) { refrescar(pid); const u = document.querySelector('.nv-ult'), h = ultimaHTML(pid); if (u) u.outerHTML = h; else { const f = document.querySelector('.p-head .facts'); if (f && h) f.insertAdjacentHTML('afterend', h); } }
-    else App.render();
+    if (document.getElementById('nvPanel')) { refrescar(pid); const u = document.querySelector('.nv-ult'), h = ultimaHTML(pid); if (u) u.outerHTML = h; else { const f = document.querySelector('.nv-rap') || document.querySelector('.p-head .facts'); if (f && h) f.insertAdjacentHTML(f.classList.contains('nv-rap') ? 'beforebegin' : 'afterend', h); } }
+    else { const u = document.querySelector('.nv-ult'), h = ultimaHTML(pid); if (u && h) { u.outerHTML = h; return; } App.render(); }
   }
 
   // En cada actividad del cronograma, cuántas novedades tiene (clic: las muestra en el panel)
@@ -112,5 +132,7 @@
   // Lo más reciente de todo el portafolio (Tablero y agenda del comité)
   const recientes = (pids, desde) => todas().filter(n => (!pids || pids.includes(n.project_id)) && (!desde || (n.fecha || '') >= desde)).sort(orden);
 
-  App.Novedades = { TIPOS, lista, ultima, ultimaHTML, panel: montar, editor, marcar, recientes, fechaTxt, tipoHTML, bitacora };
+  // La última escrita por una persona (las automáticas solo si no hay otra)
+  const ultimaPersona = pid => lista(pid).find(n => n.tipo !== 'auto') || null;
+  App.Novedades = { TIPOS, lista, ultima, ultimaPersona, ultimaHTML, rapidaHTML, rapidaBind, crear, panel: montar, editor, marcar, recientes, fechaTxt, tipoHTML, bitacora, actNombre };
 })();

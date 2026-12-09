@@ -874,6 +874,156 @@ route('POST', '/api/agente', 'admin', async (req, ctx) => {
   } };
 });
 
+// ---------- Armar con IA: caso de negocio, cronograma, riesgos y captura de valor ----------
+// El navegador manda lo que esta persona ve del portafolio (el mismo resumen del agente, con la iniciativa abierta en detalle).
+// El modelo devuelve un borrador con forma fija (JSON); el administrador lo revisa y lo aplica con un clic. Nada se guarda solo.
+const festivosCO = (() => { const cache = {};
+  const add = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  return y => { if (cache[y]) return cache[y];
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const p2 = n => String(n).padStart(2, '0'), pas = `${y}-${p2(Math.floor((h + l - 7 * m + 114) / 31))}-${p2((h + l - 7 * m + 114) % 31 + 1)}`;
+    const lunes = iso => { const dow = new Date(iso + 'T12:00:00Z').getUTCDay(); return dow === 1 ? iso : add(iso, (8 - dow) % 7); }, f2 = (mm, dd) => `${y}-${p2(mm)}-${p2(dd)}`;
+    return (cache[y] = new Set([f2(1, 1), f2(5, 1), f2(7, 20), f2(8, 7), f2(12, 8), f2(12, 25), add(pas, -3), add(pas, -2), lunes(f2(1, 6)), lunes(f2(3, 19)), lunes(f2(6, 29)), lunes(f2(8, 15)),
+      lunes(f2(10, 12)), lunes(f2(11, 1)), lunes(f2(11, 11)), lunes(add(pas, 39)), lunes(add(pas, 60)), lunes(add(pas, 68))])); };
+})();
+const esHabilCO = iso => { const dow = new Date(iso + 'T12:00:00Z').getUTCDay(); return dow !== 0 && dow !== 6 && !festivosCO(+iso.slice(0, 4)).has(iso); };
+const sumarDia = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const habilDesdeCO = iso => { let x = iso; for (let k = 0; k < 15 && !esHabilCO(x); k++) x = sumarDia(x, 1); return x; };
+const habilHastaCO = iso => { let x = iso; for (let k = 0; k < 15 && !esHabilCO(x); k++) x = sumarDia(x, -1); return x; };
+const habilesCO = (a, b) => { let n = 0; for (let x = a, k = 0; x <= b && k < 2000; x = sumarDia(x, 1), k++) if (esHabilCO(x)) n++; return Math.max(1, n); };
+
+const T = (description, extra) => ({ type: 'string', description, ...(extra || {}) });
+const OBJ = (properties, description) => ({ type: 'object', description, additionalProperties: false, required: Object.keys(properties), properties });
+const LISTA = (items, description) => ({ type: 'array', items, description });
+const POR_VALIDAR = LISTA(T('Un dato o supuesto que alguien debe confirmar, con quién confirmarlo'), 'Lo que hay que validar antes de dar el borrador por bueno');
+const ARMAR = {
+  caso: {
+    titulo: 'caso de negocio',
+    guia: `Arme el caso de negocio de la iniciativa como un flujo anual en pesos colombianos.
+- anio_inicio es el año 0 del flujo (normalmente el año en curso o el siguiente, según el cronograma). Cada fila trae un valor por año desde anio_inicio; todas las filas con la misma cantidad de años.
+- Horizonte de 3 a 5 años salvo que la iniciativa justifique más (máximo 10). Si la adopción es gradual, el beneficio crece año a año.
+- Separe los beneficios por tipo: ingresos (ventas nuevas, mayor conversión, ingresos retenidos como desistimientos evitados), ahorro (costos que se dejan de pagar), eficiencia (productividad monetizada), tiempo (horas liberadas valoradas al costo hora, solo si se reasignan), riesgo (pérdidas evitadas: multas, castigos de cartera, fraudes). No cuente dos veces el mismo beneficio.
+- Incluya inversión (desarrollo, implementación, consultoría) y costos de operación (licencias, nube, soporte, personas). Si no hay datos, estime con referencias de mercado colombiano y márquelo como supuesto.
+- Si la iniciativa tiene «valor a crear/capturar (Notion)», Income o un caso parecido en el portafolio, úselos como ancla de escala y explique la diferencia.
+- En «calculo» de cada fila escriba la fórmula en palabras (volumen × tasa × valor unitario) con las cifras.
+- Tasa de descuento: 12 % salvo otra indicación.`,
+    schema: OBJ({
+      resumen: T('En 2 o 3 frases: de dónde sale el valor y por qué es creíble'),
+      confianza: T('Qué tan sólido es el borrador según los datos disponibles', { enum: ['baja', 'media', 'alta'] }),
+      anio_inicio: { type: 'integer', description: 'Año 0 del flujo' },
+      tasa: { type: 'number', description: 'Tasa de descuento anual en %' },
+      problema: T('El problema u oportunidad'), objetivo: T('Objetivo medible'), alcance: T('Qué incluye'), fuera_alcance: T('Qué no incluye'),
+      beneficios_cual: T('Beneficios cualitativos'), riesgos: T('Riesgos principales del caso, en pocas líneas'), recomendacion: T('Recomendación para el comité'),
+      supuestos: LISTA(OBJ({ supuesto: T('Qué se supone'), valor: T('La cifra o condición'), fuente: T('De dónde sale: dato del portafolio, referencia de mercado o estimación conservadora') })),
+      flujos: LISTA(OBJ({
+        concepto: T('Nombre de la fila del flujo'),
+        tipo: T('Tipo de fila', { enum: ['beneficio', 'costo', 'inversion'] }),
+        categoria: T('Tipo de beneficio (para costos e inversión use otro)', { enum: ['ingresos', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'] }),
+        valores: LISTA({ type: 'number' }, 'Pesos por año desde anio_inicio (año 0), positivos; ceros donde no aplica'),
+        calculo: T('Cómo se calcula, con las cifras'),
+      })),
+      por_validar: POR_VALIDAR,
+    }),
+  },
+  cronograma: {
+    titulo: 'cronograma',
+    guia: `Arme el cronograma de la iniciativa: etapas con actividades, fechas reales y responsables.
+- Fechas AAAA-MM-DD en días hábiles de Colombia (sin fines de semana ni festivos). Empiece desde hoy, o desde donde termina el cronograma actual si ya existe.
+- Ajuste el alcance a la fase: en Fase 1 (planeación) diseño, caso de negocio, aprobación y piloto; en Fase 2 (ejecución) construcción, pruebas, piloto, medición y paso a escalamiento; en Fase 3, estabilización y medición de la captura.
+- Si la iniciativa ya tiene cronograma, proponga solo lo que falta (no repita actividades existentes) y diga en el resumen qué agrega.
+- Entre 8 y 25 actividades. Duraciones realistas para una empresa grande (aprobaciones, compras, TI y Jurídico toman tiempo). Marque como hito las decisiones, demos, salidas a producción y cierres de piloto.
+- Responsables: personas del equipo de la iniciativa si están en los datos; si no, el área o rol.`,
+    schema: OBJ({
+      resumen: T('Qué se propone y qué lógica sigue, en 2 o 3 frases'),
+      etapas: LISTA(OBJ({ nombre: T('Nombre de la etapa'), actividades: LISTA(OBJ({
+        nombre: T('Actividad'), inicio: T('AAAA-MM-DD'), fin: T('AAAA-MM-DD'), responsable: T('Persona, área o rol'), entregable: T('Entregable concreto'), hito: { type: 'boolean' },
+      })) })),
+      supuestos: LISTA(T('Supuesto del cronograma')),
+      por_validar: POR_VALIDAR,
+    }),
+  },
+  riesgos: {
+    titulo: 'riesgos',
+    guia: `Identifique entre 5 y 8 riesgos propios de esta iniciativa (no genéricos), con la lógica de ISO 31000: causa, evento y consecuencia.
+- Probabilidad e impacto de 1 a 5 (1 muy baja / mínimo, 5 casi segura / grave), calibrados con lo que dicen el cronograma, las novedades y el caso.
+- Respuesta: mitigar, transferir, aceptar o evitar, con una acción concreta, su dueño (persona del equipo si está en los datos, si no el rol) y el plazo en días.
+- No repita los riesgos que la iniciativa ya tiene.`,
+    schema: OBJ({
+      resumen: T('Lo más importante en una o dos frases'),
+      riesgos: LISTA(OBJ({
+        titulo: T('El riesgo, como evento que puede pasar'), causa: T('Por qué podría pasar'), consecuencia: T('Qué le pasa a la iniciativa si pasa'),
+        categoria: T('Tipo', { enum: ['financiero', 'regulatorio', 'ejecucion', 'adopcion', 'tecnologia', 'reputacion'] }),
+        p: { type: 'integer', enum: [1, 2, 3, 4, 5] }, i: { type: 'integer', enum: [1, 2, 3, 4, 5] },
+        respuesta: T('Respuesta', { enum: ['mitigar', 'transferir', 'aceptar', 'evitar'] }), accion: T('Acción concreta'), dueno: T('Dueño'), plazo_dias: { type: 'integer' },
+      })),
+    }),
+  },
+  captura: {
+    titulo: 'plan de captura de valor',
+    guia: `Proponga cómo y cuándo se captura el valor de la iniciativa, coherente con su caso de negocio y su cronograma.
+- desde: el mes (AAAA-MM) en que empieza a capturar, normalmente después de la salida a producción o del cierre del piloto según el cronograma.
+- Frecuencia de registro (mensual, trimestral, semestral o anual) y si se registra lo que dice el caso año por año (modo «caso») o un monto fijo por período (modo «fijo», con monto y tipo de beneficio).
+- hasta: cuántos años del caso se captura (no más que el horizonte del caso). captura_hasta: el año en que deja de capturar si se sabe (AAAA), o vacío.
+- Indicadores para medir la captura: qué se mide, cómo se calcula, línea base, meta, fuente del dato, frecuencia y responsable.`,
+    schema: OBJ({
+      resumen: T('La lógica de la captura en 2 o 3 frases'),
+      desde: T('AAAA-MM'), frecuencia: T('Frecuencia', { enum: ['mensual', 'trimestral', 'semestral', 'anual'] }), mes: { type: 'integer', description: 'Mes del registro si es anual (1-12)' },
+      modo: T('caso: lo que dice el caso año por año; fijo: un monto por período', { enum: ['caso', 'fijo'] }), monto: { type: 'number', description: 'Pesos por período si el modo es fijo; 0 si no' },
+      categoria: T('Tipo de beneficio del monto fijo', { enum: ['ingresos', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'] }),
+      hasta: { type: 'integer', description: 'Años del caso en que se captura' }, captura_hasta: T('AAAA o vacío'),
+      medicion: LISTA(OBJ({ indicador: T('Qué se mide'), calculo: T('Cómo se calcula'), linea_base: T('Valor de partida'), meta: T('Meta'), fuente: T('De dónde sale el dato'), frecuencia: T('Cada cuánto'), responsable: T('Quién lo reporta') })),
+      por_validar: POR_VALIDAR,
+    }),
+  },
+};
+const ARMAR_SISTEMA = `Usted es analista sénior de la Oficina de Generación de Valor de Amarilo, constructora y promotora de vivienda en Colombia (vivienda VIS y No VIS, ventas sobre planos, fiducia, subsidios, crédito hipotecario, cartera de compradores, obras y proveedores).
+Arma borradores para las iniciativas de innovación y transformación del portafolio. El borrador debe ser coherente, viable, útil y aterrizado a la realidad de la empresa:
+- Use todo lo que el portafolio sabe de la iniciativa (qué es, fase, equipo, novedades, comentarios, cronograma, caso, riesgos, ICE, valor a crear) y de las demás iniciativas como referencia de escala y de cómo trabaja la empresa.
+- Prefiera cifras conservadoras y explique de dónde sale cada una. Lo estimado es supuesto, nunca un hecho; lo que falta confirmar va en por_validar.
+- Escriba en español claro, de «usted», sin relleno. Pesos colombianos enteros.`;
+route('POST', '/api/ia/armar', 'admin', async (req, ctx) => {
+  const b = ctx.body || {}, A = ARMAR[b.tipo];
+  if (!A) throw new HttpError(400, 'Tipo de armado desconocido');
+  if (!agenteActivo()) throw new HttpError(409, 'La IA aún no está activa en el sitio: se enciende con la conexión del agente en Vercel');
+  const p = await store.get('projects', String(b.project_id || ''));
+  if (!p) throw new HttpError(404, 'No encontré la iniciativa');
+  const t = Date.now(), lista = (usoAgente.get(ctx.user.id) || []).filter(x => t - x < 3600e3);
+  if (lista.length >= 40) throw new HttpError(429, 'Ha hecho muchas solicitudes a la IA en la última hora; intente de nuevo en un rato');
+  lista.push(t); usoAgente.set(ctx.user.id, lista);
+  const contexto = String(b.contexto || '').slice(0, 360000), indic = String(b.indicaciones || '').trim().slice(0, 3000);
+  const google = agenteProveedor() === 'google', client = clienteAgente();
+  const sistema = [{ type: 'text', text: ARMAR_SISTEMA }, { type: 'text', text: 'Datos del portafolio:\n' + (contexto || '(sin datos)'), cache_control: { type: 'ephemeral' } }];
+  const pedido = `Hoy es ${hoyLocal()}. Arme el ${A.titulo} de la iniciativa id=${p.id}.\n\n${A.guia}${indic ? `\n\nIndicaciones de quien lo pide (tienen prioridad): ${indic}` : ''}`;
+  return { __stream: async res => {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    const latido = setInterval(() => { try { res.write('.'); } catch (e) { /* */ } }, 5000);
+    try {
+      const params = { model: AGENTE_MODELO, max_tokens: 32000, system: sistema, messages: [{ role: 'user', content: pedido }],
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: A.schema } } };
+      const stream = google ? client.messages.stream(params) : client.beta.messages.stream({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+      const fin = await stream.finalMessage();
+      if (fin.stop_reason === 'refusal') throw new Error('El modelo no quiso armar este borrador. Pruebe con otras indicaciones.');
+      if (fin.stop_reason === 'max_tokens') throw new Error('El borrador quedó muy largo y se cortó. Pida algo más acotado en las indicaciones.');
+      const txt = (fin.content || []).filter(x => x.type === 'text').map(x => x.text).join('');
+      let out; try { out = JSON.parse(txt); } catch (e) { throw new Error('La respuesta de la IA no vino completa. Intente de nuevo.'); }
+      // Cronograma: las fechas caen en días hábiles y la duración se cuenta en días hábiles de Colombia, como en el resto del sitio
+      if (b.tipo === 'cronograma') for (const e of out.etapas || []) for (const a of e.actividades || []) {
+        const ok = x => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
+        if (!ok(a.inicio)) a.inicio = hoyLocal(); if (!ok(a.fin) || a.fin < a.inicio) a.fin = a.inicio;
+        a.inicio = habilDesdeCO(a.inicio); a.fin = habilHastaCO(a.fin); if (a.fin < a.inicio) a.fin = a.inicio;
+        a.duracion = habilesCO(a.inicio, a.fin);
+      }
+      res.write('\u0000RESULTADO' + JSON.stringify({ tipo: b.tipo, modelo: fin.model, datos: out }));
+    } catch (e) {
+      console.error('armar-ia', b.tipo, e.status || '', e.message);
+      const msg = e.status === 401 || e.status === 403 ? 'La conexión con la IA no fue aceptada. Revise la llave del agente en Vercel.' : e.status === 429 ? 'La IA está ocupada; intente de nuevo en un minuto.' : e.status ? 'La IA no pudo armar el borrador ahora. Intente de nuevo en un momento.' : e.message;
+      res.write('\u0000ERROR' + msg);
+    } finally { clearInterval(latido); }
+    res.end();
+  } };
+});
+
 // ---------- Excel (.xlsx) de lo que se ve en pantalla (Portafolio, cronograma, listados) ----------
 // El navegador manda las columnas y filas; aquí se arma el archivo con formatos (pesos, %, fechas) y el encabezado fijo.
 route('POST', '/api/xlsx', 'usuario', { inv: true }, async (req, ctx) => {

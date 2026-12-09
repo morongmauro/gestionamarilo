@@ -203,7 +203,13 @@
     const cuanto = Number(pl.monto) > 0 ? `${esc(m(pl.monto))} de ${esc(App.catLabel(pl.categoria || 'ahorro'))}` : 'Lo que dice el caso';
     const cada = pl.frecuencia === 'anual' ? `una vez al año, en ${MESES_L[(Number(pl.mes) || 12) - 1]}` : FREC_T[pl.frecuencia];
     const hasta = pl.hasta && pl.hasta < n ? `hasta el año ${pl.hasta} del caso (${ini + pl.hasta - 1})` : `durante todo el caso (${n} años, hasta ${ini + n - 1})`;
-    return `<p class="vl-plan-t"><b>${cuanto}, ${cada}</b>, ${hasta}${pl.desde ? `, desde ${esc(mesTxt(pl.desde))}` : ''}.${Number(pl.monto) > 0 ? '' : ` <span class="faint">${pl.frecuencia === 'mensual' ? 'El beneficio de cada año se reparte en 12 meses.' : pl.frecuencia === 'anual' ? 'El beneficio del año llega en un solo mes.' : 'El beneficio de cada año se reparte en partes iguales.'}</span>`}</p>`;
+    return `<p class="vl-plan-t"><b>${cuanto}, ${cada}</b>, ${hasta}${pl.desde ? `, desde ${esc(mesTxt(pl.desde))}` : ''}.${Number(pl.monto) > 0 ? '' : ` <span class="faint">${pl.frecuencia === 'mensual' ? 'El beneficio de cada año se reparte en 12 meses.' : pl.frecuencia === 'anual' ? 'El beneficio del año llega en un solo mes.' : 'El beneficio de cada año se reparte en partes iguales.'}</span>`}</p>${medicionHTML(pl)}`;
+  }
+  // Indicadores con los que se mide la captura (los propone «Armar captura con IA»)
+  function medicionHTML(pl) {
+    const md = (pl && Array.isArray(pl.medicion) ? pl.medicion : []).filter(x => x && x.indicador);
+    if (!md.length) return '';
+    return `<div class="vl-med"><b>Cómo se mide</b><table class="lst"><thead><tr><th>Indicador</th><th>Cómo se calcula</th><th>Línea base</th><th>Meta</th><th>Fuente</th><th>Cada cuánto</th><th>Responsable</th></tr></thead><tbody>${md.map(x => `<tr><td><b>${esc(x.indicador)}</b></td><td>${esc(x.calculo || '')}</td><td>${esc(x.linea_base || '')}</td><td>${esc(x.meta || '')}</td><td>${esc(x.fuente || '')}</td><td>${esc(x.frecuencia || '')}</td><td>${esc(x.responsable || '')}</td></tr>`).join('')}</tbody></table></div>`;
   }
   function editarPlan(anchor, c, cats, done) {
     const pl = c.plan_captura || {}, n = c.anios || 10, ini = c.anio_inicio || +hoy().slice(0, 4);
@@ -225,7 +231,7 @@
       if (!e.target.closest('[data-pl=ok]')) return;
       const fijo = q('modo').value === 'fijo', monto = fijo ? leerCifra(q('monto').value) : null;
       if (fijo && !(monto > 0)) return App.toast('Escriba el monto por período', true);
-      const nuevo = { frecuencia: q('frec').value, mes: Number(q('mes').value) || 12, hasta: Number(q('hasta').value) || n, monto: fijo ? monto : null, categoria: fijo ? q('cat').value : null, desde: q('desde').value || null, activo: true };
+      const nuevo = { medicion: (c.plan_captura || {}).medicion || undefined, frecuencia: q('frec').value, mes: Number(q('mes').value) || 12, hasta: Number(q('hasta').value) || n, monto: fijo ? monto : null, categoria: fijo ? q('cat').value : null, desde: q('desde').value || null, activo: true };
       App.guard(async () => { await guardarCaso(c, { plan_captura: nuevo }); App.closePop(true); App.toast('Plan de captura guardado'); done(); });
     };
   }
