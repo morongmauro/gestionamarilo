@@ -227,6 +227,8 @@
   function openEditor(anchor, rowId, colId) {
     if (!App.canEdit()) return;
     const c = col(colId), r = App.byId('projects', rowId); if (!c || !r) return;
+    // «Tipo de valor»: se elige entre los tipos del sitio (o en las filas del caso, si lo tiene), no entre las opciones viejas de Notion
+    if ((c.id === 'tipo_valor' || /tipo de valor/i.test(c.name)) && App.GuiaValor && App.GuiaValor.editarTipo) return App.GuiaValor.editarTipo(anchor, rowId, c);
     const v = (r.props || {})[colId];
     if (c.type === 'check') return setValue(rowId, colId, !v);
     if (c.type === 'title' || c.type === 'text' || c.type === 'url') return App.editText(anchor, v, { multi: c.type === 'text', log: c.log, placeholder: c.name, onSave: x => setValue(rowId, colId, x) });

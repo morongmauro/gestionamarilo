@@ -39,9 +39,77 @@
       <div class="gv-ej">${EJEMPLOS.map(([t, d]) => `<div><b>${esc(t)}</b><p>${d}</p></div>`).join('')}</div></div>`;
   }
   function abrir() { App.closePop && App.closePop(true); App.openDrawer(html()); }
+
+  /* ---------- Elegir el tipo de valor de una iniciativa ---------- */
+  // Con caso de negocio: el tipo sale de cada fila de beneficio del caso, así que se elige fila por fila.
+  // Sin caso: se elige entre los tipos del sitio y se guarda en la columna «Tipo de valor».
+  const ORDEN = () => App.GRUPOS.flatMap(g => g[2]);
+  const opciones = sel => App.GRUPOS.map(g => `<optgroup label="${esc(g[1])}">${g[2].map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(App.catLabel(k))}</option>`).join('')}</optgroup>`).join('');
+  const hojaFlujo = lb => { const F = lb.flujo || {}; return lb.hojas[F.hoja != null ? F.hoja : lb.hojas.length - 1]; };
+  const valoresDe = v => [].concat(v || []).flatMap(x => String(x).split(/\s*,\s*/)).filter(Boolean);
+  const esEstandar = c => { const std = new Set(App.CATS.map(x => x.label)); return (c.options || []).length && (c.options || []).every(o => std.has(o.name)); };
+  function editarTipo(anchor, pid, col) {
+    if (!App.canEdit()) return;
+    const p = App.byId('projects', pid), caso = App.caseOf(pid); if (!p) return;
+    const conLibro = !!(caso && caso.libro && (caso.libro.hojas || []).length);
+    const ben = caso ? (conLibro ? App.Libro.flujos(caso.libro) : caso.flujos || []).map((f, i) => ({ f, i })).filter(z => z.f.tipo === 'beneficio') : [];
+    const ayudaCol = !esEstandar(col) && App.esAdmin() ? `<div class="tve-old">La columna aún tiene las opciones que vinieron de Notion (${(col.options || []).length}). <button class="t-lnk" data-tve-limpiar>Pasar todas las iniciativas a los tipos del sitio</button></div>` : '';
+    let cuerpo;
+    if (ben.length) {
+      cuerpo = `<p class="tve-p">Esta iniciativa tiene caso de negocio: su tipo de valor sale de cada beneficio del caso.</p>
+        ${ben.map((z, j) => `<label class="tve-f"><span>${esc(z.f.concepto)}</span><select class="fld" data-tve-fila="${j}">${opciones(z.f.categoria || App.inferCat(z.f.concepto))}</select></label>`).join('')}
+        <a class="t-lnk tve-caso" href="#/proyectos/${pid}/caso">Abrir el caso</a>`;
+    } else {
+      const act = new Set(valoresDe((p.props || {})[col.id]).map(App.catDeTipoValor));
+      cuerpo = `<p class="tve-p">Sin caso de negocio: elija qué tipo de valor genera. Puede marcar varios.</p>
+        ${App.GRUPOS.map(g => `<div class="tve-g"><b>${esc(g[1])}</b><div class="tve-cs">${g[2].map(k => { const c = App.CATS.find(x => x.id === k); return `<label class="tve-c" title="${esc(c.ayuda || '')}"><input type="checkbox" value="${k}" ${act.has(k) ? 'checked' : ''}><span>${esc(c.label)}</span></label>`; }).join('')}</div></div>`).join('')}`;
+    }
+    const pop = App.openPop(anchor, `<div class="lbl">Tipo de valor</div><div class="tve">${cuerpo}${ayudaCol}
+      <div class="tve-pie"><button class="t-lnk" data-guia-valor>¿Cuál elijo?</button><span class="sp"></span><button class="btn primary sm" data-tve-ok>Guardar</button></div></div>`, { width: 380 });
+    pop.onclick = e => {
+      if (e.target.closest('[data-tve-limpiar]')) return limpiarColumna(col);
+      if (!e.target.closest('[data-tve-ok]')) return;
+      App.guard(async () => {
+        if (ben.length) {
+          const nuevos = [...pop.querySelectorAll('[data-tve-fila]')].map(s => s.value);
+          if (conLibro) {
+            const lb = JSON.parse(JSON.stringify(caso.libro)), filas = hojaFlujo(lb).filas.filter(f => f.rol);
+            const bens = filas.filter(f => f.rol === 'beneficio'); bens.forEach((f, j) => { if (nuevos[j]) f.cat = nuevos[j]; });
+            await App.patch('cases', caso.id, { libro: lb, flujos: App.Libro.flujos(lb) });
+          } else {
+            const fl = JSON.parse(JSON.stringify(caso.flujos || [])); ben.forEach((z, j) => { fl[z.i].categoria = nuevos[j]; });
+            await App.patch('cases', caso.id, { flujos: fl });
+          }
+        } else {
+          const ks = [...pop.querySelectorAll('.tve-c input:checked')].map(i => i.value), labels = ks.map(App.catLabel);
+          const c = App.S.columns.find(x => x.id === col.id); c.options = c.options || [];
+          let cambio = false; labels.forEach(n => { if (!c.options.some(o => o.name === n)) { c.options.push({ name: n, color: colorDe(n) }); cambio = true; } });
+          if (cambio) await App.saveColumns();
+          await App.Tabla.setValue(pid, col.id, col.type === 'multi' ? labels : labels[0] || '');
+        }
+        App.closePop(true); App.toast('Tipo de valor guardado'); App.render();
+      });
+    };
+  }
+  const COLOR = { ingresos: 'naranja', retencion: 'cafe', ahorro: 'azul', eficiencia: 'verde', tiempo: 'amarillo', riesgo: 'rosa', otro: 'gris' };
+  const colorDe = label => COLOR[(App.CATS.find(x => x.label === label) || {}).id] || 'gris';
+  // Una sola vez, a pedido del administrador: las opciones de Notion pasan a los tipos del sitio en todas las iniciativas
+  function limpiarColumna(col) {
+    const ps = App.S.projects.filter(p => valoresDe((p.props || {})[col.id]).length);
+    const cambios = ps.map(p => { const ks = [...new Set(valoresDe(p.props[col.id]).map(App.catDeTipoValor))].sort((a, b) => ORDEN().indexOf(a) - ORDEN().indexOf(b)); return { p, antes: valoresDe(p.props[col.id]).join(', '), ks }; });
+    const res = {}; cambios.forEach(z => { const k = z.antes + ' → ' + z.ks.map(App.catLabel).join(', '); res[k] = (res[k] || 0) + 1; });
+    if (!confirm(`Se cambia el tipo de valor de ${ps.length} iniciativas:\n\n${Object.entries(res).map(([k, n]) => `• ${k} (${n})`).join('\n')}\n\nY la columna queda con los 7 tipos del sitio. ¿Continuar?`)) return;
+    App.guard(async () => {
+      const c = App.S.columns.find(x => x.id === col.id);
+      c.options = ORDEN().map(k => ({ name: App.catLabel(k), color: COLOR[k] || 'gris' }));
+      await App.saveColumns();
+      for (const z of cambios) { const labels = z.ks.map(App.catLabel); await App.Tabla.setValue(z.p.id, col.id, col.type === 'multi' ? labels : labels[0] || ''); }
+      App.closePop(true); App.toast(`Listo: ${ps.length} iniciativas con los tipos de valor del sitio`); App.render();
+    });
+  }
   document.addEventListener('click', e => {
     if (e.target.closest('[data-guia-valor]')) { e.preventDefault(); return abrir(); }
     if (e.target.closest('[data-gv-cerrar]')) App.closeDrawer();
   });
-  App.GuiaValor = { abrir };
+  App.GuiaValor = { abrir, editarTipo };
 })();

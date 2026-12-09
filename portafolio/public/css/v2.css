@@ -917,3 +917,14 @@ small.r,p.r,b.r{color:var(--crit)!important;font-weight:600}
 .pop .mi.con-sub{display:flex;flex-direction:column;align-items:flex-start;white-space:normal;text-align:left}.pop .mi.con-sub small{color:var(--muted);font-size:11px;line-height:1.35;margin-top:1px}
 .pf-tbl:not(.pf-fijo) td.pf-nm{min-width:210px}
 .lb-rol.beneficio[class*=" cat-"]{background:var(--c);width:8px;height:8px;border-radius:2px}
+/* ---------- Editor de tipo de valor ---------- */
+.tve{padding:0 10px 10px;font-size:12.5px}
+.tve-p{margin:0 0 8px;color:var(--muted);line-height:1.4}
+.tve-f{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}.tve-f span{font-weight:700;line-height:1.3}.tve-f select{width:100%}
+.tve-caso{display:inline-block;margin-bottom:4px;font-size:12px}
+.tve-g{margin-bottom:8px}.tve-g>b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:3px}
+.tve-c{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer}.tve-c input{margin-top:2px}
+.tve-c span{display:flex;flex-direction:column;font-weight:700}.tve-c span .cat-dot{display:none}.tve-c small{font-weight:400;color:var(--muted);font-size:11px;line-height:1.35}
+.tve-old{margin:6px 0 2px;padding:8px 10px;background:var(--warn-bg);border-radius:4px;font-size:12px;line-height:1.4}
+.tve-pie{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.tve-pie .sp{flex:1}
+.tve-cs{display:flex;flex-wrap:wrap;gap:0 14px}.tve-c{padding:2px 0}

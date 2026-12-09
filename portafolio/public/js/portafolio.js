@@ -45,7 +45,7 @@
       d, rows: d.filas.map(x => {
         const porCat = Object.fromEntries(ORDEN_CAT.map(k => [k, d.anios.reduce((a, y) => a + x.anual(k, y), 0)]));
         let cats = ORDEN_CAT.filter(k => porCat[k] > 0);
-        if (!cats.length && tv && (x.p.props || {})[tv.id]) cats = [App.catDeTipoValor((x.p.props || {})[tv.id])];
+        if (!cats.length && tv && (x.p.props || {})[tv.id]) cats = ORDEN_CAT.filter(k => [].concat(x.p.props[tv.id]).flatMap(v => String(v).split(/\s*,\s*/)).some(v => App.catDeTipoValor(v) === k));
         const pl = App.planOf(x.p.id), f = x.caso && x.caso.moneda !== 'USD' ? Finanzas.calc(x.caso) : null;
         return { x, p: x.p, okrs: App.okrsDe(x.p), cats, porCat, valor: ORDEN_CAT.reduce((a, k) => a + porCat[k], 0), pl, esp: esperadoHoy(pl.acts), f, al: alerta.get(x.p.id) || [] };
       }),
