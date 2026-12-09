@@ -48,7 +48,7 @@
   const hojaFlujo = lb => { const F = lb.flujo || {}; return lb.hojas[F.hoja != null ? F.hoja : lb.hojas.length - 1]; };
   const valoresDe = v => [].concat(v || []).flatMap(x => String(x).split(/\s*,\s*/)).filter(Boolean);
   const esEstandar = c => { const std = new Set(App.CATS.map(x => x.label)); return (c.options || []).length && (c.options || []).every(o => std.has(o.name)); };
-  function editarTipo(anchor, pid, col) {
+  function editarTipo(anchor, pid, col, despues) {
     if (!App.canEdit()) return;
     const p = App.byId('projects', pid), caso = App.caseOf(pid); if (!p) return;
     const conLibro = !!(caso && caso.libro && (caso.libro.hojas || []).length);
@@ -67,7 +67,7 @@
     const pop = App.openPop(anchor, `<div class="lbl">Tipo de valor</div><div class="tve">${cuerpo}${ayudaCol}
       <div class="tve-pie"><button class="t-lnk" data-guia-valor>¿Cuál elijo?</button><span class="sp"></span><button class="btn primary sm" data-tve-ok>Guardar</button></div></div>`, { width: 380 });
     pop.onclick = e => {
-      if (e.target.closest('[data-tve-limpiar]')) return limpiarColumna(col);
+      if (e.target.closest('[data-tve-limpiar]')) return limpiarColumna(col, despues);
       if (!e.target.closest('[data-tve-ok]')) return;
       App.guard(async () => {
         if (ben.length) {
@@ -87,14 +87,14 @@
           if (cambio) await App.saveColumns();
           await App.Tabla.setValue(pid, col.id, col.type === 'multi' ? labels : labels[0] || '');
         }
-        App.closePop(true); App.toast('Tipo de valor guardado'); App.render();
+        App.closePop(true); App.toast('Tipo de valor guardado'); App.render(); if (despues) despues();
       });
     };
   }
   const COLOR = { ingresos: 'naranja', retencion: 'cafe', ahorro: 'azul', eficiencia: 'verde', tiempo: 'amarillo', riesgo: 'rosa', otro: 'gris' };
   const colorDe = label => COLOR[(App.CATS.find(x => x.label === label) || {}).id] || 'gris';
   // Una sola vez, a pedido del administrador: las opciones de Notion pasan a los tipos del sitio en todas las iniciativas
-  function limpiarColumna(col) {
+  function limpiarColumna(col, despues) {
     const ps = App.S.projects.filter(p => valoresDe((p.props || {})[col.id]).length);
     const cambios = ps.map(p => { const ks = [...new Set(valoresDe(p.props[col.id]).map(App.catDeTipoValor))].sort((a, b) => ORDEN().indexOf(a) - ORDEN().indexOf(b)); return { p, antes: valoresDe(p.props[col.id]).join(', '), ks }; });
     const res = {}; cambios.forEach(z => { const k = z.antes + ' → ' + z.ks.map(App.catLabel).join(', '); res[k] = (res[k] || 0) + 1; });
@@ -104,12 +104,40 @@
       c.options = ORDEN().map(k => ({ name: App.catLabel(k), color: COLOR[k] || 'gris' }));
       await App.saveColumns();
       for (const z of cambios) { const labels = z.ks.map(App.catLabel); await App.Tabla.setValue(z.p.id, col.id, col.type === 'multi' ? labels : labels[0] || ''); }
-      App.closePop(true); App.toast(`Listo: ${ps.length} iniciativas con los tipos de valor del sitio`); App.render();
+      App.closePop(true); App.toast(`Listo: ${ps.length} iniciativas con los tipos de valor del sitio`); App.render(); if (despues) despues();
     });
   }
   document.addEventListener('click', e => {
     if (e.target.closest('[data-guia-valor]')) { e.preventDefault(); return abrir(); }
     if (e.target.closest('[data-gv-cerrar]')) App.closeDrawer();
   });
-  App.GuiaValor = { abrir, editarTipo };
+  /* ---------- Revisar el tipo de valor de todas las iniciativas, una por una ---------- */
+  const colTV = () => App.S.columns.find(c => c.id === 'tipo_valor') || App.S.columns.find(c => /tipo de valor/i.test(c.name));
+  function tiposDe(p, col) {
+    const caso = App.caseOf(p.id);
+    const ben = caso ? (caso.libro && (caso.libro.hojas || []).length ? App.Libro.flujos(caso.libro) : caso.flujos || []).filter(f => f.tipo === 'beneficio') : [];
+    if (ben.length) return { de: 'caso', ks: [...new Set(ben.map(App.catOf))], viejo: [] };
+    const vals = col ? valoresDe((p.props || {})[col.id]) : [], std = new Set(App.CATS.map(x => x.label));
+    return { de: 'columna', ks: [...new Set(vals.map(App.catDeTipoValor))], viejo: vals.filter(v => !std.has(v)) };
+  }
+  function revisarHTML() {
+    const col = colTV(), ps = App.projectsSorted().filter(p => !App.esEjemplo || !App.esEjemplo(p));
+    const filas = ps.map(p => ({ p, ...tiposDe(p, col) }));
+    const pend = filas.filter(z => z.de === 'columna' && (z.viejo.length || !z.ks.length)), listos = filas.filter(z => !pend.includes(z));
+    const fila = z => `<div class="tvr-f"><div class="tvr-n"><b>${esc(App.projectName(z.p))}</b><small>${z.de === 'caso' ? 'Según su caso de negocio' : z.viejo.length ? 'Notion decía: ' + esc(z.viejo.join(', ')) : z.ks.length ? 'Elegido en el sitio' : 'Sin tipo de valor'}</small></div>
+      <div class="tvr-t">${z.ks.length ? z.ks.sort((a, b) => ORDEN().indexOf(a) - ORDEN().indexOf(b)).map(k => `<span class="pf-tv" style="--c:var(--cat-${k})">${esc(App.catLabel(k))}</span>`).join('') : '<span class="faint">—</span>'}</div>
+      <button class="btn sm" data-tvr-ed="${z.p.id}">${z.de === 'caso' ? 'Ver filas' : 'Elegir'}</button></div>`;
+    return `<div class="tvr"><header class="ia-dr-h"><div><b>Revisar tipos de valor</b><small>Iniciativa por iniciativa. <button class="t-lnk" data-guia-valor>¿Cuál elijo?</button></small></div><span class="sp"></span><button class="t-lnk" data-gv-cerrar>Cerrar</button></header>
+      ${col && !esEstandar(col) && App.esAdmin() ? `<div class="tve-old">${pend.length} iniciativas aún tienen el tipo que vino de Notion. Puede elegir una por una, o <button class="t-lnk" data-tve-limpiar>pasarlas todas de una vez</button> (le muestro el resumen antes).</div>` : ''}
+      ${pend.length ? `<h3>Por revisar <span class="faint">${pend.length}</span></h3>${pend.map(fila).join('')}` : ''}
+      <h3>${pend.length ? 'Ya con los tipos del sitio' : 'Todas las iniciativas'} <span class="faint">${listos.length}</span></h3>${listos.map(fila).join('')}</div>`;
+  }
+  function pintarRevisar() { const d = App.$('.tvr'); if (d) d.outerHTML = revisarHTML(); }
+  function revisar() { App.openDrawer(revisarHTML()); }
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-tv-revisar]')) { e.preventDefault(); return revisar(); }
+    const b = e.target.closest('[data-tvr-ed]'); if (b) { e.preventDefault(); const col = colTV(); if (col) editarTipo(b, b.dataset.tvrEd, col, pintarRevisar); return; }
+    if (e.target.closest('.tvr [data-tve-limpiar]')) { const col = colTV(); if (col) limpiarColumna(col, pintarRevisar); }
+  });
+  App.GuiaValor = { abrir, editarTipo, revisar };
 })();
