@@ -163,7 +163,7 @@
         <input type="file" accept=".xlsx" data-c="archivo" hidden></div>
       ${c.origen === 'ice' ? `<div class="cs-prelim">⚠️ <span><b>Caso preliminar, construido desde el ICE.</b> Las cifras son una estimación: reemplázalas con las reales y agrega la inversión cuando el equipo las tenga.</span>${ro ? '' : '<button class="btn sm" data-c="prelim-ok">Ya tiene cifras reales</button>'}</div>` : ''}
       <section class="t-card t-pad cs-pane" data-pane="tabla" ${HOJAS[pest] ? '' : 'hidden'}>
-        <div class="flujo-wrap hoja-wrap" id="cFlujo"></div></section>
+        <div class="flujo-wrap hoja-wrap" id="cFlujo"></div><p class="gv-pie">El punto de color al lado del número de cada beneficio es su tipo de valor; para cambiarlo, clic derecho en el número de la fila → Tipo de valor. <button class="t-lnk" data-guia-valor>¿Qué tipo de valor es y cómo se calcula?</button></p></section>
       <section class="t-card t-pad cs-pane" data-pane="grafico" ${pest === 'grafico' ? '' : 'hidden'}><div class="cs-th"><h3>Flujo a ${n()} años</h3><small>ingresos frente a gastos e inversión, y cuánto se acumula</small></div><div id="cChart" class="cf-chart"></div></section>
       <section class="t-card t-pad cs-pane cs-cons" data-pane="consideraciones" ${pest === 'consideraciones' ? '' : 'hidden'}><div class="cs-th"><h3>Consideraciones</h3><small>alcance, de dónde salen las cifras, riesgos y la decisión que se pide</small></div>
         <textarea class="cs-cons-t" data-f="consideraciones" ${dis} spellcheck="true" placeholder="${esc(PlantillaCaso.CONSIDERACIONES)}">${esc(consid || '')}</textarea>

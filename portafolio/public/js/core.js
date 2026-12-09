@@ -60,13 +60,14 @@ App.escalada = p => { const ec = App.estadoCol(); return !!(ec && window.Fases &
    (esto último se escribe a mano en cada iniciativa: el sitio no supone duraciones). Con eso se arma el flujo año por año
    en un caso de negocio general, en borrador; el valor a 2, 5 y 10 años es la suma de ese flujo. */
 App.Estimado = (() => {
-  const CAT = { nuevo: 'ingresos', efi: 'eficiencia' };
+  const CAT = { nuevo: 'ingresos', efi: 'eficiencia', perd: 'riesgo' };
+  const NOMBRE = { nuevo: 'Más ingresos', efi: 'Menos costos', perd: 'Pérdida evitada' };
   const RAMPA = [0.4, 0.8]; // arranque gradual: 40 % el primer año, 80 % el segundo, 100 % desde el tercero
   // Datos del valor estimado (compatibles con la versión anterior, que guardaba un valor a 2, 5 o 10 años)
   const norm = e => {
     if (!e) return null;
     const anual = Number(e.anual) || (Number(e.monto) && Number(e.anios) ? Number(e.monto) / Number(e.anios) : 0);
-    return { anual, grupo: e.grupo === 'nuevo' ? 'nuevo' : 'efi', desde: Number(e.desde) || +App.d.today().slice(0, 4), arranque: e.arranque === 'gradual' ? 'gradual' : 'completo', duracion: Math.max(1, Math.min(30, Number(e.duracion) || Number(e.anios) || 1)), por: e.por || '' };
+    return { anual, grupo: CAT[e.grupo] ? e.grupo : 'efi', desde: Number(e.desde) || +App.d.today().slice(0, 4), arranque: e.arranque === 'gradual' ? 'gradual' : 'completo', duracion: Math.max(1, Math.min(30, Number(e.duracion) || Number(e.anios) || 1)), por: e.por || '' };
   };
   // El flujo: lo que genera cada año (y ceros después, para que se vea dónde termina); siempre al menos 10 años
   const valores = e0 => { const e = norm(e0); const n = Math.max(e.duracion, 10);
@@ -83,7 +84,7 @@ App.Estimado = (() => {
       flujos: [
         { id: App.uid(), concepto: 'Inversión (por definir)', tipo: 'inversion', valores: [] },
         { id: App.uid(), concepto: 'Costos de operación (por definir)', tipo: 'costo', valores: [] },
-        { id: App.uid(), concepto: `${e.grupo === 'nuevo' ? 'Nuevo negocio' : 'Eficiencia'} estimado`, tipo: 'beneficio', categoria: CAT[e.grupo], valores: v }] };
+        { id: App.uid(), concepto: `${NOMBRE[e.grupo]} (estimado)`, tipo: 'beneficio', categoria: CAT[e.grupo], valores: v }] };
   }
   // ¿El caso estimado sigue como se armó? (si alguien lo editó, no se pisa sin preguntar)
   const intacto = c => !!(c && c.origen === 'estimado' && !(c.libro && (c.libro.hojas || []).length) && (c.flujos || []).filter(f => f.tipo === 'beneficio').map(f => (f.valores || []).join(',')).join('|') === c.estimado_firma);
@@ -376,24 +377,35 @@ App.pickList = (anchor, { items, selected = [], multi = true, onSave, placeholde
 };
 // Menú simple: items [{id,label,danger}]
 App.menu = (anchor, items, onPick, width = 220) => {
-  const p = App.openPop(anchor, items.map(it => it === '-' ? '<div class="sep"></div>' : `<button class="mi ${it.danger ? 'danger' : ''}" data-m="${App.esc(it.id)}">${App.esc(it.label)}</button>`).join(''), { width, nofocus: true });
+  const p = App.openPop(anchor, items.map(it => it === '-' ? '<div class="sep"></div>' : `<button class="mi ${it.danger ? 'danger' : ''}${it.sub ? ' con-sub' : ''}" data-m="${App.esc(it.id)}">${App.esc(it.label)}${it.sub ? `<small>${App.esc(it.sub)}</small>` : ''}</button>`).join(''), { width, nofocus: true });
   p.onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; App.closePop(true); onPick(b.dataset.m); };
 };
 
 /* ---------- tipos de valor (beneficios) e ICE ---------- */
 // Orden fijo: es el que validó la paleta (cada tipo conserva su color siempre)
+// Solo se suman pesos: el tiempo liberado cuenta como valor cuando se convierte en plata (gente reasignada o que no hay que contratar)
 App.CATS = [
-  { id: 'ahorro', label: 'Ahorro' }, { id: 'ingresos', label: 'Nuevos ingresos' }, { id: 'eficiencia', label: 'Eficiencia' },
-  { id: 'tiempo', label: 'Tiempo' }, { id: 'riesgo', label: 'Riesgo evitado' }, { id: 'otro', label: 'Otro' }];
-// Dos grupos para leer la captura: nuevo negocio (ingresos) y eficiencia (ahorro, eficiencia, tiempo y riesgo evitado)
-App.GRUPOS = [['nuevo', 'Nuevo negocio', ['ingresos']], ['efi', 'Eficiencia', ['ahorro', 'eficiencia', 'tiempo', 'riesgo']], ['otro', 'Sin clasificar', ['otro']]];
+  { id: 'ahorro', label: 'Ahorro', ayuda: 'Costos que se dejan de pagar: proveedores, licencias, reprocesos' },
+  { id: 'ingresos', label: 'Nuevos ingresos', ayuda: 'Ventas nuevas o más conversión: más negocios, mejor precio, nuevos productos' },
+  { id: 'eficiencia', label: 'Eficiencia', ayuda: 'Productividad en pesos: se hace más con el mismo equipo' },
+  { id: 'tiempo', label: 'Tiempo liberado', ayuda: 'Horas que se liberan, valoradas al costo hora, solo si se reasignan o evitan contratar' },
+  { id: 'riesgo', label: 'Pérdida evitada', ayuda: 'Pérdidas que no ocurren: multas, castigos de cartera, costo financiero de la mora, fraudes' },
+  { id: 'otro', label: 'Otro', ayuda: 'Sin clasificar' },
+  { id: 'retencion', label: 'Ingresos protegidos', ayuda: 'Ventas que no se pierden: desistimientos evitados, clientes retenidos' }];
+// Cuatro grupos para leer y sumar la captura sin mezclar peras con manzanas
+App.GRUPOS = [['nuevo', 'Más ingresos', ['ingresos', 'retencion']], ['efi', 'Menos costos', ['ahorro', 'eficiencia', 'tiempo']], ['perd', 'Pérdida evitada', ['riesgo']], ['otro', 'Sin clasificar', ['otro']]];
+App.GRUPO_IDS = App.GRUPOS.map(g => g[0]);
+App.GRUPO_COL = { nuevo: '#F08A5D', efi: '#5B9BEA', perd: '#EE8FB6', otro: '#B9B3C7' };
+App.grupoCeros = () => Object.fromEntries(App.GRUPO_IDS.map(k => [k, 0]));
 // Periodo del «Valor a crear/capturar»: la cifra de la Oficina es un total por iniciativa para estos años
 App.periodoValor = () => { const t = App.S.tablero || {}, d = Number(t.valor_desde) || 2025, h = Number(t.valor_hasta) || 2027; return { d, h, n: Math.max(1, h - d + 1) }; };
-App.grupoDe = cat => (App.GRUPOS.find(g => g[2].includes(cat)) || App.GRUPOS[2])[0];
-App.grupoLabel = g => (App.GRUPOS.find(x => x[0] === g) || App.GRUPOS[2])[1];
-App.catLabel = id => (App.CATS.find(c => c.id === id) || App.CATS.at(-1)).label;
+App.grupoDe = cat => (App.GRUPOS.find(g => g[2].includes(cat)) || App.GRUPOS.at(-1))[0];
+App.grupoLabel = g => (App.GRUPOS.find(x => x[0] === g) || App.GRUPOS.at(-1))[1];
+App.catLabel = id => (App.CATS.find(c => c.id === id) || App.CATS.find(c => c.id === 'otro')).label;
 App.inferCat = txt => {
   const n = String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/desist|retenc|retenid|fuga de cliente|cancelacion|churn|recompra/.test(n)) return 'retencion';
+  if (/castigo|cartera vencida|mora\b|costo financiero|fraude|multa|sancion/.test(n)) return 'riesgo';
   if (/ahorro|reduccion de costo|evita.*costo|menor costo/.test(n)) return 'ahorro';
   if (/ingreso|venta|conversion|recaudo|cliente nuevo|revenue|income/.test(n)) return 'ingresos';
   if (/eficien|productiv|automatiz/.test(n)) return 'eficiencia';
@@ -403,7 +415,7 @@ App.inferCat = txt => {
 };
 App.catOf = row => row.categoria || App.inferCat(row.concepto);
 // «Tipo de valor» del proyecto (columna) → tipo de beneficio, para proyectos sin caso
-App.catDeTipoValor = v => { const n = String(v || '').toLowerCase(); return /ingres/.test(n) ? 'ingresos' : /eficien/.test(n) ? 'eficiencia' : /riesg|cumpl/.test(n) ? 'riesgo' : /ahorr/.test(n) ? 'ahorro' : /tiemp/.test(n) ? 'tiempo' : 'otro'; };
+App.catDeTipoValor = v => { const n = String(v || '').toLowerCase(); return /retenc|protegid|desist/.test(n) ? 'retencion' : /ingres|venta/.test(n) ? 'ingresos' : /eficien/.test(n) ? 'eficiencia' : /riesg|cumpl|perdid/.test(n) ? 'riesgo' : /ahorr/.test(n) ? 'ahorro' : /tiemp/.test(n) ? 'tiempo' : 'otro'; };
 // ICE = Impacto × Confianza × Facilidad (cada uno de 1 a 10)
 App.iceOf = p => { const v = (p.props || {}); const i = Number(v.impacto), c = Number(v.confianza), f = Number(v.facilidad); return i > 0 && c > 0 && f > 0 ? Math.round(i * c * f) : null; };
 // Qué decir cuando una iniciativa no tiene cronograma: depende de su etapa, no es un descuido

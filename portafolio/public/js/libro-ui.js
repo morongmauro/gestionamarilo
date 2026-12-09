@@ -75,7 +75,8 @@
           const numerica = typeof val === 'number', largo = !numerica && !err && txt.length > 24 ? ` title="${esc(txt)}"` : '';
           return `<td data-r="${r}" data-c="${c}"${cs} class="${numerica ? 'n' : ''}${fx ? ' fx' : ''}${err ? ' err' : ''}${ent && ((ent.t === 'col' && ent.i === c) || (ent.t === 'fila' && ent.i === r)) ? ' ent' : ''}"${span > 1 ? '' : largo}${err ? ` title="${esc(err === '#REF!' ? 'La fórmula apunta a una celda que se borró' : err === '#CIRC!' ? 'La fórmula se usa a sí misma' : err === '#NAME?' ? 'Fórmula no válida' : err)}"` : ''}>${esc(txt)}</td>`;
         }).join('');
-        const rol = esFlujo() && f.rol ? `<i class="lb-rol ${f.rol}" title="Cuenta en el flujo del sitio como ${esc((ROLES.find(x => x[0] === f.rol) || [])[1] || '')}"></i>` : '';
+        const catF = f.rol === 'beneficio' ? (f.cat || App.inferCat((f.c || [])[0])) : '';
+        const rol = esFlujo() && f.rol ? `<i class="lb-rol ${f.rol}${catF ? ' cat-' + catF : ''}" title="Cuenta en el flujo del sitio como ${esc((ROLES.find(x => x[0] === f.rol) || [])[1] || '')}${catF ? ` · Tipo de valor: ${esc(App.catLabel(catF))}${f.cat ? '' : ' (deducido del nombre)'}` : ''}"></i>` : '';
         return `<tr class="lb-${f.t} lb-g${g % 2}" data-fila="${r}"><th class="lb-n${ent && ent.t === 'fila' && ent.i === r ? ' ent' : ''}" data-n="${r}" ${o.ro ? '' : 'draggable="true"'} title="${o.ro ? '' : 'Clic: elegir la fila (insertar, mover o borrar). Arrastre: moverla'}">${rol}${r + 1}${o.ro ? '' : '<button class="lb-mas" data-mas="' + r + '" title="Insertar una fila debajo" tabindex="-1">+</button>'}</th>${celdas}</tr>`;
       }).join('');
       const s = S.sel, crudo = raw(s.r, s.c);
@@ -131,6 +132,7 @@
         { id: 'mu', label: 'Mover fila arriba' }, { id: 'md', label: 'Mover fila abajo' }, { id: 'der', label: 'Copiar esta fórmula a la derecha' }, '-',
         { id: 'tipo', label: 'Tipo de fila: ' + ((TIPOS_FILA.find(x => x[0] === f.t) || [])[1] || 'Dato') }, { id: 'fmt', label: 'Formato: ' + ((FORMATOS.find(x => x[0] === (f.n || '')) || [])[1]) }]
         .concat(esFlujo() && f.t === 'dato' ? [{ id: 'rol', label: 'En el flujo: ' + ((ROLES.find(x => x[0] === (f.rol || '')) || [])[1]) }] : [])
+        .concat(esFlujo() && f.t === 'dato' && f.rol === 'beneficio' ? [{ id: 'cat', label: 'Tipo de valor: ' + App.catLabel(f.cat || App.inferCat((f.c || [])[0])) + (f.cat ? '' : ' (deducido)') }] : [])
         .concat(['-', { id: 'bf', label: 'Borrar fila', danger: true }, { id: 'bc', label: 'Borrar columna ' + L.colLet(c), danger: true }]);
       App.menu(anchor, it, m => {
         const H = hoja();
@@ -146,6 +148,7 @@
         if (m === 'bc') { if (!confirm(`¿Borrar la columna ${L.colLet(c)}? Las fórmulas que la usan quedarán con #REF!`)) return; op(() => L.eliminarCol(lib, S.h, c)); }
         if (m === 'tipo') return setTimeout(() => App.menu(anchor, TIPOS_FILA.map(([k, l]) => ({ id: k, label: (k === f.t ? '✓ ' : '') + l })), k => op(() => { f.t = k; if (k !== 'dato') delete f.rol; })), 0);
         if (m === 'fmt') return setTimeout(() => App.menu(anchor, FORMATOS.map(([k, l]) => ({ id: k || 'gen', label: ((f.n || '') === k ? '✓ ' : '') + l })), k => op(() => { if (k === 'gen') delete f.n; else f.n = k; })), 0);
+        if (m === 'cat') return setTimeout(() => App.menu(anchor, App.GRUPOS.flatMap(g => g[2]).map(k => App.CATS.find(x => x.id === k)).filter(Boolean).map(x => ({ id: x.id, label: (f.cat === x.id ? '✓ ' : '') + x.label, sub: x.ayuda })).concat(['-', { id: '__guia', label: '¿Cuál elijo? Ver la guía' }]), k => { if (k === '__guia') return App.GuiaValor && App.GuiaValor.abrir(); op(() => { f.cat = k; }); }, 300), 0);
         if (m === 'rol') return setTimeout(() => App.menu(anchor, ROLES.map(([k, l]) => ({ id: k || 'no', label: ((f.rol || '') === k ? '✓ ' : '') + l })), k => op(() => { if (k === 'no') delete f.rol; else f.rol = k; })), 0);
       }, 250);
     }

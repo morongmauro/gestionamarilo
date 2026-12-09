@@ -14,7 +14,7 @@
     --shadow:0 2px 5px rgba(26,23,18,.05), 0 10px 24px rgba(26,23,18,.06);
     --shadow-lg:0 4px 10px rgba(26,23,18,.06), 0 18px 44px rgba(26,23,18,.14);
     --sans:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;
-    --sel:rgba(35,131,226,.14); --sel-brd:#2383E2; --cp:#7A5AF8; --cf-pos:#2a78d6; --cf-neg:#e34948; --cat-ahorro:#2a78d6; --cat-ingresos:#eb6834; --cat-eficiencia:#1baf7a; --cat-tiempo:#eda100; --cat-riesgo:#e87ba4; --cat-otro:#008300; --ord-1:#86b6ef; --ord-2:#5598e7; --ord-3:#2a78d6; --ord-4:#1c5cab; --ord-5:#104281; --ord-paus:#c9c6bd; --st-good:#0ca30c; --st-warning:#fab219; --st-critical:#d03b3b; --viz-muted:#898781;
+    --sel:rgba(35,131,226,.14); --sel-brd:#2383E2; --cp:#7A5AF8; --cf-pos:#2a78d6; --cf-neg:#e34948; --cat-ahorro:#2a78d6; --cat-ingresos:#eb6834; --cat-retencion:#B05224; --cat-eficiencia:#1baf7a; --cat-tiempo:#eda100; --cat-riesgo:#e87ba4; --cat-otro:#008300; --ord-1:#86b6ef; --ord-2:#5598e7; --ord-3:#2a78d6; --ord-4:#1c5cab; --ord-5:#104281; --ord-paus:#c9c6bd; --st-good:#0ca30c; --st-warning:#fab219; --st-critical:#d03b3b; --viz-muted:#898781;
     /* Colores de etiquetas (pills), como las opciones de Notion */
     --c-gris:#E9E7E1; --c-gris-i:#4F4B44;
     --c-rojo:#FFE2DD; --c-rojo-i:#93302A;
@@ -35,7 +35,7 @@
     --cp-bg:rgba(164,139,255,.18); --cp-ink:#C3B2FF; --cp-late:#F1938E; --cp-late-bg:rgba(241,147,142,.20); --cp-late-ink:#F5AFAB;
     --shadow:0 2px 6px rgba(0,0,0,.35), 0 12px 30px rgba(0,0,0,.45);
     --shadow-lg:0 6px 14px rgba(0,0,0,.4), 0 22px 50px rgba(0,0,0,.55);
-    --sel:rgba(35,131,226,.22); --cp:#A48BFF; --cf-pos:#3987e5; --cf-neg:#e66767; --cat-ahorro:#3987e5; --cat-ingresos:#d95926; --cat-eficiencia:#199e70; --cat-tiempo:#c98500; --cat-riesgo:#d55181; --cat-otro:#008300; --ord-1:#184f95; --ord-2:#256abf; --ord-3:#3987e5; --ord-4:#6da7ec; --ord-5:#9ec5f4; --ord-paus:#4a4843; --st-good:#0ca30c; --st-warning:#fab219; --st-critical:#d03b3b; --viz-muted:#898781;
+    --sel:rgba(35,131,226,.22); --cp:#A48BFF; --cf-pos:#3987e5; --cf-neg:#e66767; --cat-ahorro:#3987e5; --cat-ingresos:#d95926; --cat-retencion:#B05224; --cat-eficiencia:#199e70; --cat-tiempo:#c98500; --cat-riesgo:#d55181; --cat-otro:#008300; --ord-1:#184f95; --ord-2:#256abf; --ord-3:#3987e5; --ord-4:#6da7ec; --ord-5:#9ec5f4; --ord-paus:#4a4843; --st-good:#0ca30c; --st-warning:#fab219; --st-critical:#d03b3b; --viz-muted:#898781;
     --c-gris:#3A3833; --c-gris-i:#D9D5CC; --c-rojo:#5A2D2A; --c-rojo-i:#FFB3AC;
     --c-naranja:#5B3A1E; --c-naranja-i:#FFC89A; --c-amarillo:#59481A; --c-amarillo-i:#FFE08A;
     --c-verde:#23402D; --c-verde-i:#A6E3B9; --c-azul:#23384A; --c-azul-i:#A9D0EC;
@@ -51,7 +51,7 @@
     --cp-bg:rgba(164,139,255,.18); --cp-ink:#C3B2FF; --cp-late:#F1938E; --cp-late-bg:rgba(241,147,142,.20); --cp-late-ink:#F5AFAB;
     --shadow:0 2px 6px rgba(0,0,0,.35), 0 12px 30px rgba(0,0,0,.45);
     --shadow-lg:0 6px 14px rgba(0,0,0,.4), 0 22px 50px rgba(0,0,0,.55);
-    --sel:rgba(35,131,226,.22); --cp:#A48BFF; --cf-pos:#3987e5; --cf-neg:#e66767; --cat-ahorro:#3987e5; --cat-ingresos:#d95926; --cat-eficiencia:#199e70; --cat-tiempo:#c98500; --cat-riesgo:#d55181; --cat-otro:#008300; --ord-1:#184f95; --ord-2:#256abf; --ord-3:#3987e5; --ord-4:#6da7ec; --ord-5:#9ec5f4; --ord-paus:#4a4843; --st-good:#0ca30c; --st-warning:#fab219; --st-critical:#d03b3b; --viz-muted:#898781;
+    --sel:rgba(35,131,226,.22); --cp:#A48BFF; --cf-pos:#3987e5; --cf-neg:#e66767; --cat-ahorro:#3987e5; --cat-ingresos:#d95926; --cat-retencion:#B05224; --cat-eficiencia:#199e70; --cat-tiempo:#c98500; --cat-riesgo:#d55181; --cat-otro:#008300; --ord-1:#184f95; --ord-2:#256abf; --ord-3:#3987e5; --ord-4:#6da7ec; --ord-5:#9ec5f4; --ord-paus:#4a4843; --st-good:#0ca30c; --st-warning:#fab219; --st-critical:#d03b3b; --viz-muted:#898781;
     --c-gris:#3A3833; --c-gris-i:#D9D5CC; --c-rojo:#5A2D2A; --c-rojo-i:#FFB3AC;
     --c-naranja:#5B3A1E; --c-naranja-i:#FFC89A; --c-amarillo:#59481A; --c-amarillo-i:#FFE08A;
     --c-verde:#23402D; --c-verde-i:#A6E3B9; --c-azul:#23384A; --c-azul-i:#A9D0EC;
@@ -555,7 +555,7 @@
 
   /* Tipo de valor (beneficios) */
   .cat-ahorro{--c:var(--cat-ahorro)} .cat-ingresos{--c:var(--cat-ingresos)} .cat-eficiencia{--c:var(--cat-eficiencia)}
-  .cat-tiempo{--c:var(--cat-tiempo)} .cat-riesgo{--c:var(--cat-riesgo)} .cat-otro{--c:var(--cat-otro)}
+  .cat-tiempo{--c:var(--cat-tiempo)} .cat-riesgo{--c:var(--cat-riesgo)} .cat-retencion{--c:var(--cat-retencion)} .cat-otro{--c:var(--cat-otro)}
   .cat-dot{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px;vertical-align:baseline}
   .hoja td.con-cat input.cpt{padding-right:112px}
   .hoja td.con-cat{position:sticky}

@@ -144,7 +144,7 @@
      4 Qué requiere atención, 5 Calendario
      Lo azul con → es enlace; las filas con › se abren; el resto es lectura.
      ============================================================ */
-  const ORDEN_CAT = ['ingresos', 'ahorro', 'tiempo', 'eficiencia', 'riesgo', 'otro'];
+  const ORDEN_CAT = ['ingresos', 'retencion', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'];
   const PALETA = ORDEN_CAT.map(k => `var(--cat-${k})`);
   // OKRs de una iniciativa: la columna es texto; varios se separan con coma, punto y coma o salto de línea
   // Cada viñeta o renglón es un OKR (las comas de una frase no lo parten). Sin viñetas: se separa por punto y coma, o por comas si son nombres cortos.

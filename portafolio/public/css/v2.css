@@ -829,7 +829,7 @@ small.r,p.r,b.r{color:var(--crit)!important;font-weight:600}
 .pf-tg-ia.on{background:#160B29;color:#FFC900}
 /* Sponsor y última novedad en el Portafolio */
 .pf-sp b{display:block;font-weight:600;font-size:13px}.pf-sp small{display:block;color:var(--muted);font-size:11.5px}
-.pf-nv-c{min-width:220px;max-width:320px;width:300px;white-space:normal}
+.pf-nv-c{min-width:240px;max-width:320px;white-space:normal}
 .pf-nv .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;font-size:12.5px;line-height:1.35}
 .pf-nv .t .nv-k{font-size:10.5px}.pf-nv small{display:block;color:var(--muted);font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pf-nv.auto .t{color:var(--muted)}
@@ -892,3 +892,28 @@ small.r,p.r,b.r{color:var(--crit)!important;font-weight:600}
 .ia-acc-row{align-items:center;gap:8px;position:sticky;bottom:-40px;background:var(--card);padding:12px 0}
 .ia-acc-row .sp{flex:1}.ia-acc-row .faint{font-size:12px}
 .vl-med{margin-top:12px}.vl-med>b{display:block;font-size:12px;margin-bottom:6px}.vl-med table{font-size:12px}
+/* ---------- Guía de tipos de valor ---------- */
+.drawer:has(.gv){width:min(760px,100vw)}
+.gv h3{font-size:13px;font-weight:800;margin:20px 0 8px}
+.gv-regla{background:#FFF8DB;border-left:3px solid #FFC900;padding:10px 14px;border-radius:4px}
+.gv-regla p{margin:4px 0 0;font-size:13px;line-height:1.5}
+.gv-p{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.gv-p li{font-size:13px;line-height:1.45}.gv-p li>b{display:block}
+.gv-p li>span{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;margin-top:2px}
+.gv-p li>small{display:block;color:var(--muted);font-size:12px}
+.gv-n{font-size:13px;line-height:1.5;margin:8px 0}
+.gv-g{display:grid;grid-template-columns:1fr;gap:10px}
+.gv-gr{border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.gv-gh{display:flex;align-items:center;gap:8px}.gv-gh i{width:12px;height:12px;border-radius:3px;flex:none}
+.gv-gr p{font-size:12px;color:var(--muted);margin:6px 0 8px;line-height:1.45}
+.gv-gr table{width:100%;font-size:12px;border-collapse:collapse}.gv-gr td{padding:5px 0;border-top:1px solid var(--line);vertical-align:top;line-height:1.4}
+.gv-gr td:first-child{font-weight:700;white-space:nowrap;padding-right:8px}
+.gv-l{margin:0;padding-left:18px;font-size:13px;line-height:1.5}
+.gv-ej{display:flex;flex-direction:column;gap:8px}.gv-ej>div{border-left:3px solid var(--line-2);padding:2px 0 2px 12px}.gv-ej p{margin:3px 0 0;font-size:12.5px;line-height:1.5}
+.gv .cat-dot{margin-right:0}
+.gv-pie{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.pf-gv{font-size:12px;white-space:nowrap}
+.ia-gv{margin:0 0 8px;font-size:12px}
+.pop .mi.con-sub{display:flex;flex-direction:column;align-items:flex-start;white-space:normal;text-align:left}.pop .mi.con-sub small{color:var(--muted);font-size:11px;line-height:1.35;margin-top:1px}
+.pf-tbl:not(.pf-fijo) td.pf-nm{min-width:210px}
+.lb-rol.beneficio[class*=" cat-"]{background:var(--c);width:8px;height:8px;border-radius:2px}

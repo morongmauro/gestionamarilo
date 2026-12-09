@@ -903,7 +903,14 @@ const ARMAR = {
     guia: `Arme el caso de negocio de la iniciativa como un flujo anual en pesos colombianos.
 - anio_inicio es el año 0 del flujo (normalmente el año en curso o el siguiente, según el cronograma). Cada fila trae un valor por año desde anio_inicio; todas las filas con la misma cantidad de años.
 - Horizonte de 3 a 5 años salvo que la iniciativa justifique más (máximo 10). Si la adopción es gradual, el beneficio crece año a año.
-- Separe los beneficios por tipo: ingresos (ventas nuevas, mayor conversión, ingresos retenidos como desistimientos evitados), ahorro (costos que se dejan de pagar), eficiencia (productividad monetizada), tiempo (horas liberadas valoradas al costo hora, solo si se reasignan), riesgo (pérdidas evitadas: multas, castigos de cartera, fraudes). No cuente dos veces el mismo beneficio.
+- Todo en pesos de utilidad: lo que cambia el resultado de Amarilo. Una fila por beneficio, con su tipo:
+  · ingresos (Nuevos ingresos): plata que sin la iniciativa no entraría (más unidades, más conversión, mejor precio). Se registra el MARGEN de la venta, no la venta completa; diga en «calculo» qué margen usó.
+  · retencion (Ingresos protegidos): ventas que ya existían y se iban a perder (desistimientos evitados, clientes retenidos). También al margen.
+  · ahorro: costos que dejan de pagarse (proveedores, licencias, reprocesos).
+  · eficiencia: el mismo equipo hace más o se evita contratar, en pesos.
+  · tiempo (Tiempo liberado): horas × costo hora cargado, solo si se reasignan o evitan contratar; si no, no lo incluya como fila y menciónelo en beneficios_cual.
+  · riesgo (Pérdida evitada): multas, castigos de cartera, costo financiero de la mora, fraudes. En cartera el valor es el costo financiero de los días de mora recortados y los castigos evitados, no todo el recaudo.
+- No cuente dos veces: si las horas liberadas se usan para vender más, cuente solo la venta.
 - Incluya inversión (desarrollo, implementación, consultoría) y costos de operación (licencias, nube, soporte, personas). Si no hay datos, estime con referencias de mercado colombiano y márquelo como supuesto.
 - Si la iniciativa tiene «valor a crear/capturar (Notion)», Income o un caso parecido en el portafolio, úselos como ancla de escala y explique la diferencia.
 - En «calculo» de cada fila escriba la fórmula en palabras (volumen × tasa × valor unitario) con las cifras.
@@ -919,7 +926,7 @@ const ARMAR = {
       flujos: LISTA(OBJ({
         concepto: T('Nombre de la fila del flujo'),
         tipo: T('Tipo de fila', { enum: ['beneficio', 'costo', 'inversion'] }),
-        categoria: T('Tipo de beneficio (para costos e inversión use otro)', { enum: ['ingresos', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'] }),
+        categoria: T('Tipo de beneficio (para costos e inversión use otro)', { enum: ['ingresos', 'retencion', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'] }),
         valores: LISTA({ type: 'number' }, 'Pesos por año desde anio_inicio (año 0), positivos; ceros donde no aplica'),
         calculo: T('Cómo se calcula, con las cifras'),
       })),
@@ -970,7 +977,7 @@ const ARMAR = {
       resumen: T('La lógica de la captura en 2 o 3 frases'),
       desde: T('AAAA-MM'), frecuencia: T('Frecuencia', { enum: ['mensual', 'trimestral', 'semestral', 'anual'] }), mes: { type: 'integer', description: 'Mes del registro si es anual (1-12)' },
       modo: T('caso: lo que dice el caso año por año; fijo: un monto por período', { enum: ['caso', 'fijo'] }), monto: { type: 'number', description: 'Pesos por período si el modo es fijo; 0 si no' },
-      categoria: T('Tipo de beneficio del monto fijo', { enum: ['ingresos', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'] }),
+      categoria: T('Tipo de beneficio del monto fijo', { enum: ['ingresos', 'retencion', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'] }),
       hasta: { type: 'integer', description: 'Años del caso en que se captura' }, captura_hasta: T('AAAA o vacío'),
       medicion: LISTA(OBJ({ indicador: T('Qué se mide'), calculo: T('Cómo se calcula'), linea_base: T('Valor de partida'), meta: T('Meta'), fuente: T('De dónde sale el dato'), frecuencia: T('Cada cuánto'), responsable: T('Quién lo reporta') })),
       por_validar: POR_VALIDAR,

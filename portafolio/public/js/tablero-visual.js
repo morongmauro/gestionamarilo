@@ -8,7 +8,8 @@
 (function () {
   const { $, esc } = App;
   const m = v => App.moneyShort(v);
-  const CAT = { nuevo: '#F08A5D', efi: '#5B9BEA', sin: '#B9B3C7', ingresos: '#F08A5D', ahorro: '#5B9BEA', eficiencia: '#3FC293', tiempo: '#DDA02E', riesgo: '#EE8FB6', otro: '#8E7CE0' };
+  const CAT = { nuevo: '#F08A5D', efi: '#5B9BEA', perd: '#EE8FB6', sin: '#B9B3C7', ingresos: '#F08A5D', retencion: '#B8572A', ahorro: '#5B9BEA', eficiencia: '#3FC293', tiempo: '#DDA02E', riesgo: '#EE8FB6', otro: '#8E7CE0' };
+  const GC = g => CAT[g === 'otro' ? 'sin' : g] || '#B9B3C7', GL = g => App.grupoLabel(g).toLowerCase();
   const FC = { 1: '#3367CD', 2: '#E07A12', 3: '#16935A', pausa: '#9A96A6', cerrada: '#7E64C8', cancelada: '#C8102E' };
   const FN = { 1: 'Planeación', 2: 'Ejecución, piloto y seguimiento', 3: 'Escalamiento y captura de valor', pausa: 'En pausa', cerrada: 'Cerrada', cancelada: 'Cancelada' };
   const F = Object.assign({ anio: null, fase: '' }, App.store.get('tv', {}));
@@ -27,8 +28,8 @@
     return `<button class="tv-p tv-k tv-k1" data-dv="kpi:cap"><span class="l">Valor capturado en ${Y}, aprox.</span><span class="n">${esc(m(D.captado))}</span>
         ${subio > 0 ? `<span class="tv-sube">▲ +${esc(m(subio))} en ${esc(mesTxt)}</span>` : ''}
         <span class="c">${D.ofY > 0 ? `de <b>${esc(m(D.ofY))}</b> por capturar en ${Y}` : 'Aún no hay valor por capturar en el año'}</span>
-        ${D.ofY > 0 ? `<span class="tv-bar"><i style="width:${w(D.capGT.nuevo)}%;background:${CAT.nuevo}"></i><i style="width:${w(D.capGT.efi)}%;background:${CAT.efi}"></i><i style="width:${w(D.capGT.otro || 0)}%;background:${CAT.sin}"></i></span>` : ''}
-        <span class="c tv-gr"><span><i style="background:${CAT.nuevo}"></i><b>${esc(m(D.capGT.nuevo))}</b> nuevo negocio</span><span><i style="background:${CAT.efi}"></i><b>${esc(m(D.capGT.efi))}</b> eficiencia</span>${D.verif > 0 ? `<span><b>${esc(m(D.verif))}</b> verificado</span>` : ''}</span></button>
+        ${D.ofY > 0 ? `<span class="tv-bar">${App.GRUPO_IDS.map(g => `<i style="width:${w(D.capGT[g] || 0)}%;background:${GC(g)}"></i>`).join('')}</span>` : ''}
+        <span class="c tv-gr">${App.GRUPO_IDS.filter(g => g !== 'otro' && (D.capGT[g] > 0 || g !== 'perd')).map(g => `<span><i style="background:${GC(g)}"></i><b>${esc(m(D.capGT[g] || 0))}</b> ${esc(GL(g))}</span>`).join('')}${D.verif > 0 ? `<span><b>${esc(m(D.verif))}</b> verificado</span>` : ''}</span></button>
       <button class="tv-p tv-k" data-dv="kpi:vc"><span class="l">Valor a crear y capturar ${D.PV.d}–${D.PV.h}</span><span class="n">${esc(m(D.ofTot))}</span>
         ${D.ofTot > 0 ? `<span class="tv-bar"><i style="width:${Math.min(100, D.of3 / D.ofTot * 100)}%;background:var(--ink)"></i><i style="width:${Math.max(0, 100 - D.of3 / D.ofTot * 100)}%;background:#B9B3C7;opacity:.55"></i></span>
         <span class="c tv-gr"><span><i style="background:var(--ink)"></i><b>${esc(m(D.of3))}</b> de iniciativas que ya capturan (Fase 3)</span><span><i style="background:#B9B3C7"></i><b>${esc(m(Math.max(0, D.ofTot - D.of3)))}</b> potencial en planeación y ejecución</span></span>` : '<span class="c">Aún sin cifras del periodo</span>'}</button>
@@ -41,23 +42,23 @@
   const PH = { h: Number(App.store.get('tablero.ph', 2)) || 2 };
   // Potencial de valor por iniciativa al horizonte elegido: los beneficios de sus primeros N años con valor
   function potencialHTML(D) {
-    const H = PH.h, G = ['nuevo', 'efi', 'otro'], hoyY = +D.d.hoy.slice(0, 4);
+    const H = PH.h, G = App.GRUPO_IDS, hoyY = +D.d.hoy.slice(0, 4);
     const pot = x => { let y0 = null; for (let y = hoyY - 8; y <= hoyY + 15; y++) if (D.d.cats.some(k => x.anual(k, y) > 0)) { y0 = y; break; }
-      const g = { nuevo: 0, efi: 0, otro: 0 }; if (y0 == null) return { g, t: 0 };
+      const g = App.grupoCeros(); if (y0 == null) return { g, t: 0 };
       for (let y = y0; y < y0 + H; y++) D.d.cats.forEach(k => { g[App.grupoDe(k)] += x.anual(k, y) || 0; });
-      return { g, t: g.nuevo + g.efi + g.otro }; };
+      return { g, t: G.reduce((a, k) => a + g[k], 0) }; };
     const fil = D.X.map(x => ({ x, f: fase(x.p), ...pot(x) })).filter(z => z.t > 0 && (enEsc(z.x.p) || z.f === 1 || z.f === 2)).sort((a, b) => b.t - a.t);
     const ya = fil.filter(z => enEsc(z.x.p)), por = fil.filter(z => !enEsc(z.x.p));
     const tot = l => l.reduce((a, z) => a + z.t, 0), max = Math.max(1, ...fil.map(z => z.t));
     const mesAno = d => (d ? `${App.d.MES3[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : '');
-    const fila = (z, cl) => `<a class="tv-po ${cl}" href="${ir(z.x.p)}" title="${esc(nom(z.x.p))}: potencial a ${H} años ${esc(m(z.t))}${z.g.nuevo ? `, nuevo negocio ${esc(m(z.g.nuevo))}` : ''}${z.g.efi ? `, eficiencia ${esc(m(z.g.efi))}` : ''}"><span class="nm">${esc(nom(z.x.p))}</span>
-      <span class="br">${G.filter(g => z.g[g] > 0).map(g => `<i style="width:${(z.g[g] / max * 100).toFixed(2)}%;--c:${CAT[g === 'otro' ? 'sin' : g]}"></i>`).join('')}</span>
+    const fila = (z, cl) => `<a class="tv-po ${cl}" href="${ir(z.x.p)}" title="${esc(nom(z.x.p))}: potencial a ${H} años ${esc(m(z.t))}${G.filter(k => z.g[k]).map(k => `, ${esc(GL(k))} ${esc(m(z.g[k]))}`).join('')}"><span class="nm">${esc(nom(z.x.p))}</span>
+      <span class="br">${G.filter(g => z.g[g] > 0).map(g => `<i style="width:${(z.g[g] / max * 100).toFixed(2)}%;--c:${GC(g)}"></i>`).join('')}</span>
       <span class="vl"><b>${esc(m(z.t))}</b>${cl === 'ya' ? (z.x.desde ? ` · capturando desde ${esc(mesAno(z.x.desde))}` : ' · capturando') : ` · Fase ${z.f}, aún no captura`}</span></a>`;
     const grupo = (l, cl, t, s) => (l.length ? `<div class="tv-po-g"><div class="tv-po-h"><b>${t}</b><span>${l.length} iniciativa${l.length === 1 ? '' : 's'} · ${esc(m(tot(l)))} ${s}</span></div>${l.map(z => fila(z, cl)).join('')}</div>` : '');
     return `<section class="tv-p tv-pot" id="tvPot"><div class="tv-t"><h2>Potencial de valor por iniciativa</h2><small>cuánto puede capturar cada una en el horizonte elegido, según su caso de negocio (o su cifra de Notion)</small></div>
       <div class="tv-po-c">Potencial a <span class="tv-seg">${[2, 5, 10].map(h => `<button data-ph="${h}" class="${h === H ? 'on' : ''}">${h} años</button>`).join('')}</span>
         <span class="tv-po-tot"><b>${esc(m(tot(fil)))}</b> potencial a ${H} años de ${fil.length} iniciativas</span></div>
-      <div class="tv-lg"><span><i style="background:${CAT.nuevo}"></i>Nuevo negocio</span><span><i style="background:${CAT.efi}"></i>Eficiencia</span><span><i class="por"></i>Gris: iniciativas que aún no capturan (Fase 1 y 2)</span></div>
+      <div class="tv-lg">${App.GRUPO_IDS.filter(g => g !== 'otro').map(g => `<span><i style="background:${GC(g)}"></i>${esc(App.grupoLabel(g))}</span>`).join('')}<span><i class="por"></i>Gris: iniciativas que aún no capturan (Fase 1 y 2)</span></div>
       ${fil.length ? grupo(ya, 'ya', 'Ya capturando · Fase 3, escalamiento', `potencial a ${H} años`) + grupo(por, 'por', 'Aún no capturan · Fase 1 y Fase 2', `potencial a ${H} años`) : '<p class="tv-vacio">Aún no hay casos de negocio ni cifras de valor para calcular el potencial.</p>'}</section>`;
   }
   // ICE de todas las iniciativas, de mayor a menor (puntos con el color de su fase)
@@ -81,7 +82,7 @@
     const X = d.proyectos.filter(x => pasa(x.p)), Xf = d.proyectos.filter(x => foco(x.p));
     const todos = App.projectsSorted().filter(p => pasa(p)), todosF = App.projectsSorted().filter(p => foco(p));
     const ps = todos.filter(p => { const f = fase(p); return f !== 'pausa' && f !== 'cerrada' && f !== 'cancelada'; });
-    // Los tipos de beneficio se leen en dos grupos: nuevo negocio y eficiencia (y «sin clasificar» si hay)
+    // Los tipos de beneficio se leen en grupos: más ingresos, menos costos y pérdida evitada (y «sin clasificar» si hay)
     const gA = (x, g, y) => d.cats.filter(k => App.grupoDe(k) === g).reduce((a, k) => a + x.anual(k, y), 0);
     const Y = d.Y, cats = App.GRUPOS.map(g => g[0]).filter(g => X.some(x => d.anios.some(y => gA(x, g, y) > 0)));
     const anual = (x, y) => d.cats.reduce((a, k) => a + x.anual(k, y), 0), capY = x => d.cats.reduce((a, k) => a + x.captado(k, Y), 0);
@@ -105,7 +106,7 @@
     const totY = porAnio.map(z => ({ y: z.y, v: cats.reduce((q, k) => q + z.v[k], 0) })), nz = totY.map(z => z.v).filter(v => v > 0).sort((a, b) => a - b);
     const med = nz.length >= 3 ? nz[Math.floor(nz.length / 2)] : 0;
     const atip = med > 0 ? totY.filter(z => z.v > 4 * med).map(z => { const top = X.map(x => ({ x, v: anual(x, z.y) })).sort((a, b) => b.v - a.v)[0]; return { ...z, med, top }; }) : [];
-    const cap = Array(12).fill(0), capPor = Array.from({ length: 12 }, () => []), capG = { nuevo: Array(12).fill(0), efi: Array(12).fill(0), otro: Array(12).fill(0) };
+    const cap = Array(12).fill(0), capPor = Array.from({ length: 12 }, () => []), capG = Object.fromEntries(App.GRUPO_IDS.map(k => [k, Array(12).fill(0)]));
     X.forEach(x => { for (let i = 0; i < 12; i++) { const ym = `${Y}-${String(i + 1).padStart(2, '0')}`; let t = 0; d.cats.forEach(k => { const v = x.capMes(k, ym); if (v) { t += v; capG[App.grupoDe(k)][i] += v; } }); if (t) { cap[i] += t; capPor[i].push({ x, v: t }); } } });
     const capGT = Object.fromEntries(Object.entries(capG).map(([g, a]) => [g, a.reduce((q, v) => q + v, 0)]));
     const casos = App.S.cases.filter(c => { const p = App.byId('projects', c.project_id); return p && pasa(p); });
@@ -115,7 +116,7 @@
 
   // La cifra única de valor: «Valor a crear/capturar» por año del periodo, con lo capturado (aprox.) y lo que falta
   function valorOficial(X, d, Y) {
-    const PV = App.periodoValor(), anios = Array.from({ length: PV.n }, (_, i) => PV.d + i), G = ['nuevo', 'efi', 'otro'];
+    const PV = App.periodoValor(), anios = Array.from({ length: PV.n }, (_, i) => PV.d + i), G = App.GRUPO_IDS;
     const ofG = (x, g, y) => d.cats.filter(k => App.grupoDe(k) === g).reduce((a, k) => a + x.oficial(k, y), 0);
     const capG2 = (x, g, y) => d.cats.filter(k => App.grupoDe(k) === g).reduce((a, k) => a + x.captado(k, y), 0);
     const X3 = X.filter(x => enEsc(x.p));
@@ -127,12 +128,12 @@
   // Por año, dos barras: la izquierda, lo de las iniciativas que ya capturan (Fase 3): fuerte lo capturado y suave lo que falta
   // del año; la derecha, el potencial de las que están en planeación y ejecución (Fase 1 y 2), en gris.
   function barrasV(D) {
-    const { porY } = D, W = 1000, H = 290, B = 62, T = 28, n = porY.length || 1, paso = W / n, bw = Math.min(paso * .3, 58), gap = 8, G = ['nuevo', 'efi', 'otro'];
+    const { porY } = D, W = 1000, H = 290, B = 62, T = 28, n = porY.length || 1, paso = W / n, bw = Math.min(paso * .3, 58), gap = 8, G = App.GRUPO_IDS;
     const pot = z => Math.max(0, z.v - z.v3), izq = z => G.reduce((a, g) => a + Math.max(z.g[g].v3, z.g[g].c), 0);
     const mx = Math.max(1, ...porY.map(z => Math.max(izq(z), pot(z)))), h = v => v / mx * (H - B - T), hoyY = +D.d.hoy.slice(0, 4);
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Valor por año: lo que ya se captura y el potencial">${porY.map((z, i) => {
       const cx = paso * i + paso / 2, x1 = cx - bw - gap / 2, x2 = cx + gap / 2; let y = H - B, s = '';
-      G.forEach(g => { const col = CAT[g === 'otro' ? 'sin' : g] || '#B9B3C7', c = z.g[g].c, r = Math.max(0, z.g[g].v3 - c), hc = h(c), hr = h(r);
+      G.forEach(g => { const col = GC(g), c = z.g[g].c, r = Math.max(0, z.g[g].v3 - c), hc = h(c), hr = h(r);
         if (hc >= .5) { y -= hc; s += `<rect x="${x1}" y="${y + 1}" width="${bw}" height="${Math.max(0, hc - 2)}" rx="3" fill="${col}"/>`; }
         if (hr >= .5) { y -= hr; s += `<rect x="${x1}" y="${y + 1}" width="${bw}" height="${Math.max(0, hr - 2)}" rx="3" fill="${col}" opacity=".35"/>`; } });
       const tI = izq(z), tP = pot(z), hp = h(tP);
@@ -164,19 +165,19 @@
   function curva(D) {
     const { capG, Y, d } = D, metaTot = D.ofY, W = 620, H = 220, L = 64, R = 12, T = 14, B = 24;
     const hoyM = d.Y === +d.hoy.slice(0, 4) ? +d.hoy.slice(5, 7) - 1 : (d.Y < +d.hoy.slice(0, 4) ? 12 : 0), n = Math.max(0, Math.min(12, hoyM));
-    const acu = a => { let s = 0; return a.map(v => (s += v)); }, aE = acu(capG.efi), aN = acu(capG.nuevo), aO = acu(capG.otro);
-    const tot = aE.map((v, i) => v + aN[i] + aO[i]);
+    const acu = a => { let s = 0; return a.map(v => (s += v)); }, AC = Object.fromEntries(App.GRUPO_IDS.map(g => [g, acu(capG[g])]));
+    const ORD = ['efi', 'nuevo', 'perd', 'otro'].filter(g => AC[g]), capas = []; ORD.reduce((base, g) => { const top = base.map((v, i) => v + AC[g][i]); capas.push({ g, top, base }); return top; }, Array(12).fill(0));
+    const tot = capas.length ? capas.at(-1).top : Array(12).fill(0);
     const mx = Math.max(metaTot, ...tot, 1), x = i => L + (W - L - R) / 11 * i, y = v => T + (1 - v / mx) * (H - T - B);
     const espM = metaTot / 12, linE = Array.from({ length: 12 }, (_, i) => `${i ? 'L' : 'M'}${x(i)} ${y(espM * (i + 1))}`).join('');
     const area = (top, base, col) => n ? `<path d="${top.slice(0, n).map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join('')}${base.slice(0, n).map((v, i) => [i, v]).reverse().map(([i, v]) => `L${x(i)} ${y(v)}`).join('')}Z" fill="${col}" opacity=".85"/>` : '';
-    const base0 = Array(12).fill(0), topE = aE, topN = aE.map((v, i) => v + aN[i]), topO = tot;
-    const ult = n ? tot[n - 1] : 0;
-    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Captura acumulada por nuevo negocio y eficiencia">${[0, .5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${y(f * mx)}" y2="${y(f * mx)}" class="gr"/><text x="${L - 6}" y="${y(f * mx) + 4}" text-anchor="end" font-size="10.5" class="mu">${esc(m(f * mx))}</text>`).join('')}
-      ${area(topE, base0, CAT.efi)}${area(topN, topE, CAT.nuevo)}${area(topO, topN, '#B9B3C7')}
+        const ult = n ? tot[n - 1] : 0;
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Captura acumulada por grupo de valor">${[0, .5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${y(f * mx)}" y2="${y(f * mx)}" class="gr"/><text x="${L - 6}" y="${y(f * mx) + 4}" text-anchor="end" font-size="10.5" class="mu">${esc(m(f * mx))}</text>`).join('')}
+      ${capas.map(c => area(c.top, c.base, GC(c.g))).join('')}
       <path d="${linE}" fill="none" class="esp" stroke-width="2" stroke-dasharray="5 4"/>
       ${n ? `<text x="${x(n - 1) - 6}" y="${y(ult) - 10}" text-anchor="end" font-size="12" font-weight="800" fill="currentColor">${esc(m(ult))}</text>` : ''}
       <text x="${x(11)}" y="${y(metaTot) - 8}" text-anchor="end" font-size="11.5" font-weight="700" class="mu">por capturar en el año ${esc(m(metaTot))}</text>
-      ${App.d.MES3.map((mm, i) => `<g class="tv-hit" tabindex="0" role="button" data-dv="mes:${i}"><title>${mm} ${Y}: ${esc(m(D.cap[i]))} (nuevo negocio ${esc(m(capG.nuevo[i]))}, eficiencia ${esc(m(capG.efi[i]))}). Clic para ver de quién</title><rect x="${x(i) - (W - L - R) / 22}" y="${T}" width="${(W - L - R) / 11}" height="${H - T}" fill="transparent"/><text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="10.5" class="${i === hoyM ? '' : 'mu'}" font-weight="${i === hoyM ? 800 : 500}">${mm}</text></g>`).join('')}</svg>`;
+      ${App.d.MES3.map((mm, i) => `<g class="tv-hit" tabindex="0" role="button" data-dv="mes:${i}"><title>${mm} ${Y}: ${esc(m(D.cap[i]))} (${App.GRUPO_IDS.filter(g => capG[g][i]).map(g => `${esc(GL(g))} ${esc(m(capG[g][i]))}`).join(', ') || 'sin captura'}). Clic para ver de quién</title><rect x="${x(i) - (W - L - R) / 22}" y="${T}" width="${(W - L - R) / 11}" height="${H - T}" fill="transparent"/><text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="10.5" class="${i === hoyM ? '' : 'mu'}" font-weight="${i === hoyM ? 800 : 500}">${mm}</text></g>`).join('')}</svg>`;
   }
   function embudo(D) {
     const { todosF: todos, Xf: X, capY } = D, lista = k => todos.filter(p => fase(p) === k);
@@ -270,12 +271,12 @@
       <div class="tv-kpi tv-kpi3">${kpis(D)}</div>
       <div class="tv-g"><section class="tv-p"><div class="tv-t"><h2>¿Cuánto valor vamos a crear y capturar?</h2><small>valor a crear/capturar ${D.PV.d}–${D.PV.h}, por año; clic en un año</small><span class="sp"></span>${App.esAdmin && App.esAdmin() ? `<button class="t-lnk" data-periodo>Periodo ${D.PV.d}–${D.PV.h}</button>` : ''}</div>
         <div class="tv-big"><div><div class="n">${esc(m(D.ofTot))}</div><div class="s">${D.ofNotion ? `${esc(m(D.ofNotion))} es la cifra de Notion` : 'Aún no hay valor a crear/capturar'}${D.ofCaso ? `; ${esc(m(D.ofCaso))} viene de casos de negocio de iniciativas sin cifra en Notion` : ''}.</div>
-          <div class="tv-rows">${['nuevo', 'efi', 'otro'].filter(g => D.ofGT[g] > 0).map(g => `<div><i style="background:${CAT[g === 'otro' ? 'sin' : g]}"></i><span>${esc(App.grupoLabel(g))}</span><b>${esc(m(D.ofGT[g]))}</b></div>`).join('')}</div>
+          <div class="tv-rows">${App.GRUPO_IDS.filter(g => D.ofGT[g] > 0).map(g => `<div><i style="background:${GC(g)}"></i><span>${esc(App.grupoLabel(g))}</span><b>${esc(m(D.ofGT[g]))}</b></div>`).join('')}</div>
           <div class="tv-tonos"><span class="h">Barra izquierda · ya capturando (Fase 3)</span><span><i class="t1"></i>Capturado, aprox. <b>${esc(m(D.capPer))}</b></span><span><i class="t2"></i>Falta por capturar <b>${esc(m(Math.max(0, D.of3 - D.capPer)))}</b></span><span class="h">Barra derecha · potencial (Fase 1 y 2)</span><span><i class="t3"></i>En planeación y ejecución <b>${esc(m(Math.max(0, D.ofTot - D.of3)))}</b></span></div></div>${D.ofTot ? barrasV(D) : '<p class="tv-vacio">Aún no hay valor a crear/capturar ni casos con beneficios en el periodo.</p>'}</div>
         <p class="tv-nota">Aparte, los casos de negocio proyectan ${esc(m(D.tot))} a ${d.anios.length} años: <a href="#/casos">ver en Valor</a>.${D.atip.length ? ` Hay un caso con años fuera de rango: <a href="#/proyectos/${D.atip[0].top.x.p.id}/caso">${esc(nom(D.atip[0].top.x.p))}</a> (revisar si sus cifras están en pesos o millones).` : ''}</p></section></div>
       <div class="tv-g g2">
         <section class="tv-p"><div class="tv-t"><h2>¿Cuánto se va capturando?</h2><small>aproximado, acumulado en el año, clic en un mes</small><span class="sp"></span><label class="tv-mini">Año <select data-tvf="anio">${d.anios.map(y => `<option ${y === Y ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
-          <div class="tv-lg"><span><i style="background:${CAT.nuevo}"></i>Nuevo negocio</span><span><i style="background:${CAT.efi}"></i>Eficiencia</span><span><i class="dash"></i>Por capturar en el año</span></div>${curva(D)}<div class="tv-nota">Valores aproximados: en las iniciativas en escalamiento se toma su valor a crear/capturar (o su caso, si no tiene cifra) repartido por mes desde que escalaron. Si alguien registra la cifra real de un mes, esa reemplaza la aproximada.</div></section>
+          <div class="tv-lg">${App.GRUPO_IDS.filter(g => g !== 'otro').map(g => `<span><i style="background:${GC(g)}"></i>${esc(App.grupoLabel(g))}</span>`).join('')}<span><i class="dash"></i>Por capturar en el año</span></div>${curva(D)}<div class="tv-nota">Valores aproximados: en las iniciativas en escalamiento se toma su valor a crear/capturar (o su caso, si no tiene cifra) repartido por mes desde que escalaron. Si alguien registra la cifra real de un mes, esa reemplaza la aproximada.</div></section>
         <section class="tv-p"><div class="tv-t"><h2>¿Dónde está el portafolio?</h2><small>clic en una fase para ver solo esa en todo el tablero</small></div>${embudo(D)}</section>
       </div>
       <div class="tv-g g3">
@@ -306,7 +307,7 @@
       if (App.aud() && t.dataset.dv === 'kpi:rev') return App.go('#/agenda');
       const [k, ...rest] = t.dataset.dv.split(':'), v = rest.join(':');
       if (k === 'pts') return detalle(t, 'Iniciativas en el mismo punto', v.split(',').map(id => App.byId('projects', id)).filter(Boolean).map(p => ({ nombre: nom(p), sub: 'Income ' + ((p.props || {}).ice_income || '—') + ', esfuerzo ' + ((p.props || {}).ice_esfuerzo || '—') + ' %', href: ir(p, 'valor/ice') })));
-      if (k === 'anio') { const y = +v, G = ['nuevo', 'efi', 'otro']; return detalle(t, `Valor a crear/capturar en ${y}`, D.X.map(x => ({ x, val: G.reduce((a, g) => a + D.ofGx(x, g, y), 0), cap: G.reduce((a, g) => a + D.capGx(x, g, y), 0) })).filter(z => z.val > 0 || z.cap > 0).sort((a, b) => b.val - a.val).map(z => ({ nombre: nom(z.x.p), sub: `${z.x.base === 'caso' ? 'según su caso' : 'cifra de Notion'}${z.cap ? `, capturado ${m(z.cap)}` : ''}`, v: m(z.val), href: ir(z.x.p, 'valor/captura') }))); }
+      if (k === 'anio') { const y = +v, G = App.GRUPO_IDS; return detalle(t, `Valor a crear/capturar en ${y}`, D.X.map(x => ({ x, val: G.reduce((a, g) => a + D.ofGx(x, g, y), 0), cap: G.reduce((a, g) => a + D.capGx(x, g, y), 0) })).filter(z => z.val > 0 || z.cap > 0).sort((a, b) => b.val - a.val).map(z => ({ nombre: nom(z.x.p), sub: `${z.x.base === 'caso' ? 'según su caso' : 'cifra de Notion'}${z.cap ? `, capturado ${m(z.cap)}` : ''}`, v: m(z.val), href: ir(z.x.p, 'valor/captura') }))); }
       if (k === 'mes') { const i = +v, l = D.capPor[i].sort((a, b) => b.v - a.v); return detalle(t, `Capturado en ${App.d.MESES ? App.d.MESES[i] : App.d.MES3[i]} de ${Y}`, l.map(z => ({ nombre: nom(z.x.p), v: m(z.v), href: ir(z.x.p, 'caso') }))); }
       if (k === 'fase') {
         const l = v === 'capt' ? D.Xf.filter(x => D.capY(x) > 0).map(x => x.p) : D.todosF.filter(p => String(fase(p)) === v);
@@ -320,7 +321,7 @@
       if (k === 'kpi') {
         if (v === 'cap') return detalle(t, `Capturado en ${Y}, aprox.`, D.X.filter(x => D.capY(x) > 0).sort((a, b) => D.capY(b) - D.capY(a)).map(x => ({ nombre: nom(x.p), sub: `${App.grupoLabel(App.grupoDe(x.catPrincipal || 'otro'))}${x.desde ? `, escaló en ${App.d.MES3[+x.desde.slice(5) - 1]} ${x.desde.slice(0, 4)}` : ', registrado a mano'}`, v: m(D.capY(x)), href: ir(x.p, 'valor/captura') })));
         if (v === 'esc') return detalle(t, 'En escalamiento, capturando', D.esc.map(x => ({ x, mes: d.cats.reduce((q, k) => q + x.oficial(k, Y), 0) / 12 })).sort((a, b) => b.mes - a.mes).map(z => ({ nombre: nom(z.x.p), sub: `desde ${App.d.MES3[+z.x.desde.slice(5) - 1]} ${z.x.desde.slice(0, 4)}`, v: z.mes ? `${m(z.mes)} al mes` : 'sin cifra', href: ir(z.x.p, 'valor/captura') })), 'Valores aproximados: su valor a crear/capturar repartido por mes.');
-        if (v === 'vc') return detalle(t, `Capturado ${D.PV.d}–${D.PV.h}, aprox.`, D.X.map(x => ({ x, c: D.porY.reduce((a, z) => a + ['nuevo', 'efi', 'otro'].reduce((q, g) => q + D.capGx(x, g, z.y), 0), 0), o: D.ofX(x) })).filter(z => z.c > 0 || z.o > 0).sort((a, b) => b.c - a.c || b.o - a.o).map(z => ({ nombre: nom(z.x.p), sub: `de ${m(z.o)} a crear/capturar${z.x.desde ? `, escaló en ${App.d.MES3[+z.x.desde.slice(5) - 1]} ${z.x.desde.slice(0, 4)}` : ''}`, v: m(z.c), href: ir(z.x.p, 'valor/captura') })));
+        if (v === 'vc') return detalle(t, `Capturado ${D.PV.d}–${D.PV.h}, aprox.`, D.X.map(x => ({ x, c: D.porY.reduce((a, z) => a + App.GRUPO_IDS.reduce((q, g) => q + D.capGx(x, g, z.y), 0), 0), o: D.ofX(x) })).filter(z => z.c > 0 || z.o > 0).sort((a, b) => b.c - a.c || b.o - a.o).map(z => ({ nombre: nom(z.x.p), sub: `de ${m(z.o)} a crear/capturar${z.x.desde ? `, escaló en ${App.d.MES3[+z.x.desde.slice(5) - 1]} ${z.x.desde.slice(0, 4)}` : ''}`, v: m(z.c), href: ir(z.x.p, 'valor/captura') })));
         if (v === 'vc-viejo') return detalle(t, 'Valor a crear/capturar', D.X.filter(x => Number((x.p.props || {}).valor_crear) > 0).sort((a, b) => b.p.props.valor_crear - a.p.props.valor_crear).map(x => ({ nombre: nom(x.p), sub: faseNombre(fase(x.p)), v: m(Number(x.p.props.valor_crear)), href: ir(x.p, 'info') })), `${D.X.filter(x => !(Number((x.p.props || {}).valor_crear) > 0)).length} iniciativas del foco aún no tienen esta cifra`);
         if (v === 'proy') return detalle(t, 'Lo que más valor proyecta', D.X.filter(x => x.caso).map(x => ({ x, t: d.anios.reduce((a, y) => a + D.anual(x, y), 0) })).filter(z => z.t > 0).sort((a, b) => b.t - a.t).map(z => ({ nombre: nom(z.x.p), sub: App.grupoLabel(App.grupoDe(z.x.catPrincipal || 'otro')), v: m(z.t), href: ir(z.x.p, 'caso') })));
         if (v === 'aprob') return detalle(t, 'Casos aprobados', D.aprob.map(c => { const p = App.byId('projects', c.project_id), f = Finanzas.calc(c); return { nombre: nom(p), sub: 'valor a dos años', v: m(App.Avance ? App.Avance.dosAnios(f) : 0), href: ir(p, 'caso') }; }));

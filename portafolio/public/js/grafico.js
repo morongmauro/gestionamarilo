@@ -19,7 +19,7 @@
   const short = (v, mon) => (v === 0 ? '0' : App.moneyShort(v, mon).replace(/^\$|^US\$/, mon === 'USD' ? 'US$' : '$'));
 
   // Colores (los del Tablero para los ingresos; validados para daltonismo): nuevo negocio, eficiencia, sin clasificar, gastos, inversión
-  const COL = { nuevo: '#F08A5D', efi: '#5B9BEA', otro: '#B9B3C7', gasto: '#5A4E78', inv: '#C99A00' };
+  const COL = Object.assign({}, App.GRUPO_COL, { gasto: '#5A4E78', inv: '#C99A00' });
   function chart(el, caso, mon) {
     if (!el) return;
     const f = Finanzas.calc(caso);
@@ -28,9 +28,9 @@
     const band = (W - L - R) / n, x = t => L + band * t + band / 2;
     const anio = t => (caso.anio_inicio ? `${caso.anio_inicio + t}` : `Año ${t + 1}`);
     // ingresos de cada año por grupo (nuevo negocio, eficiencia, sin clasificar)
-    const G = { nuevo: Array(n).fill(0), efi: Array(n).fill(0), otro: Array(n).fill(0) };
+    const G = Object.fromEntries(App.GRUPO_IDS.map(k => [k, Array(n).fill(0)]));
     (caso.flujos || []).filter(r => r.tipo === 'beneficio').forEach(r => { const g = App.grupoDe ? App.grupoDe(App.catOf(r)) : 'otro'; for (let t = 0; t < n; t++) G[g][t] += Number((r.valores || [])[t]) || 0; });
-    const hayG = k => G[k].some(v => v), gruposV = ['nuevo', 'efi', 'otro'].filter(hayG);
+    const hayG = k => G[k].some(v => v), gruposV = App.GRUPO_IDS.filter(hayG);
     // 1) Ingresos y salidas de cada año: dos barras por año, apiladas, con 2 px de aire entre partes
     const H1 = 220, T1 = 14, B1 = 30, max1 = Math.max(1, ...f.beneficios, ...f.costos.map((v, t) => v + f.inversion[t]));
     const tk1 = ticks(0, max1, 4), hi1 = Math.max(tk1.at(-1), max1), y1 = v => T1 + (1 - v / hi1) * (H1 - T1 - B1), base = y1(0);
@@ -49,7 +49,7 @@
     const ejeX = (H, B) => f.netos.map((_, t) => (n <= 12 || t % 2 === 0 ? `<text x="${x(t)}" y="${H - 10}" text-anchor="middle">${esc(anio(t))}</text>` : '')).join('');
     const hit = (H, T, B) => f.netos.map((_, t) => `<rect class="cf-hit" data-t="${t}" x="${L + band * t}" y="${T}" width="${band}" height="${H - T - B}"/>`).join('');
     const leg = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
-    const NOM = { nuevo: 'Ingresos de nuevo negocio', efi: 'Ahorros por eficiencia', otro: 'Ingresos sin clasificar' };
+    const NOM = Object.fromEntries(App.GRUPOS.map(g => [g[0], g[1]]));
     el.innerHTML = `<div class="cf2">
       <div class="cf2-h"><b>Ingresos y salidas de cada año</b><span class="cf2-leg">${(gruposV.length ? gruposV : ['nuevo']).map(k => leg(COL[k], gruposV.length ? NOM[k] : 'Ingresos y ahorros')).join('')}${leg(COL.gasto, 'Gastos')}${f.inversion.some(v => v) ? leg(COL.inv, 'Inversión') : ''}</span></div>
       <div class="cf-box"><svg viewBox="0 0 ${W} ${H1}" width="100%" height="${H1}" role="img" aria-label="Ingresos y salidas de cada año del caso">

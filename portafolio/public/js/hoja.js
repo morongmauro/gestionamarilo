@@ -474,7 +474,7 @@
       if (add) { op(() => { rows.push({ id: App.uid(), concepto: '', tipo: add.dataset.addrow, valores: [] }); }); const r = nav.indexOf(rows.length - 1); if (r >= 0) focusCell(r, 0); return; }
       const rm = e.target.closest('[data-rowmenu]'); if (rm) rowMenu(rm, +rm.dataset.rowmenu);
       const cb = e.target.closest('[data-cat]');
-      if (cb && !o.ro) { const idx = +cb.dataset.cat; App.menu(cb, App.CATS.map(c => ({ id: c.id, label: (App.catOf(rows[idx]) === c.id ? '✓ ' : '   ') + c.label })), id => op(() => { rows[idx].categoria = id; }), 200); }
+      if (cb && !o.ro) { const idx = +cb.dataset.cat; App.menu(cb, App.GRUPOS.flatMap(g => g[2]).map(k => App.CATS.find(c => c.id === k)).filter(Boolean).map(c => ({ id: c.id, label: (App.catOf(rows[idx]) === c.id ? '✓ ' : '   ') + c.label, sub: c.ayuda })).concat(['-', { id: '__guia', label: '¿Cuál elijo? Ver la guía' }]), id => { if (id === '__guia') return App.GuiaValor && App.GuiaValor.abrir(); op(() => { rows[idx].categoria = id; }); }, 300); }
     };
     el.ondblclick = e => { const inp = e.target.closest('td[data-r] input'); if (inp && !o.ro) inp.setSelectionRange(inp.value.length, inp.value.length); };
     el.onscroll = () => paint();

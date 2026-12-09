@@ -13,7 +13,7 @@
   const R = Object.assign({ okr: null, cat: '', etapa: '', q: '', alertas: false, modo: 'tabla', grupo: 'fase', orden: 'ice', dir: -1, cerr: {} }, App.store.get('portafolio', {}));
   const guardar = () => App.store.set('portafolio', { inact: R.inact, graf: R.graf, okr: R.okr, cat: R.cat, etapa: R.etapa, alertas: R.alertas, modo: R.modo, grupo: R.grupo, orden: R.orden, dir: R.dir, cerr: R.cerr });
   const m = v => App.moneyShort(v);
-  const ORDEN_CAT = ['ingresos', 'ahorro', 'tiempo', 'eficiencia', 'riesgo', 'otro'];
+  const ORDEN_CAT = ['ingresos', 'retencion', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'];
 
   // Avance esperado a hoy según las fechas del plan (ponderado por duración, como el avance real)
   function esperadoHoy(acts) {
@@ -95,7 +95,7 @@
   const capCache = new WeakMap();
   const captura = r => {
     if (capCache.has(r)) return capCache.get(r);
-    const x = r.x, PV = App.periodoValor(), out = { cap: 0, ver: 0, g: { nuevo: 0, efi: 0, otro: 0 }, desde: x.desde || null };
+    const x = r.x, PV = App.periodoValor(), out = { cap: 0, ver: 0, g: App.grupoCeros(), desde: x.desde || null };
     if (x.captado) for (let y = PV.d; y <= PV.h; y++) App.CATS.forEach(c => { const v = x.captado(c.id, y) || 0; out.cap += v; out.g[App.grupoDe(c.id)] += v; out.ver += (x.capVer ? x.capVer(c.id, y) : 0) || 0; });
     capCache.set(r, out); return out;
   };
@@ -187,7 +187,7 @@
         return `<td class="pf-calc ${ed ? 'pf-ed' : ''}"${ed} title="${soloA ? 'Solo se sabe el año: la captura se cuenta desde julio (mitad del año). ' : e.fijo ? '' : 'Fecha deducida: confírmela. '}Desde este mes cuenta la captura de valor${ed ? '. Doble clic para cambiarla' : ''}"><span class="pf-esc"><b>${esc(soloA ? r.p.escala_desde : mesAno(e.d))}</b>${soloA ? '<small>solo el año</small>' : ''}${r.p.captura_hasta ? `<small>hasta ${esc(/^\d{4}$/.test(r.p.captura_hasta) ? r.p.captura_hasta : mesAno(r.p.captura_hasta))}</small>` : e.activa ? '<small class="ok">captura activa</small>' : '<small>suma al cerrar el mes</small>'}${e.fijo ? '' : '<small class="pc">por confirmar</small>'}</span></td>`; })(),
       captura: (() => { const k = captura(r), meta = dosAnios(r), pc = capPct(r);
         const mesD = k.desde ? `${App.d.MES3[+k.desde.slice(5, 7) - 1]} ${k.desde.slice(0, 4)}` : '';
-        const tip = `Captado a la fecha, aprox.: ${m(k.cap)}${k.g.nuevo ? `\nNuevo negocio ${m(k.g.nuevo)}` : ''}${k.g.efi ? `\nEficiencia ${m(k.g.efi)}` : ''}${k.g.otro ? `\nSin clasificar ${m(k.g.otro)}` : ''}${mesD ? `\nCuenta desde ${mesD} (escalamiento), mes a mes hasta el mes pasado` : ''}${k.ver ? `\nVerificado ${m(k.ver)}` : ''}${meta ? `\nValor a dos años ${m(meta)}` : ''}\nLo registrado a mano en la captura, o si no, lo que proyecta su caso.`;
+        const tip = `Captado a la fecha, aprox.: ${m(k.cap)}${App.GRUPO_IDS.filter(g => k.g[g]).map(g => `\n${App.grupoLabel(g)} ${m(k.g[g])}`).join('')}${mesD ? `\nCuenta desde ${mesD} (escalamiento), mes a mes hasta el mes pasado` : ''}${k.ver ? `\nVerificado ${m(k.ver)}` : ''}${meta ? `\nValor a dos años ${m(meta)}` : ''}\nLo registrado a mano en la captura, o si no, lo que proyecta su caso.`;
         if (!k.cap) return `<td class="pf-calc" title="${k.desde ? 'Escaló este mes: empieza a sumar el mes entrante' : 'Empieza a sumar cuando la iniciativa pasa a Fase 3 (escalamiento) o registra captura'}"><span class="faint">${k.desde ? '$0' : '—'}</span></td>`;
         return `<td class="pf-calc" title="${esc(tip)}"><a class="pf-cap" href="#/proyectos/${r.p.id}/valor/captura">${pc != null ? `<span class="t"><i style="width:${Math.min(100, pc)}%"></i>${k.ver && meta ? `<u style="width:${Math.min(100, Math.round(k.ver / meta * 100))}%"></u>` : ''}</span>` : ''}<span class="v"><b>${esc(m(k.cap))}</b>${pc != null ? `<small>${pc} %</small>` : ''}</span></a></td>`; })(),
       valor5: (() => { const v = r.f && App.Avance ? App.Avance.enAnios(r.f, 5) : 0; return `<td class="n">${v ? `<span class="pf-v10" title="Beneficios de los primeros 5 años del caso${r.x.caso && r.x.caso.origen === 'estimado' ? ' (estimado)' : ''}">${esc(m(v))}</span>` : '<span class="faint">—</span>'}</td>`; })(),
@@ -264,7 +264,7 @@
       <div class="kl pf-kl"><span><b>${rows.length}</b>iniciativas</span><span title="Iniciativas en Fase 1, Fase 2 y Fase 3">${[1, 2, 3].map(k => `<b>${rows.filter(r => window.Fases && Fases.clasificar(r.x.estado) === k).length}</b>F${k}`).join(', ')}</span><span><b class="${nAl ? 'r' : ''}">${nAl}</b>con alertas</span><span title="Iniciativas de inteligencia artificial"><b>${rows.filter(r => App.esIA(r.p)).length}</b>de IA</span><span><b>${rows.filter(sinDatos).length}</b>sin datos</span><span><b>${esc(m(total))}</b>valor proyectado, ${rows.filter(r => r.valor > 0).length} de ${rows.length} con cifras</span><span title="Suma de lo captado a la fecha por cada iniciativa (aprox.): es la misma cifra del Tablero"><b>${esc(m(rows.reduce((a, r) => a + captura(r).cap, 0)))}</b>captado a la fecha, aprox.</span></div>
       <div class="pf-bar ${R.masf ? 'abierta' : ''}"><label class="search"><span>⌕</span><input id="pfq" type="search" placeholder="Buscar por nombre, persona, fase, OKR o cualquier dato…" aria-label="Buscar en el portafolio" value="${esc(R.q)}"></label>${chips}<button class="pf-tg pf-masf ${[R.okr, R.cat, R.alertas, R.inact === true].filter(Boolean).length ? 'on' : ''}" data-pf="masf" aria-expanded="${!!R.masf}">Filtros${[R.okr, R.cat, R.alertas, R.inact === true].filter(Boolean).length ? ` (${[R.okr, R.cat, R.alertas, R.inact === true].filter(Boolean).length})` : ''} ▾</button>
         ${ec ? `<select class="pf-sel" data-pf-okr aria-label="OKR"><option value="">OKR: todos</option>${[...new Set(rows.flatMap(r => r.okrs))].sort((a, b) => a.localeCompare(b)).map(o => `<option value="${esc(o)}" ${R.okr === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="__sin" ${R.okr === '' ? 'selected' : ''}>Sin OKR asignado</option></select>
-        <select class="pf-sel" data-pf-cat aria-label="Tipo de valor"><option value="">Tipo de valor: todos</option>${ORDEN_CAT.filter(k => rows.some(r => r.cats.includes(k))).map(k => `<option value="${k}" ${R.cat === k ? 'selected' : ''}>${esc(App.catLabel(k))}</option>`).join('')}</select>
+        <select class="pf-sel" data-pf-cat aria-label="Tipo de valor"><option value="">Tipo de valor: todos</option>${ORDEN_CAT.filter(k => rows.some(r => r.cats.includes(k))).map(k => `<option value="${k}" ${R.cat === k ? 'selected' : ''}>${esc(App.catLabel(k))}</option>`).join('')}</select><button class="t-lnk pf-gv" data-guia-valor title="Cómo se clasifica y se suma el valor">¿Qué tipo de valor es?</button>
         <select class="pf-sel" data-pf-etapa aria-label="Fase"><option value="">Fase: todas</option>${(ec.options || []).map(o => `<option ${R.etapa === o.name ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>` : ''}
         ${App.dgvHay() ? `<button class="pf-tg ${App.soloDgv() ? 'on' : ''}" data-pf="dgv" aria-pressed="${App.soloDgv()}" title="${App.soloDgv() ? `Se muestran solo las del foco DGV (las nuevas entran solas). ${fuera} archivadas están ocultas. Clic para verlas.` : 'Se muestran también las archivadas. Clic para ver solo el foco DGV.'}">${App.soloDgv() ? `Ver archivadas${fuera ? ` (${fuera})` : ''}` : 'Ocultar archivadas'}</button>` : ''}
         <button class="pf-tg ${R.alertas ? 'on' : ''}" data-pf="alertas" aria-pressed="${R.alertas}">Solo con alertas</button>
@@ -552,9 +552,9 @@
     const c = r.x.caso, f = r.f, E = App.Estimado, est = E.norm(p.estimado), lst = ULT.orden, idx = lst.indexOf(pid);
     const anios = [2, 5, 10].map(n => ({ n, v: f && App.Avance ? App.Avance.enAnios(f, n) : 0 }));
     const fuente = !c ? (r.valor ? 'Sin caso: cifra del Income' : 'Sin caso de negocio ni valor estimado') : c.origen === 'estimado' && est ? `Estimado: ${m(est.anual)} al año desde ${est.desde}, ${est.arranque === 'gradual' ? 'arranque gradual' : 'completo'}, ${est.duracion} año${est.duracion === 1 ? '' : 's'}${est.por ? ', por ' + est.por : ''}` : c.origen === 'ice' ? 'Caso preliminar desde el ICE' : `Caso de negocio, ${c.estado || 'Borrador'}`;
-    // flujo por año, en nuevo negocio y eficiencia
+    // flujo por año, por grupo de valor
     const hoyY = +App.d.today().slice(0, 4); let y0 = null; for (let y = hoyY - 8; y <= hoyY + 15; y++) if (App.CATS.some(k => r.x.anual(k.id, y) > 0)) { y0 = y; break; }
-    const fl = y0 == null ? [] : Array.from({ length: 10 }, (_, t) => { const y = y0 + t, g = { nuevo: 0, efi: 0, otro: 0 }; App.CATS.forEach(k => { g[App.grupoDe(k.id)] += r.x.anual(k.id, y) || 0; }); return { y, ...g, t: g.nuevo + g.efi + g.otro }; });
+    const fl = y0 == null ? [] : Array.from({ length: 10 }, (_, t) => { const y = y0 + t, g = App.grupoCeros(); App.CATS.forEach(k => { g[App.grupoDe(k.id)] += r.x.anual(k.id, y) || 0; }); return { y, g, t: App.GRUPO_IDS.reduce((a, k) => a + g[k], 0) }; });
     const k = captura(r), e = escala(r), pl = r.pl, hoyD = App.d.today();
     const prox = pl.acts.filter(a => (a.avance || 0) < 100 && a.fin).sort((a, b) => a.fin.localeCompare(b.fin)).slice(0, 5);
     const estimable = App.canEdit() && (!c || c.origen === 'estimado' || c.origen === 'ice');
@@ -563,7 +563,7 @@
       <section class="rv-s ${foco && /valor/.test(foco) ? 'on' : ''}"><h4>Valor</h4>
         <div class="rv-k">${anios.map(z => `<div><b>${z.v ? esc(m(z.v)) : '—'}</b><span>a ${z.n} años</span></div>`).join('')}</div>
         <p class="faint">${esc(fuente)}</p>
-        ${fl.length ? `<div class="rv-fl">${fl.map(z => `<div class="${z.t ? '' : 'z'}"><small>${z.y}</small><b>${z.t ? esc(m(z.t)) : '$0'}</b>${z.nuevo && z.efi ? `<em>${esc(m(z.nuevo))} nuevo · ${esc(m(z.efi))} efic.</em>` : ''}</div>`).join('')}</div>` : ''}
+        ${fl.length ? `<div class="rv-fl">${fl.map(z => `<div class="${z.t ? '' : 'z'}"><small>${z.y}</small><b>${z.t ? esc(m(z.t)) : '$0'}</b>${App.GRUPO_IDS.filter(k => z.g[k]).length > 1 ? `<em>${App.GRUPO_IDS.filter(k => z.g[k]).map(k => `${esc(m(z.g[k]))} ${esc(App.grupoLabel(k).toLowerCase())}`).join(' · ')}</em>` : ''}</div>`).join('')}</div>` : ''}
         <div class="rv-acc">${estimable ? `<button class="btn sm" data-rv-est>${c && c.origen === 'estimado' ? 'Cambiar el valor estimado' : 'Dar un valor estimado'}</button>` : ''}${c ? `<a class="btn sm" href="#/proyectos/${pid}/caso">Abrir el caso completo</a>` : ''}</div></section>
       <section class="rv-s ${foco && /captura|escala/.test(foco) ? 'on' : ''}"><h4>Captura de valor</h4>
         ${e ? `<div class="rv-f"><span>Inicio del escalamiento</span><b>${esc(/^\d{4}$/.test(p.escala_desde || '') ? p.escala_desde + ' (solo el año)' : mesAno(e.d))}</b>${App.esAdmin() ? '<button class="t-lnk" data-rv-esc>Cambiar</button>' : ''}</div>` : '<p class="faint">Empieza a contar cuando la iniciativa pasa a Fase 3 (escalamiento).</p>'}
@@ -601,7 +601,7 @@
     const pop = App.openPop(anchor, `<div class="lbl">Valor estimado de «${esc(App.projectName(p))}»</div>
       <div class="pf-estf">
         <label>¿Cuánto genera en un año, cuando ya está andando? <input class="fld" data-e="anual" inputmode="decimal" placeholder="p. ej. 500M" value="${e0.anual ? esc(App.num(e0.anual)) : ''}"></label>
-        <div class="pf-est2"><label>Tipo <select class="fld" data-e="grupo"><option value="efi" ${e0.grupo !== 'nuevo' ? 'selected' : ''}>Eficiencia</option><option value="nuevo" ${e0.grupo === 'nuevo' ? 'selected' : ''}>Nuevo negocio</option></select></label>
+        <div class="pf-est2"><label>Tipo <select class="fld" data-e="grupo">${App.GRUPOS.filter(g => g[0] !== 'otro').map(g => `<option value="${g[0]}" ${(e0.grupo || 'efi') === g[0] ? 'selected' : ''}>${esc(g[1])}</option>`).join('')}</select></label>
           <label>Desde qué año <input class="fld" type="number" data-e="desde" min="2015" max="2045" value="${esc(desde0)}"></label></div>
         <label>¿Cómo arranca? <span class="pf-esto">${[['completo', 'Completo desde el primer año'], ['gradual', 'Gradual (40 %, 80 %, 100 %)']].map(([k, t]) => `<button type="button" data-arr="${k}" class="${(e0.arranque || 'completo') === k ? 'on' : ''}">${t}</button>`).join('')}</span></label>
         <label>¿Cuántos años genera valor? <span class="pf-esto">${comunes.map(n => `<button type="button" data-dur="${n}" class="${dur0 === n ? 'on' : ''}">${n}</button>`).join('')}<input class="fld" type="number" min="1" max="30" data-e="durOtro" placeholder="otro" value="${dur0 && !comunes.includes(dur0) ? dur0 : ''}" style="width:80px"></span></label>
