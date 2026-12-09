@@ -8,7 +8,7 @@
 (function () {
   const { $, esc } = App;
   const m = v => App.moneyShort(v);
-  const CAT = { nuevo: '#F08A5D', efi: '#5B9BEA', perd: '#EE8FB6', sin: '#B9B3C7', ingresos: '#F08A5D', retencion: '#B8572A', ahorro: '#5B9BEA', eficiencia: '#3FC293', tiempo: '#DDA02E', riesgo: '#EE8FB6', otro: '#8E7CE0' };
+  const CAT = { nuevo: '#F08A5D', efi: '#5B9BEA', perd: '#EE8FB6', sin: '#B9B3C7', ingresos: '#F08A5D', retencion: '#B8572A', velocidad: '#F5B48F', ahorro: '#5B9BEA', eficiencia: '#3FC293', tiempo: '#DDA02E', riesgo: '#EE8FB6', otro: '#8E7CE0' };
   const GC = g => CAT[g === 'otro' ? 'sin' : g] || '#B9B3C7', GL = g => App.grupoLabel(g).toLowerCase();
   const FC = { 1: '#3367CD', 2: '#E07A12', 3: '#16935A', pausa: '#9A96A6', cerrada: '#7E64C8', cancelada: '#C8102E' };
   const FN = { 1: 'Planeación', 2: 'Ejecución, piloto y seguimiento', 3: 'Escalamiento y captura de valor', pausa: 'En pausa', cerrada: 'Cerrada', cancelada: 'Cancelada' };

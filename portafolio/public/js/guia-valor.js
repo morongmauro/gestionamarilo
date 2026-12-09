@@ -4,36 +4,37 @@
   const { esc } = App;
   const dot = id => `<span class="cat-dot cat-${id}"></span>`;
   const PREGUNTAS = [
-    ['¿Entra plata que sin la iniciativa no habría entrado?', 'ingresos', 'Más ventas, más conversión, mejor precio, un producto nuevo.'],
-    ['¿Evita perder una venta que ya teníamos?', 'retencion', 'Desistimientos evitados, clientes que no se van.'],
-    ['¿Deja de salir plata del estado de resultados?', 'ahorro', 'Un proveedor, una licencia o un reproceso que ya no se paga.'],
-    ['¿El mismo equipo hace más, o se evita contratar?', 'eficiencia', 'Productividad que se puede expresar en pesos.'],
-    ['¿Libera horas de personas?', 'tiempo', 'Solo suma si esas horas se reasignan a algo que vale o evitan contratar. Si no, se reporta en horas y no se suma.'],
-    ['¿Evita una pérdida que podía ocurrir?', 'riesgo', 'Multas, castigos de cartera, costo financiero de la mora, fraudes.'],
+    ['¿Se venden unidades que sin la iniciativa no se venderían?', 'ingresos', 'Más conversión, mejor precio, un producto o canal nuevo.'],
+    ['¿Se vende, se escritura o se recauda más rápido?', 'velocidad', 'La venta igual iba a ocurrir, pero llega antes: el valor es el costo financiero que se ahorra.'],
+    ['¿Evita que se caiga una venta que ya estaba hecha?', 'retencion', 'Desistimientos evitados.'],
+    ['¿Deja de pagarse un gasto?', 'ahorro', 'Un proveedor, una licencia, un reproceso, una comisión.'],
+    ['¿Evita contratar o permite reasignar personas?', 'eficiencia', 'Cargos, horas extra o tercerización que ya no hacen falta.'],
+    ['¿Libera horas sin mover cargos?', 'tiempo', 'Solo suma si esas horas se convierten en pesos. Si no, se reporta en horas y no se suma.'],
+    ['¿Evita una pérdida que podía ocurrir?', 'riesgo', 'Costo financiero de la mora, castigos de cartera, multas, fraudes.'],
   ];
   const GRUPOS = [
-    ['nuevo', 'Más ingresos', 'Mueve la línea de ventas. Se registra el margen que deja la venta, no la venta completa: es lo que de verdad queda para Amarilo.',
-      [['ingresos', 'Unidades o negocios adicionales × valor promedio × margen'], ['retencion', 'Ventas que se iban a caer y no se caen × valor promedio × margen']]],
-    ['efi', 'Menos costos', 'Mueve la línea de gastos. Se registra lo que se deja de gastar, en pesos.',
-      [['ahorro', 'Costo antes − costo después'], ['eficiencia', 'Costo que se evita (contrataciones, horas extra, tercerización)'], ['tiempo', 'Horas liberadas × costo hora cargado, solo si se reasignan o evitan contratar']]],
+    ['nuevo', 'Ventas', 'El centro del negocio. Se registra el margen que deja la venta, no la venta completa: es lo que de verdad queda para Amarilo.',
+      [['ingresos', 'Unidades adicionales × valor promedio × margen'], ['velocidad', 'Saldo que llega antes × días ganados × tasa de financiación'], ['retencion', 'Desistimientos evitados × valor promedio × margen']]],
+    ['efi', 'Menos costos', 'Mueve la línea de gastos. Se registra lo que se deja de gastar, en pesos, en tres frentes: costos, personal y tiempo.',
+      [['ahorro', 'Gasto antes − gasto después'], ['eficiencia', 'Cargos, horas extra o tercerización que se evitan × su costo'], ['tiempo', 'Horas liberadas × costo hora cargado, solo si se convierten en pesos']]],
     ['perd', 'Pérdida evitada', 'Evita que algo malo cueste plata. Se registra la pérdida esperada que deja de ocurrir.',
       [['riesgo', 'Exposición × reducción de la probabilidad (o del monto) de la pérdida']]],
   ];
   const EJEMPLOS = [
-    ['Automatización de cotizaciones', 'Dos filas en el caso: <b>Tiempo liberado</b> de los asesores (si atienden más clientes) y <b>Nuevos ingresos</b> por la mayor conversión (cotizaciones × aumento de conversión × valor del negocio × margen). Si las horas liberadas se usan justamente para vender más, cuente solo la venta: es el mismo beneficio.'],
-    ['Riesgo de desistimiento', '<b>Ingresos protegidos</b>: desistimientos evitados × valor del negocio × margen. Si además se ahorran costos de volver a vender la unidad (comisión, publicidad), van como <b>Ahorro</b> en otra fila.'],
-    ['Contact Cartera con IA', '<b>Pérdida evitada</b>: el costo financiero de los días de mora que se recortan y los castigos de cartera que se evitan. No es todo el recaudo: esa plata ya era de Amarilo, solo llega antes. Las horas de los analistas van como <b>Eficiencia</b> o <b>Tiempo liberado</b>.'],
+    ['Automatización de cotizaciones', 'Dos filas en el caso: <b>Tiempo liberado</b> de los asesores (si atienden más clientes) y <b>Más ventas</b> por la mayor conversión (cotizaciones × aumento de conversión × valor del negocio × margen). Si las horas liberadas se usan justamente para vender más, cuente solo la venta: es el mismo beneficio.'],
+    ['Riesgo de desistimiento', '<b>Ventas retenidas</b> (grupo Ventas): desistimientos evitados × valor del negocio × margen. Si además se ahorran costos de volver a vender la unidad (comisión, pauta), van como <b>Costos directos</b> en otra fila. Si el desistimiento se resuelve antes y la unidad se revende más rápido, eso es <b>Ventas más rápidas</b>.'],
+    ['Contact Cartera con IA', '<b>Cartera y riesgos</b>: el costo financiero de los días de mora que se recortan y los castigos de cartera que se evitan. No es todo el recaudo: esa plata ya era de Amarilo, solo llega antes. Las horas de los analistas van como <b>Personal</b> (si se evita contratar) o <b>Tiempo liberado</b>.'],
   ];
   function html() {
     return `<div class="gv"><header class="ia-dr-h"><div><b>Cómo clasificar y sumar el valor</b><small>Para no sumar peras con manzanas</small></div><span class="sp"></span><button class="t-lnk" data-gv-cerrar>Cerrar</button></header>
       <div class="gv-regla"><b>La regla</b><p>Todo se suma en <b>pesos de utilidad</b>: lo que cambia el resultado de Amarilo. Por eso una venta adicional cuenta por su margen y un ahorro cuenta completo. Lo que no se puede expresar en pesos (horas que no se reasignan, satisfacción, imagen) se reporta aparte y no entra en la suma.</p></div>
       <h3>1. ¿Qué tipo de valor es? Responda en este orden</h3>
       <ol class="gv-p">${PREGUNTAS.map(([q, c, d]) => `<li><b>${esc(q)}</b><span>${dot(c)}${esc(App.catLabel(c))}</span><small>${esc(d)}</small></li>`).join('')}</ol>
-      <p class="gv-n">Una iniciativa puede tener varios tipos: una fila por beneficio en el caso de negocio, cada una con su cálculo. Lo que no encaje en ninguno va como <b>Otro</b> y se revisa con la Oficina.</p>
+      <p class="gv-n">Una iniciativa puede tener varios tipos: una fila por beneficio en el caso de negocio, cada una con su cálculo. Lo que no tenga valor en pesos va como <b>No financiero</b>: se reporta, pero no entra en la suma.</p>
       <h3>2. Cómo se agrupan y cómo se calcula cada uno</h3>
       <div class="gv-g">${GRUPOS.map(([g, t, d, cs]) => `<div class="gv-gr"><div class="gv-gh"><i style="background:${App.GRUPO_COL[g]}"></i><b>${esc(t)}</b></div><p>${esc(d)}</p><table>${cs.map(([c, f]) => `<tr><td>${dot(c)}${esc(App.catLabel(c))}</td><td>${esc(f)}</td></tr>`).join('')}</table></div>`).join('')}</div>
       <h3>3. Cómo se suma</h3>
-      <p class="gv-n"><b>Valor total = Más ingresos + Menos costos + Pérdida evitada</b>. El Tablero, el Portafolio y la captura muestran el total y lo abren por grupo, así se ve de dónde viene el valor. Dos cuidados:</p>
+      <p class="gv-n"><b>Valor total = Ventas + Menos costos + Pérdida evitada</b>. El Tablero, el Portafolio y la captura muestran el total y lo abren por grupo, así se ve de dónde viene el valor. Dos cuidados:</p>
       <ul class="gv-l"><li><b>No contar dos veces.</b> Si un mismo efecto aparece en dos tipos (horas que se vuelven ventas), se cuenta una sola vez, en el que llega a pesos.</li><li><b>Cada cifra con su cálculo.</b> Volumen × cambio × valor unitario, con la fuente del dato. Lo estimado se marca como supuesto.</li></ul>
       <h3>4. Ejemplos del portafolio</h3>
       <div class="gv-ej">${EJEMPLOS.map(([t, d]) => `<div><b>${esc(t)}</b><p>${d}</p></div>`).join('')}</div></div>`;
@@ -44,7 +45,9 @@
   // Con caso de negocio: el tipo sale de cada fila de beneficio del caso, así que se elige fila por fila.
   // Sin caso: se elige entre los tipos del sitio y se guarda en la columna «Tipo de valor».
   const ORDEN = () => App.GRUPOS.flatMap(g => g[2]);
-  const opciones = sel => App.GRUPOS.map(g => `<optgroup label="${esc(g[1])}">${g[2].map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(App.catLabel(k))}</option>`).join('')}</optgroup>`).join('');
+  // Un grupo de un solo tipo va sin encabezado (no repite «Pérdida evitada: Cartera y riesgos» como dos niveles)
+  const opciones = sel => App.GRUPOS.map(g => { const o = g[2].map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(g[2].length > 1 ? App.catLabel(k) : g[1] === App.catLabel(k) ? g[1] : g[1] + ': ' + App.catLabel(k))}</option>`).join('');
+    return g[2].length > 1 ? `<optgroup label="${esc(g[1])}">${o}</optgroup>` : o; }).join('');
   const hojaFlujo = lb => { const F = lb.flujo || {}; return lb.hojas[F.hoja != null ? F.hoja : lb.hojas.length - 1]; };
   const valoresDe = v => [].concat(v || []).flatMap(x => String(x).split(/\s*,\s*/)).filter(Boolean);
   const esEstandar = c => { const std = new Set(App.CATS.map(x => x.label)); return (c.options || []).length && (c.options || []).every(o => std.has(o.name)); };
@@ -91,14 +94,14 @@
       });
     };
   }
-  const COLOR = { ingresos: 'naranja', retencion: 'cafe', ahorro: 'azul', eficiencia: 'verde', tiempo: 'amarillo', riesgo: 'rosa', otro: 'gris' };
+  const COLOR = { ingresos: 'naranja', velocidad: 'naranja', retencion: 'cafe', ahorro: 'azul', eficiencia: 'verde', tiempo: 'amarillo', riesgo: 'rosa', otro: 'gris' };
   const colorDe = label => COLOR[(App.CATS.find(x => x.label === label) || {}).id] || 'gris';
   // Una sola vez, a pedido del administrador: las opciones de Notion pasan a los tipos del sitio en todas las iniciativas
   function limpiarColumna(col, despues) {
     const ps = App.S.projects.filter(p => valoresDe((p.props || {})[col.id]).length);
     const cambios = ps.map(p => { const ks = [...new Set(valoresDe(p.props[col.id]).map(App.catDeTipoValor))].sort((a, b) => ORDEN().indexOf(a) - ORDEN().indexOf(b)); return { p, antes: valoresDe(p.props[col.id]).join(', '), ks }; });
     const res = {}; cambios.forEach(z => { const k = z.antes + ' → ' + z.ks.map(App.catLabel).join(', '); res[k] = (res[k] || 0) + 1; });
-    if (!confirm(`Se cambia el tipo de valor de ${ps.length} iniciativas:\n\n${Object.entries(res).map(([k, n]) => `• ${k} (${n})`).join('\n')}\n\nY la columna queda con los 7 tipos del sitio. ¿Continuar?`)) return;
+    if (!confirm(`Se cambia el tipo de valor de ${ps.length} iniciativas:\n\n${Object.entries(res).map(([k, n]) => `• ${k} (${n})`).join('\n')}\n\nY la columna queda con los ${ORDEN().length} tipos del sitio. ¿Continuar?`)) return;
     App.guard(async () => {
       const c = App.S.columns.find(x => x.id === col.id);
       c.options = ORDEN().map(k => ({ name: App.catLabel(k), color: COLOR[k] || 'gris' }));
@@ -117,7 +120,7 @@
     const caso = App.caseOf(p.id);
     const ben = caso ? (caso.libro && (caso.libro.hojas || []).length ? App.Libro.flujos(caso.libro) : caso.flujos || []).filter(f => f.tipo === 'beneficio') : [];
     if (ben.length) return { de: 'caso', ks: [...new Set(ben.map(App.catOf))], viejo: [] };
-    const vals = col ? valoresDe((p.props || {})[col.id]) : [], std = new Set(App.CATS.map(x => x.label));
+    const vals = col ? valoresDe((p.props || {})[col.id]) : [], std = new Set(App.CATS.map(x => x.label).concat(Object.keys(App.CATS_ANTES || {})));
     return { de: 'columna', ks: [...new Set(vals.map(App.catDeTipoValor))], viejo: vals.filter(v => !std.has(v)) };
   }
   function revisarHTML() {
@@ -128,7 +131,7 @@
       <div class="tvr-t">${z.ks.length ? z.ks.sort((a, b) => ORDEN().indexOf(a) - ORDEN().indexOf(b)).map(k => `<span class="pf-tv" style="--c:var(--cat-${k})">${esc(App.catLabel(k))}</span>`).join('') : '<span class="faint">—</span>'}</div>
       <button class="btn sm" data-tvr-ed="${z.p.id}">${z.de === 'caso' ? 'Ver filas' : 'Elegir'}</button></div>`;
     return `<div class="tvr"><header class="ia-dr-h"><div><b>Revisar tipos de valor</b><small>Iniciativa por iniciativa. <button class="t-lnk" data-guia-valor>¿Cuál elijo?</button></small></div><span class="sp"></span><button class="t-lnk" data-gv-cerrar>Cerrar</button></header>
-      ${col && !esEstandar(col) && App.esAdmin() ? `<div class="tve-old">${pend.length} iniciativas aún tienen el tipo que vino de Notion. Puede elegir una por una, o <button class="t-lnk" data-tve-limpiar>pasarlas todas de una vez</button> (le muestro el resumen antes).</div>` : ''}
+      ${col && !esEstandar(col) && App.esAdmin() ? `<div class="tve-old">${pend.length ? `${pend.length} iniciativas aún tienen el tipo que vino de Notion. Puede elegir una por una, o <button class="t-lnk" data-tve-limpiar>pasarlas todas de una vez</button> (le muestro el resumen antes).` : `La lista de la columna tiene nombres anteriores de los tipos. <button class="t-lnk" data-tve-limpiar>Actualizarla con los nombres nuevos</button> (le muestro el resumen antes).`}</div>` : ''}
       ${pend.length ? `<h3>Por revisar <span class="faint">${pend.length}</span></h3>${pend.map(fila).join('')}` : ''}
       <h3>${pend.length ? 'Ya con los tipos del sitio' : 'Todas las iniciativas'} <span class="faint">${listos.length}</span></h3>${listos.map(fila).join('')}</div>`;
   }

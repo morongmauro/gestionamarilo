@@ -13,7 +13,7 @@
   const R = Object.assign({ okr: null, cat: '', etapa: '', q: '', alertas: false, modo: 'tabla', grupo: 'fase', orden: 'ice', dir: -1, cerr: {} }, App.store.get('portafolio', {}));
   const guardar = () => App.store.set('portafolio', { inact: R.inact, graf: R.graf, okr: R.okr, cat: R.cat, etapa: R.etapa, alertas: R.alertas, modo: R.modo, grupo: R.grupo, orden: R.orden, dir: R.dir, cerr: R.cerr });
   const m = v => App.moneyShort(v);
-  const ORDEN_CAT = ['ingresos', 'retencion', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'];
+  const ORDEN_CAT = ['ingresos', 'velocidad', 'retencion', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'];
 
   // Avance esperado a hoy según las fechas del plan (ponderado por duración, como el avance real)
   function esperadoHoy(acts) {

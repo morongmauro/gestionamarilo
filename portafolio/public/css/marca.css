@@ -376,7 +376,7 @@ html[data-estilo="claro"] .me span,html[data-estilo="superior"] .me span{color:v
   /* Paleta categórica suave (validada: banda de luminosidad, croma, daltonismo y visión normal).
      El contraste contra blanco queda bajo 3:1: por eso cada gráfica tiene leyenda, detalle al pasar
      el mouse y vista en tabla. */
-  --cat-ahorro:#5B9BEA; --cat-ingresos:#F08A5D;--cat-retencion:#B8572A; --cat-eficiencia:#3FC293; --cat-tiempo:#DDA02E; --cat-riesgo:#EE8FB6; --cat-otro:#8E7CE0;
+  --cat-ahorro:#5B9BEA; --cat-ingresos:#F08A5D;--cat-retencion:#B8572A; --cat-velocidad:#F5B48F; --cat-eficiencia:#3FC293; --cat-tiempo:#DDA02E; --cat-riesgo:#EE8FB6; --cat-otro:#8E7CE0;
 }
 html[data-estilo="marco"]:not([data-theme="dark"]){--paper:#F2F1F6}
 @media (prefers-color-scheme:dark){html[data-estilo="marco"]:not([data-theme]){--paper:#0D0718}}

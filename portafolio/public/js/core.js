@@ -61,7 +61,7 @@ App.escalada = p => { const ec = App.estadoCol(); return !!(ec && window.Fases &
    en un caso de negocio general, en borrador; el valor a 2, 5 y 10 años es la suma de ese flujo. */
 App.Estimado = (() => {
   const CAT = { nuevo: 'ingresos', efi: 'eficiencia', perd: 'riesgo' };
-  const NOMBRE = { nuevo: 'Más ingresos', efi: 'Menos costos', perd: 'Pérdida evitada' };
+  const NOMBRE = { nuevo: 'Ventas', efi: 'Menos costos', perd: 'Pérdida evitada' };
   const RAMPA = [0.4, 0.8]; // arranque gradual: 40 % el primer año, 80 % el segundo, 100 % desde el tercero
   // Datos del valor estimado (compatibles con la versión anterior, que guardaba un valor a 2, 5 o 10 años)
   const norm = e => {
@@ -385,15 +385,18 @@ App.menu = (anchor, items, onPick, width = 220) => {
 // Orden fijo: es el que validó la paleta (cada tipo conserva su color siempre)
 // Solo se suman pesos: el tiempo liberado cuenta como valor cuando se convierte en plata (gente reasignada o que no hay que contratar)
 App.CATS = [
-  { id: 'ahorro', label: 'Ahorro', ayuda: 'Costos que se dejan de pagar: proveedores, licencias, reprocesos' },
-  { id: 'ingresos', label: 'Nuevos ingresos', ayuda: 'Ventas nuevas o más conversión: más negocios, mejor precio, nuevos productos' },
-  { id: 'eficiencia', label: 'Eficiencia', ayuda: 'Productividad en pesos: se hace más con el mismo equipo' },
-  { id: 'tiempo', label: 'Tiempo liberado', ayuda: 'Horas que se liberan, valoradas al costo hora, solo si se reasignan o evitan contratar' },
-  { id: 'riesgo', label: 'Pérdida evitada', ayuda: 'Pérdidas que no ocurren: multas, castigos de cartera, costo financiero de la mora, fraudes' },
-  { id: 'otro', label: 'Otro', ayuda: 'Sin clasificar' },
-  { id: 'retencion', label: 'Ingresos protegidos', ayuda: 'Ventas que no se pierden: desistimientos evitados, clientes retenidos' }];
-// Cuatro grupos para leer y sumar la captura sin mezclar peras con manzanas
-App.GRUPOS = [['nuevo', 'Más ingresos', ['ingresos', 'retencion']], ['efi', 'Menos costos', ['ahorro', 'eficiencia', 'tiempo']], ['perd', 'Pérdida evitada', ['riesgo']], ['otro', 'Sin clasificar', ['otro']]];
+  { id: 'ahorro', label: 'Costos directos', ayuda: 'Gastos que se dejan de pagar: proveedores, licencias, reprocesos, comisiones, papelería' },
+  { id: 'ingresos', label: 'Más ventas', ayuda: 'Ventas que sin la iniciativa no se harían: más unidades, más conversión, mejor precio, un producto nuevo. Cuenta el margen' },
+  { id: 'eficiencia', label: 'Personal', ayuda: 'Cargos que no hay que contratar, horas extra o tercerización que se evitan, personas que se reasignan' },
+  { id: 'tiempo', label: 'Tiempo liberado', ayuda: 'Horas que se liberan sin mover cargos. Solo suma si se convierten en pesos; si no, se reporta en horas' },
+  { id: 'riesgo', label: 'Cartera y riesgos', ayuda: 'Pérdidas que no ocurren: costo financiero de la mora, castigos de cartera, multas, fraudes' },
+  { id: 'otro', label: 'No financiero', ayuda: 'Experiencia del cliente, marca, sostenibilidad: se reporta aparte y no entra en la suma' },
+  { id: 'retencion', label: 'Ventas retenidas', ayuda: 'Ventas ya hechas que se iban a caer y no se caen: desistimientos evitados. Cuenta el margen' },
+  { id: 'velocidad', label: 'Ventas más rápidas', ayuda: 'Se vende, se escritura o se recauda antes: cuenta el costo financiero que se ahorra (o el margen que entra antes)' }];
+// Cuatro grupos para leer y sumar la captura sin mezclar peras con manzanas. La venta es el centro del negocio: tiene su propio grupo
+App.GRUPOS = [['nuevo', 'Ventas', ['ingresos', 'velocidad', 'retencion']], ['efi', 'Menos costos', ['ahorro', 'eficiencia', 'tiempo']], ['perd', 'Pérdida evitada', ['riesgo']], ['otro', 'No financiero', ['otro']]];
+// Nombres que usó el sitio antes (quedan guardados en iniciativas): se siguen reconociendo
+App.CATS_ANTES = { 'Ahorro': 'ahorro', 'Nuevos ingresos': 'ingresos', 'Eficiencia': 'eficiencia', 'Pérdida evitada': 'riesgo', 'Otro': 'otro', 'Ingresos protegidos': 'retencion' };
 App.GRUPO_IDS = App.GRUPOS.map(g => g[0]);
 App.GRUPO_COL = { nuevo: '#F08A5D', efi: '#5B9BEA', perd: '#EE8FB6', otro: '#B9B3C7' };
 App.grupoCeros = () => Object.fromEntries(App.GRUPO_IDS.map(k => [k, 0]));
@@ -406,16 +409,19 @@ App.inferCat = txt => {
   const n = String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/desist|retenc|retenid|fuga de cliente|cancelacion|churn|recompra/.test(n)) return 'retencion';
   if (/castigo|cartera vencida|mora\b|costo financiero|fraude|multa|sancion/.test(n)) return 'riesgo';
-  if (/ahorro|reduccion de costo|evita.*costo|menor costo/.test(n)) return 'ahorro';
+  if (/velocidad|rotacion|mas rapid|agiliz.*venta|ciclo de venta|tiempo de venta|escritur.*antes|recaud.*antes/.test(n)) return 'velocidad';
+  if (/ahorro|reduccion de costo|evita.*costo|menor costo|costo directo/.test(n)) return 'ahorro';
   if (/ingreso|venta|conversion|recaudo|cliente nuevo|revenue|income/.test(n)) return 'ingresos';
-  if (/eficien|productiv|automatiz/.test(n)) return 'eficiencia';
+  if (/eficien|productiv|automatiz|personal|contratac|headcount|horas extra/.test(n)) return 'eficiencia';
   if (/hora|tiempo|dias|minuto|agil/.test(n)) return 'tiempo';
   if (/riesgo|fraude|multa|cumplim|perdida/.test(n)) return 'riesgo';
   return 'otro';
 };
 App.catOf = row => row.categoria || App.inferCat(row.concepto);
 // «Tipo de valor» del proyecto (columna) → tipo de beneficio, para proyectos sin caso
-App.catDeTipoValor = v => { const n = String(v || '').toLowerCase(); return /retenc|protegid|desist/.test(n) ? 'retencion' : /ingres|venta/.test(n) ? 'ingresos' : /eficien/.test(n) ? 'eficiencia' : /riesg|cumpl|perdid/.test(n) ? 'riesgo' : /ahorr/.test(n) ? 'ahorro' : /tiemp/.test(n) ? 'tiempo' : 'otro'; };
+App.catDeTipoValor = v => { const n = String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /retenc|retenid|protegid|desist/.test(n) ? 'retencion' : /rapid|velocidad|agiliz|rotacion/.test(n) ? 'velocidad' : /ingres|venta/.test(n) ? 'ingresos' : /eficien|personal|productiv/.test(n) ? 'eficiencia'
+    : /riesg|cumpl|perdid|cartera/.test(n) ? 'riesgo' : /ahorr|costo/.test(n) ? 'ahorro' : /tiemp/.test(n) ? 'tiempo' : 'otro'; };
 // ICE = Impacto × Confianza × Facilidad (cada uno de 1 a 10)
 App.iceOf = p => { const v = (p.props || {}); const i = Number(v.impacto), c = Number(v.confianza), f = Number(v.facilidad); return i > 0 && c > 0 && f > 0 ? Math.round(i * c * f) : null; };
 // Qué decir cuando una iniciativa no tiene cronograma: depende de su etapa, no es un descuido

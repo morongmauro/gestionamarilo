@@ -24,7 +24,7 @@ const regs = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'obj
 const valores = fl => (Array.isArray(fl.valores) ? fl.valores : []);
 
 const TABLAS = ['proyectos', 'actividades', 'casos', 'flujos', 'captado', 'sesiones', 'compromisos', 'comites'];
-const CATS = { ahorro: 'Ahorro', ingresos: 'Nuevos ingresos', retencion: 'Ingresos protegidos', eficiencia: 'Eficiencia', tiempo: 'Tiempo liberado', riesgo: 'Pérdida evitada', otro: 'Otro' };
+const CATS = { ahorro: 'Costos directos', ingresos: 'Más ventas', velocidad: 'Ventas más rápidas', retencion: 'Ventas retenidas', eficiencia: 'Personal', tiempo: 'Tiempo liberado', riesgo: 'Cartera y riesgos', otro: 'No financiero' };
 
 function plano(v) {
   if (v == null) return '';
