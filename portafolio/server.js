@@ -122,6 +122,20 @@ async function log(user, accion, coll, id, nombre, campos) {
     await store.insert('historial', { id: newId(), created_at: now(), user_id: user.id, user_name: user.name, accion, coll, record_id: id, nombre: String(nombre || '').slice(0, 200), campos: campos || [] });
   } catch (e) { console.error('historial', e.message); }
 }
+// Registro de ingresos: quién entró, cuándo y desde qué equipo. Solo lo ven los administradores.
+// «ingresó» al entrar con contraseña; «usó el sitio» la primera vez de cada día con la sesión ya abierta;
+// «intento fallido» con un correo que sí existe; «salió» al cerrar sesión. La IP no se guarda.
+const DIA_CO = (d = new Date()) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+function equipoDe(req) {
+  const ua = String(req.headers['user-agent'] || '');
+  const nav = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  const so = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  return [nav, so].filter(Boolean).join(' · ') || 'Equipo sin identificar';
+}
+async function acceso(user, tipo, req) {
+  try { await store.insert('accesos', { id: newId(), created_at: now(), user_id: user.id, user_name: user.name, email: user.email, tipo, equipo: equipoDe(req) }); }
+  catch (e) { console.error('accesos', e.message); }
+}
 async function labelOf(coll, doc) {
   if (!doc) return '';
   if (coll === 'projects') { const t = (await titleColumn()).id; return (doc.props || {})[t] || 'Proyecto sin nombre'; }
@@ -164,16 +178,19 @@ route('POST', '/api/auth/login', 'publico', async (req, ctx) => {
   const okPass = auth.verifyPassword(ctx.body.password || '', user && user.pass ? user.pass : DUMMY_HASH);
   if (!user || user.active === false || !okPass) {
     auth.loginFallido(email, ip);
+    if (user) await acceso(user, user.active === false ? 'intentó entrar (acceso desactivado)' : 'intento fallido', req);
     throw new HttpError(401, 'Correo o contraseña incorrectos');
   }
   auth.loginOk(email, ip);
-  const u = await store.update('users', user.id, d => ({ ...d, last_login: now() }));
+  const u = await store.update('users', user.id, d => ({ ...d, last_login: now(), last_seen: now() }));
+  await acceso(u, 'ingresó', req);
   ctx.setCookie = auth.sessionCookie(req, auth.makeToken(u));
   return { user: auth.publicUser(u) };
 });
 
 route('POST', '/api/auth/logout', 'publico', async (req, ctx) => {
   ctx.setCookie = auth.clearCookie(req);
+  if (ctx.user) await acceso(ctx.user, 'salió', req);
   // Cerrar sesión invalida las sesiones abiertas de ese usuario (una cookie copiada deja de servir).
   // En la demostración sin base no: cada copia de la app tiene su propio usuario y la cerraría a medias.
   if (ctx.user && store.kind !== 'memoria') await store.update('users', ctx.user.id, d => ({ ...d, sv: (d.sv || 0) + 1 }));
@@ -237,6 +254,7 @@ route('POST', '/api/clave/:token', 'publico', async (req, ctx) => {
   const err = auth.checkPasswordRules(ctx.body.password); if (err) throw new HttpError(400, err);
   const u = await store.update('users', u0.id, d => ({ ...d, pass: auth.hashPassword(ctx.body.password), must_change: false, inv: null, pide_clave: null, sv: (d.sv || 0) + 1, last_login: now(), updated_at: now() }));
   await log(u, u0.inv.tipo === 'invitacion' ? 'creó su contraseña y entró por primera vez' : 'restableció su contraseña', 'users', u.id, u.name);
+  await acceso(u, u0.inv.tipo === 'invitacion' ? 'entró por primera vez' : 'restableció su contraseña e ingresó', req);
   ctx.setCookie = auth.sessionCookie(req, auth.makeToken(u));
   return { user: auth.publicUser(u) };
 });
@@ -330,6 +348,13 @@ route('DELETE', '/api/usuarios/:id', 'admin', async (req, ctx) => {
 
 // ---------- Estado completo (lo que la app necesita para pintar) ----------
 route('GET', '/api/estado', 'usuario', { inv: true }, async (req, ctx) => {
+  // Con la sesión ya abierta, la primera vez de cada día queda como «usó el sitio»
+  if (!ctx.user.must_change && store.kind !== 'memoria' && (!ctx.user.last_seen || DIA_CO(ctx.user.last_seen) !== DIA_CO())) {
+    try { await store.update('users', ctx.user.id, d => ({ ...d, last_seen: now() })); await acceso(ctx.user, 'usó el sitio', req); } catch (e) { console.error('accesos', e.message); }
+  } else if (ctx.user.last_seen && Date.now() - new Date(ctx.user.last_seen) > 30 * 60e3) {
+    // Último uso al día (cada media hora como mucho, para no escribir en cada carga)
+    try { await store.update('users', ctx.user.id, d => ({ ...d, last_seen: now() })); } catch {}
+  }
   let [projects, activities, sections, cases, sessions, committees, users, novedades] = await Promise.all(['projects', 'activities', 'sections', 'cases', 'sessions', 'committees', 'users', 'novedades'].map(c => store.list(c)));
   let people = users.filter(u => u.active !== false).map(u => ({ id: u.id, name: u.name, email: u.email }));
   if (esInv(ctx.user)) {
@@ -356,7 +381,8 @@ route('GET', '/api/estado', 'usuario', { inv: true }, async (req, ctx) => {
     projects, activities, sections, cases, sessions, committees, novedades, people,
   };
 });
-route('GET', '/api/historial', 'usuario', async () => store.recent('historial', 200));
+route('GET', '/api/historial', 'usuario', async (req, ctx) => store.recent('historial', Math.min(2000, Math.max(50, Number(ctx.query.n) || 200))));
+route('GET', '/api/accesos', 'admin', async (req, ctx) => store.recent('accesos', Math.min(3000, Math.max(50, Number(ctx.query.n) || 1000))));
 // OKR: objetivos con sus resultados clave (línea base, meta, fecha) y los chequeos de cada mes
 route('PUT', '/api/config/okrs', 'editor', async (req, ctx) => {
   const l = Array.isArray(ctx.body && ctx.body.okrs) ? ctx.body.okrs : null;

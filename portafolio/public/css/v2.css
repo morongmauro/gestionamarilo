@@ -938,3 +938,31 @@ small.r,p.r,b.r{color:var(--crit)!important;font-weight:600}
 .tvr-n b{display:block;font-size:13px;line-height:1.3}.tvr-n small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
 .tvr-t{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:260px}
 @media (max-width:600px){.tvr-f{grid-template-columns:1fr auto}.tvr-t{grid-column:1/-1;justify-content:flex-start;max-width:none}}
+
+/* ---------- Administración: pestañas, historial de cambios e ingresos ---------- */
+.adm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 16px;overflow-x:auto}
+.adm-tabs a{padding:9px 14px;font-size:13px;font-weight:700;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.adm-tabs a:hover{color:var(--ink)}
+.adm-tabs a.on{color:var(--ink);border-bottom-color:#FFC900}
+.hx-fil{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.hx-fil .fld{width:auto}
+.hx-fil .sp{flex:1}
+.hx-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 0 14px}
+.hx-kpis>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.hx-kpis b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.hx-kpis b small{font-size:13px;font-weight:600;color:var(--muted)}
+.hx-kpis span{font-size:12px;color:var(--muted);line-height:1.35}
+.hx-kpis .mal b{color:#B42318}
+.hx-tab td.num{font-variant-numeric:tabular-nums;text-align:center}
+.hx-tab th:nth-child(n+3):nth-child(-n+5){text-align:center}
+.hx-tab tr.off td{opacity:.6}
+.hx-tab .t-lnk{background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.hx-tab .t-lnk:hover b{text-decoration:underline}
+.hx-mal{color:#B42318;font-weight:800}
+.h-item.hx-mal{color:inherit;font-weight:inherit}
+.h-item.hx-mal b{color:#B42318}
+.h-item.hx-uso{color:var(--muted)}
+.hx-h3{font-size:13px;font-weight:800;margin:6px 4px 0}
+.hx-nota{font-size:11.5px;margin:18px 4px 0;max-width:720px}
+@media (max-width:640px){.hx-kpis{grid-template-columns:1fr 1fr}.hx-kpis>div{padding:10px 12px}.hx-kpis b{font-size:19px}.hx-fil .fld{flex:1 1 140px}}
+table.lst td a[data-hq]{white-space:nowrap}

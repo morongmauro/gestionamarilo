@@ -44,14 +44,15 @@
     users.sort((a, b) => a.name.localeCompare(b.name));
     const base = location.origin;
     const tablas = ['proyectos', 'actividades', 'casos', 'flujos', 'sesiones', 'compromisos', 'comites'];
-    main.innerHTML = `<div class="page-h"><button class="burger" data-act="burger">☰</button><div><h1>Administración</h1>${App.aud() ? '<a class="t-lnk ad-hist" href="#/historial">Historial de cambios</a>' : ''}<div class="sub">${users.length} ${users.length === 1 ? 'persona' : 'personas'} con acceso, cada quien entra con su correo y su propia contraseña</div></div><span class="sp"></span><button class="btn primary" data-u="new">+ Agregar persona</button></div>
+    main.innerHTML = `<div class="page-h"><button class="burger" data-act="burger">☰</button><div><h1>Administración</h1><div class="sub">${users.length} ${users.length === 1 ? 'persona' : 'personas'} con acceso, cada quien entra con su correo y su propia contraseña</div></div><span class="sp"></span><button class="btn primary" data-u="new">+ Agregar persona</button></div>
+      ${tabsAdm('personas')}
       <div class="ad-como"><b>Cómo funciona.</b> Agregue a la persona con una contraseña temporal y compártale el mensaje por Teams o correo. Al entrar, el sitio le pide crear la suya. Si la olvida, use «Nueva contraseña temporal» en su fila y repita. No necesita correo automático.</div>
-      <div class="card-box" style="padding:0;overflow:auto;margin-bottom:16px"><table class="lst"><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acceso</th><th>Estado</th><th>Último ingreso</th><th></th></tr></thead><tbody>
+      <div class="card-box" style="padding:0;overflow:auto;margin-bottom:16px"><table class="lst"><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acceso</th><th>Estado</th><th title="La última vez que abrió el sitio">Último uso</th><th></th></tr></thead><tbody>
         ${users.map(u => `<tr class="${u.active ? '' : 'off'}" data-id="${u.id}"><td><span style="display:inline-flex;align-items:center;gap:8px"><span class="av">${esc(App.initials(u.name))}</span><b>${esc(u.name)}</b>${u.id === App.S.me.id ? ' <span class="tag">tú</span>' : ''}</span></td><td>${esc(u.email)}</td>
           <td><select data-u="role" title="${esc(ROL_HELP[rolDe(u)] || '')}">${Object.entries(ROLES).concat(ROLES[rolDe(u)] ? [] : [[u.role, u.role === 'editor' ? 'Editor (anterior)' : 'Lector (anterior)']]).map(([k, l]) => `<option value="${k}" ${k === rolDe(u) ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
           <td>${accesoTxt(u)}</td>
           <td>${!u.active ? '<span class="tag">Desactivado</span>' : u.pide_clave ? `<button class="tag warn" data-u="enlace" title="Pidió restablecer su contraseña ${esc(App.d.ago(u.pide_clave))}. Clic para generar el enlace">Pidió restablecer su contraseña, enviar enlace</button>` : u.invitado ? `<span class="tag warn" title="${u.enlace_vence ? 'El enlace vence ' + esc(App.d.fmt(u.enlace_vence.slice(0, 10))) : ''}">Invitación pendiente</span>` : u.must_change ? '<span class="tag warn">Debe cambiar la contraseña</span>' : '<span class="tag">Activo</span>'}</td>
-          <td class="muted">${u.last_login ? esc(App.d.ago(u.last_login)) : 'Nunca'}</td>
+          <td class="muted">${(u.last_seen || u.last_login) ? `<a class="t-lnk" href="#/historial/ingresos" data-hq="${esc(u.name)}" title="Ver sus ingresos">${esc(App.d.ago(u.last_seen || u.last_login))}</a>` : 'Nunca'}</td>
           <td style="white-space:nowrap;text-align:right">${u.active ? '<button class="btn sm" data-u="reset" title="Le da una contraseña temporal para entrar; al entrar la cambia">Nueva contraseña temporal</button> ' : ''}<button class="btn sm" data-u="more" aria-label="Más opciones">⋯</button></td></tr>`).join('')}
       </tbody></table></div>
       <div class="card-box" style="margin-bottom:16px"><h3 style="font-size:14px;font-weight:800;margin-bottom:6px">Roles</h3>
@@ -68,6 +69,7 @@
     if (App.vista && App.vista.nueva) App.Mejoras.adminExtras(main);
     main.onclick = e => {
       if (e.target.closest('.burger')) return App.toggleSide();
+      const hq = e.target.closest('[data-hq]'); if (hq) { quien = hq.dataset.hq; periodo = 'd30'; return; }
       if (e.target.closest('[data-lake=enviar]')) return enviarLago(e.target.closest('[data-lake=enviar]'));
       if (e.target.closest('[data-demo]')) {
         if (!confirm('¿Borrar todo lo de esta copia de demostración y volver a cargar los datos de ejemplo?')) return;
@@ -188,14 +190,86 @@
     }
     return out;
   }
-  async function historial(main) {
+  // Pestañas de Administración: personas, cambios e ingresos (solo administradores)
+  const tabsAdm = act => !App.isAdmin() ? '' : `<nav class="adm-tabs">${[['personas', '#/usuarios', 'Personas y acceso'], ['cambios', '#/historial', 'Historial de cambios'], ['ingresos', '#/historial/ingresos', 'Ingresos al sitio']]
+    .map(([k, h, l]) => `<a href="${h}" class="${k === act ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
+  const PERIODOS = { hoy: 'Hoy', d7: 'En los últimos 7 días', d30: 'En los últimos 30 días', todo: 'En todo el registro' };
+  let periodo = 'd30';
+  const desde = () => { const d = new Date(); d.setHours(0, 0, 0, 0); if (periodo === 'd7') d.setDate(d.getDate() - 6); else if (periodo === 'd30') d.setDate(d.getDate() - 29); else if (periodo === 'todo') return 0; return d.getTime(); };
+  const enPeriodo = iso => new Date(iso).getTime() >= desde();
+  const periodoSel = () => `<select class="fld" id="hPer">${Object.entries(PERIODOS).map(([k, l]) => `<option value="${k}" ${k === periodo ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  function csv(nombre, cab, filas) {
+    const c = v => { const t = String(v == null ? '' : v); return /[",;\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const blob = new Blob(['\ufeff' + [cab, ...filas].map(f => f.map(c).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${nombre}-${new Date().toLocaleDateString('en-CA')}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  /* ---------- ingresos al sitio (solo administradores) ---------- */
+  const TIPO_ING = { 'ingresó': ['Entró con su contraseña', 'ok'], 'usó el sitio': ['Abrió el sitio (sesión ya abierta)', 'uso'], 'salió': ['Cerró sesión', 'sal'], 'intento fallido': ['Intento fallido: contraseña incorrecta', 'mal'],
+    'intentó entrar (acceso desactivado)': ['Intentó entrar con el acceso desactivado', 'mal'], 'entró por primera vez': ['Creó su contraseña y entró por primera vez', 'ok'], 'restableció su contraseña e ingresó': ['Restableció su contraseña y entró', 'ok'] };
+  const esUso = a => { const t = TIPO_ING[a.tipo]; return !!t && (t[1] === 'ok' || t[1] === 'uso'); };
+  const dia = iso => new Date(iso).toLocaleDateString('en-CA');
+  async function ingresos(main) {
+    if (!App.isAdmin()) { main.innerHTML = '<div class="empty-box"><b>Solo los administradores ven los ingresos al sitio</b></div>'; return; }
+    main.innerHTML = '<div class="empty-box">Cargando…</div>';
+    const ruta = location.hash;
+    let items, users;
+    try { [items, users] = await Promise.all([App.api('GET', '/api/accesos?n=3000'), App.api('GET', '/api/usuarios')]); }
+    catch (e) { if (location.hash === ruta) main.innerHTML = `<div class="empty-box"><b>${esc(e.message)}</b></div>`; return; }
+    if (location.hash !== ruta) return;
+    const per = items.filter(a => enPeriodo(a.created_at));
+    const vis = per.filter(a => !quien || a.user_name === quien);
+    const activos = users.filter(u => u.active);
+    // Resumen por persona en el periodo
+    const filas = activos.map(u => {
+      const mias = per.filter(a => a.user_id === u.id), usos = mias.filter(esUso);
+      const equipos = {}; usos.forEach(a => { equipos[a.equipo] = (equipos[a.equipo] || 0) + 1; });
+      const eq = Object.entries(equipos).sort((a, b) => b[1] - a[1])[0];
+      return { u, ult: u.last_seen || u.last_login || null, dias: new Set(usos.map(a => dia(a.created_at))).size, entradas: mias.filter(a => a.tipo === 'ingresó' || /primera vez|restableció/.test(a.tipo)).length,
+        fallos: mias.filter(a => TIPO_ING[a.tipo] && TIPO_ING[a.tipo][1] === 'mal').length, equipo: eq ? eq[0] : '' };
+    }).sort((a, b) => String(b.ult || '').localeCompare(String(a.ult || '')));
+    const hoy = new Set(items.filter(a => esUso(a) && dia(a.created_at) === dia(new Date().toISOString())).map(a => a.user_id));
+    const con = filas.filter(f => f.dias > 0).length, nunca = filas.filter(f => !f.ult), fallos = per.filter(a => TIPO_ING[a.tipo] && TIPO_ING[a.tipo][1] === 'mal');
+    const personas = [...new Set(items.map(a => a.user_name).concat(activos.map(u => u.name)))].sort();
+    let day = '';
+    main.innerHTML = `<div class="page-h"><button class="burger" data-act="burger">☰</button><div><h1>Administración</h1><div class="sub">Quién ha entrado al sitio, cuándo y desde qué equipo</div></div></div>
+      ${tabsAdm('ingresos')}
+      <div class="hx-kpis">
+        <div><b>${hoy.size}</b><span>${hoy.size === 1 ? 'persona entró' : 'personas entraron'} hoy</span></div>
+        <div><b>${con} <small>de ${activos.length}</small></b><span>con acceso entraron ${PERIODOS[periodo].toLowerCase()}</span></div>
+        <div class="${fallos.length ? 'mal' : ''}"><b>${fallos.length}</b><span>${fallos.length === 1 ? 'intento fallido' : 'intentos fallidos'} ${PERIODOS[periodo].toLowerCase()}</span></div>
+        <div><b>${nunca.length}</b><span>${nunca.length === 1 ? 'persona no ha entrado nunca' : 'personas no han entrado nunca'}${nunca.length ? `: ${nunca.slice(0, 3).map(f => esc(f.u.name)).join(', ')}${nunca.length > 3 ? '…' : ''}` : ''}</span></div>
+      </div>
+      <div class="hx-fil"><select class="fld" id="hQuien"><option value="">Todas las personas</option>${personas.map(p => `<option ${p === quien ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>${periodoSel()}<span class="sp"></span><button class="btn sm" id="hCsv">Descargar CSV</button></div>
+      <div class="card-box" style="padding:0;overflow:auto;margin-bottom:16px"><table class="lst hx-tab"><thead><tr><th>Persona</th><th title="La última vez que abrió el sitio">Último uso</th><th title="Días distintos en que abrió el sitio, en el periodo">Días con uso</th><th title="Veces que escribió su contraseña para entrar, en el periodo">Entradas con contraseña</th><th>Intentos fallidos</th><th>Equipo más usado</th></tr></thead><tbody>
+        ${filas.filter(f => !quien || f.u.name === quien).map(f => `<tr class="${f.ult ? '' : 'off'}"><td><button class="t-lnk" data-hq="${esc(f.u.name)}"><b>${esc(f.u.name)}</b></button><div class="faint" style="font-size:11.5px">${esc(ROLES[rolDe(f.u)] || f.u.role)}</div></td>
+          <td>${f.ult ? `<span title="${esc(new Date(f.ult).toLocaleString('es-CO'))}">${esc(App.d.ago(f.ult))}</span>` : '<span class="muted">Nunca</span>'}</td><td class="num">${f.dias || '<span class="muted">0</span>'}</td><td class="num">${f.entradas || '<span class="muted">0</span>'}</td>
+          <td class="num">${f.fallos ? `<span class="hx-mal">${f.fallos}</span>` : '<span class="muted">0</span>'}</td><td class="muted">${esc(f.equipo || '—')}</td></tr>`).join('')}
+      </tbody></table></div>
+      <h3 class="hx-h3">Detalle</h3>
+      ${vis.length ? vis.map(a => { const d = dia(a.created_at), hd = d !== day ? `<div class="h-day">${esc(App.d.fmtLong(d))}</div>` : ''; day = d; const t = TIPO_ING[a.tipo] || [a.tipo, ''];
+        return hd + `<div class="h-item hx-${t[1]}"><span class="hr">${new Date(a.created_at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</span><span><b>${esc(a.user_name)}</b> · ${esc(t[0])} <span class="cp">· ${esc(a.equipo || '')}</span></span></div>`; }).join('')
+        : `<div class="card-box"><div class="empty-box"><b>Sin ingresos registrados ${PERIODOS[periodo].toLowerCase()}</b><div class="muted" style="margin-top:6px">El registro empezó con esta versión del sitio: lo anterior no quedó guardado.</div></div></div>`}
+      <p class="faint hx-nota">Se registra cada entrada con contraseña, la primera vez de cada día que alguien abre el sitio con la sesión ya abierta, los cierres de sesión y los intentos fallidos con un correo que existe. No se guarda la dirección IP.</p>`;
+    $('#hQuien', main).onchange = e => { quien = e.target.value; ingresos(main); };
+    $('#hPer', main).onchange = e => { periodo = e.target.value; ingresos(main); };
+    $('#hCsv', main).onclick = () => csv('ingresos-al-sitio', ['Fecha', 'Hora', 'Persona', 'Correo', 'Qué pasó', 'Equipo'], vis.map(a => { const f = new Date(a.created_at);
+      return [dia(a.created_at), f.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), a.user_name, a.email || '', (TIPO_ING[a.tipo] || [a.tipo])[0], a.equipo || '']; }));
+    main.onclick = e => {
+      if (e.target.closest('.burger')) return App.toggleSide();
+      const q = e.target.closest('[data-hq]'); if (q) { quien = quien === q.dataset.hq ? '' : q.dataset.hq; ingresos(main); }
+    };
+  }
+
+  async function historial(main, params) {
+    if ((params || [])[0] === 'ingresos') return ingresos(main);
     main.innerHTML = '<div class="empty-box">Cargando…</div>';
     const ruta = location.hash;
     let items;
-    try { items = await App.api('GET', '/api/historial'); } catch (e) { if (location.hash === ruta) main.innerHTML = `<div class="empty-box"><b>${esc(e.message)}</b></div>`; return; }
+    try { items = await App.api('GET', '/api/historial?n=1500'); } catch (e) { if (location.hash === ruta) main.innerHTML = `<div class="empty-box"><b>${esc(e.message)}</b></div>`; return; }
     if (location.hash !== ruta) return;
     const personas = [...new Set(items.map(h => h.user_name))].sort();
-    const vis = items.filter(h => !quien || h.user_name === quien);
+    const vis = items.filter(h => (!quien || h.user_name === quien) && enPeriodo(h.created_at));
     let day = '';
     const link = h => {
       if (h.coll === 'projects' && App.byId('projects', h.record_id)) return `#/proyectos/${h.record_id}`;
@@ -204,14 +278,18 @@
       if (h.coll === 'sessions' && App.byId('sessions', h.record_id)) return `ses:${h.record_id}`;
       return null;
     };
-    main.innerHTML = `<div class="page-h"><button class="burger" data-act="burger">☰</button><div><h1>Historial</h1><div class="sub">Quién cambió qué y cuándo, últimos ${items.length} cambios</div></div><span class="sp"></span>
-      <select class="fld" id="hQuien" style="width:auto"><option value="">Todas las personas</option>${personas.map(p => `<option ${p === quien ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+    main.innerHTML = `<div class="page-h"><button class="burger" data-act="burger">☰</button><div><h1>${App.isAdmin() ? 'Administración' : 'Historial'}</h1><div class="sub">Quién cambió qué y cuándo: ${vis.length} ${vis.length === 1 ? 'cambio' : 'cambios'}${quien ? ' de ' + esc(quien) : ''} ${PERIODOS[periodo].toLowerCase()}</div></div></div>
+      ${tabsAdm('cambios')}
+      <div class="hx-fil"><select class="fld" id="hQuien"><option value="">Todas las personas</option>${personas.map(p => `<option ${p === quien ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>${periodoSel()}<span class="sp"></span><button class="btn sm" id="hCsv">Descargar CSV</button></div>
       ${vis.length ? agrupar(vis).map(h => { const d = h.created_at.slice(0, 10), hd = d !== day ? `<div class="h-day">${esc(App.d.fmtLong(new Date(h.created_at).toLocaleDateString('en-CA')))}</div>` : ''; day = d;
         const hora = new Date(h.created_at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
         if (h.grupo) return hd + `<div class="h-item"><span class="hr">${hora}</span><span><b>${esc(h.user_name)}</b> ${h.creadas === h.n ? 'cargó' : 'actualizó'} ${h.n} actividades del cronograma${h.nombre ? ` de <a href="#/proyectos/${h.pid}/cronograma">«${esc(h.nombre)}»</a>` : ''}</span></div>`;
         const l = link(h);
         return hd + `<div class="h-item"><span class="hr">${new Date(h.created_at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</span><span><b>${esc(h.user_name)}</b> ${esc(h.accion)} ${esc(COLL[h.coll] || '')} ${l ? `<a href="${l.startsWith('ses:') ? '#' : l}" ${l.startsWith('ses:') ? `data-ses="${l.slice(4)}"` : ''}>«${esc(h.nombre)}»</a>` : `«${esc(h.nombre)}»`}${(h.campos || []).length ? ` <span class="cp">· ${esc(campos(h.campos))}</span>` : ''}</span></div>`; }).join('') : '<div class="card-box"><div class="empty-box"><b>Aún no hay cambios registrados</b></div></div>'}`;
     $('#hQuien', main).onchange = e => { quien = e.target.value; historial(main); };
+    $('#hPer', main).onchange = e => { periodo = e.target.value; historial(main); };
+    $('#hCsv', main).onclick = () => csv('historial-de-cambios', ['Fecha', 'Hora', 'Persona', 'Acción', 'Qué', 'Campos'], vis.map(h => { const f = new Date(h.created_at);
+      return [f.toLocaleDateString('en-CA'), f.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), h.user_name, h.accion, ((COLL[h.coll] || '') + ' ' + (h.nombre || '')).trim(), campos(h.campos)]; }));
     main.onclick = e => {
       if (e.target.closest('.burger')) return App.toggleSide();
       const s = e.target.closest('[data-ses]'); if (s) { e.preventDefault(); App.Agenda.openSession(s.dataset.ses); }
