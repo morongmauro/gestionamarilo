@@ -810,8 +810,9 @@
     let base = null;
     pids.forEach((pid, i) => {
       const p = App.byId('projects', pid), M = modelo(pid), raiz = 'p:' + pid;
-      // Un color por fase (el mismo del Mapa ICE), no uno distinto por iniciativa
-      sections.push({ id: raiz, name: App.projectName(p), position: i, parentId: null, enabled: true, color: colorFase(p) });
+      // Un solo color para todas las iniciativas: así el color de las barras solo dice el estado
+      // (verde completada, rojo atrasada); la fase va escrita antes del nombre
+      sections.push({ id: raiz, name: faseTxt(p) + App.projectName(p), position: i, parentId: null, enabled: true, color: '#7C6BB0' });
       const tops = new Map();
       M.sections.forEach(s => { tops.set(s.id, s.parentId && M.sections.some(x => x.id === s.parentId) ? s.parentId : s.id); });
       P.ordenSecciones(M.sections).filter(s => tops.get(s.id) === s.id).forEach((s, k) => sections.push({ id: s.id, name: s.name, position: k, parentId: raiz, enabled: s.enabled }));
@@ -823,8 +824,8 @@
     M.summary = resumen(activities, M.today);
     return M;
   }
-  const COLOR_FASE = { 1: '#5B9BEA', 2: '#F08A5D', 3: '#3FC293' };
-  const colorFase = p => { const ec = App.estadoCol(), k = window.Fases && ec ? Fases.clasificar((p.props || {})[ec.id]) : null; return COLOR_FASE[k] || '#B9B5C6'; };
+  const FASE_TXT = { 1: 'F1', 2: 'F2', 3: 'F3', cerrada: 'Cerrada', pausa: 'En pausa', cancelada: 'Cancelada' };
+  const faseTxt = p => { const t = FASE_TXT[App.faseK(p)]; return t ? `${t} · ` : ''; };
   function renderPortafolio(el, pids) { montar(el, null, modeloPortafolio(pids)); }
 
   // Mientras se arrastra, se elige en una lista o se guarda, la sincronización no repinta encima
@@ -855,9 +856,9 @@
       <div class="pf-bar cr-bar">
         ${App.fdd('elegir', 'Iniciativa', actual ? App.projectName(actual) : `Todas (${conPlan.length})`, { on: !!actual, attr: 'data-cr', title: 'Ver todas las iniciativas o el cronograma de una' })}
         ${!pid && ec ? App.fdd('fase', 'Fase', filtro || 'Todas', { on: !!filtro, attr: 'data-cr' }) : ''}
-        ${!pid && conPlan.length ? '<span class="sp"></span><span class="t-lgd cr-lgd"><span><i style="background:#5B9BEA"></i>Fase 1</span><span><i style="background:#F08A5D"></i>Fase 2</span><span><i style="background:#3FC293"></i>Fase 3</span><span><i style="background:#B9B5C6"></i>Otra</span></span>' : ''}</div>
+</div>
       ${actual ? ''
-        : conPlan.length ? `<div class="cr-ve"><span>Vista general${filtro ? ` de ${esc(filtro)}` : ''}, solo consulta: cada iniciativa es una etapa, con el color de su fase. Para ver o editar una, elíjala en «Iniciativa».</span></div>`
+        : conPlan.length ? `<div class="cr-ve"><span>Vista general${filtro ? ` de ${esc(filtro)}` : ''}, solo consulta: cada iniciativa aparece como un grupo y antes de su nombre va su fase (F1 planeación, F2 ejecución y piloto, F3 escalamiento). Para ver o editar una, elíjala en «Iniciativa».</span><span class="t-lgd cr-lgd" title="El color de cada barra dice cómo va la actividad"><span><i style="background:var(--good)"></i>Completada</span><span><i style="background:#7C6BB0"></i>Pendiente o en curso</span><span><i style="background:var(--crit)"></i>Atrasada</span></span></div>`
         : `<section class="t-card"><div class="t-vacio"><b>Aún no hay cronogramas${filtro ? ' en esta fase' : ''}.</b><br>Abra una iniciativa para armar el suyo, pegarlo desde Excel o traerlo de la app de gestión.<br><button class="btn primary sm" data-cr="elegir" style="margin-top:10px">Elegir iniciativa</button></div></section>`}
       <div id="gBox"></div>
       ${!pid && sinPlan.length ? `<details class="cr-sin"><summary>${sinPlan.length} iniciativa${sinPlan.length === 1 ? '' : 's'} sin cronograma</summary><div>${sinPlan.map(p => `<a href="#/cronograma/${p.id}">${esc(App.projectName(p))}</a>`).join('')}</div></details>` : ''}`;
