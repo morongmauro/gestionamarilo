@@ -641,7 +641,7 @@
         ${fdd('grupo', agr === 'area' ? 'Área' : 'Etapa', grupoAct ? grupoAct.name : 'Todas', !!grupoAct, `Ver una sola ${agr === 'area' ? 'área' : 'etapa'}`)}
         ${fdd('resp', 'Responsable', respAct || 'Todos', !!respAct, 'Ver solo lo de un responsable')}
         <div class="pl-bar-r">
-          <button class="pl-optbtn${solo ? ' on' : ''}" onclick="planSetOpt('soloEtapas',${!solo})" title="${solo ? 'Volver a ver todas las actividades' : 'Ver solo el resumen de cada etapa (vista macro)'}">${solo ? 'Ver actividades' : 'Solo etapas'}</button>
+          <button type="button" class="fdd fsw${solo ? ' on' : ''}" aria-pressed="${solo}" onclick="planSetOpt('soloEtapas',${!solo})" title="${solo ? 'Volver a ver todas las actividades' : 'Ver solo el resumen de cada etapa (vista macro)'}">${solo ? 'Ver actividades' : 'Solo etapas'}</button>
           <button type="button" class="fdd${abierto === 'cols' ? ' abierta' : ''}" onclick="planSetOpt('verOpciones',false);planSetOpt('verCols',${!opts.verCols})" title="Mostrar u ocultar columnas"><span>Columnas</span></button>
           <button type="button" class="fdd${abierto === 'vista' ? ' abierta' : ''}" onclick="planSetOpt('verCols',false);planSetOpt('verOpciones',${!opts.verOpciones})" title="Gantt o tabla, agrupación, escala y qué mostrar"><span>Vista</span><em>${full ? 'Tabla' : 'Gantt'}</em></button>
         </div>
