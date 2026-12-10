@@ -64,7 +64,7 @@
     const casosNuevos = H.filter(x => x.coll === 'cases' && /^cre/.test(x.accion || '') && !App.esEjemplo(x.record_id && (App.S.cases.find(c => c.id === x.record_id) || {}).project_id)).map(nom);
     const fase = H.filter(x => x.coll === 'projects' && (x.campos || []).includes(ec ? ec.id : 'estado') && !App.esEjemplo(x.record_id)).map(nom);
     const ultimaFase = hist.filter(x => x.coll === 'projects' && (x.campos || []).includes(ec ? ec.id : 'estado')).map(x => x.created_at.slice(0, 10)).sort().pop() || null;
-    const hitos = App.S.activities.filter(a => a.hito && !App.esEjemplo(a.project_id) && App.enAlcance(App.byId('projects', a.project_id) || {}) && a.fin && a.fin > desde && a.fin <= hoy);
+    const hitos = App.S.activities.filter(a => a.hito && !App.esEjemplo(a.project_id) && App.actViva(a) && App.enAlcance(App.byId('projects', a.project_id) || {}) && a.fin && a.fin > desde && a.fin <= hoy);
     const cumplidos = hitos.filter(a => Number(a.avance) >= 100).length;
     const rNuevos = D.riesgos.filter(z => (z.r.creado || '') > desde);
     return { casosNuevos: [...new Set(casosNuevos)], fase: [...new Set(fase)], ultimaFase, hitos: hitos.length, cumplidos, rNuevos, rCrit: rNuevos.filter(z => z.v >= 15).length };
@@ -184,7 +184,7 @@
     document.documentElement.classList.add('pv-pantalla');
     const lim = App.d.add(d.hoy, 30);
     const evs = App.S.sessions.filter(s => s.fecha >= d.hoy && s.fecha <= lim && s.estado !== 'Cancelada').map(s => ({ f: s.fecha, t: App.Agenda ? App.Agenda.tituloOf(s) : 'Comité', s: plural((s.proyectos || []).length, 'iniciativa', 'iniciativas') + ' en agenda', k: 'c' }))
-      .concat(App.S.activities.filter(a => a.hito && !App.esEjemplo(a.project_id) && (a.fin || a.inicio) >= d.hoy && (a.fin || a.inicio) <= lim).map(a => ({ f: a.fin || a.inicio, t: a.name || 'Hito', s: App.projectName(App.byId('projects', a.project_id) || {}), k: 'h' })))
+      .concat(App.S.activities.filter(a => a.hito && !App.esEjemplo(a.project_id) && App.actViva(a) && (a.fin || a.inicio) >= d.hoy && (a.fin || a.inicio) <= lim).map(a => ({ f: a.fin || a.inicio, t: a.name || 'Hito', s: App.projectName(App.byId('projects', a.project_id) || {}), k: 'h' })))
       .sort((a, b) => a.f.localeCompare(b.f)).slice(0, 5);
     const pend = D.rev.slice(0, 1).map(c => ({ n: App.projectName(App.byId('projects', c.project_id)), s: `caso por aprobar, VPN ${m(Finanzas.calc(c).vpn)}`, k: 'y' }))
       .concat(D.crit.slice(0, 3).map(z => ({ n: App.projectName(z.x.p), s: txt(z.out.filter(o => o.sev >= 3)[0] || {}).toLowerCase(), k: 'r' })));

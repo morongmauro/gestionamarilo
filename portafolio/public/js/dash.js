@@ -112,6 +112,8 @@
     const hoy = d.hoy, en14 = App.d.add(hoy, 14);
     return d.filas.map(x => {
       const p = x.p, pl = App.planOf(p.id), out = [], enOp = App.escalada(p); // en Fase 3 el cronograma ya es historia
+      // En pausa, cerrada o cancelada: no genera alertas (ni de cronograma, riesgos, compromisos o comités)
+      if (App.fueraFase(p)) return { x, out, pausado: true, malo: false, max: 0 };
       const st = estadoDe(x.pc);
       // Si no ha registrado nada no se sabe si capturó: se pide registrar (atención), no se acusa rezago (rojo)
       // La captura se calcula sola desde el escalamiento: ya no hay alertas de ritmo ni de «falta registrar»
@@ -289,7 +291,7 @@
     const hoy = d.hoy, lim = App.d.add(hoy, 30);
     const ses = App.S.sessions.filter(s => s.fecha >= hoy && s.fecha <= lim && s.estado !== 'Cancelada')
       .map(s => ({ f: s.fecha, t: App.Agenda ? App.Agenda.tituloOf(s) : 'Comité', s: (s.proyectos || []).length ? `${s.proyectos.length} iniciativa${s.proyectos.length === 1 ? '' : 's'} en agenda` : 'Sin iniciativas en agenda todavía', href: '#/agenda' }));
-    const hitos = App.S.activities.filter(a => a.hito && !App.esEjemplo(a.project_id) && (a.fin || a.inicio) >= hoy && (a.fin || a.inicio) <= lim)
+    const hitos = App.S.activities.filter(a => a.hito && !App.esEjemplo(a.project_id) && App.actViva(a) && (a.fin || a.inicio) >= hoy && (a.fin || a.inicio) <= lim)
       .map(a => { const p = App.byId('projects', a.project_id); return p ? { f: a.fin || a.inicio, t: 'Hito, ' + (a.name || 'sin nombre'), s: App.projectName(p), href: `#/cronograma/${p.id}` } : null; }).filter(Boolean);
     const ev = ses.concat(hitos).sort((a, b) => a.f.localeCompare(b.f)).slice(0, 5);
     const venc = App.S.sessions.flatMap(s => s.compromisos || []).filter(k => !k.hecho && k.fecha && k.fecha < hoy && (k.texto || '').trim()).length;

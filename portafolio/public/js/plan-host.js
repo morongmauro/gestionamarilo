@@ -33,7 +33,7 @@
   const dayDiff = (a, b) => App.d.diff(a, b);
   const toast = (m, ok = true) => App.toast(String(m).replace(/^⚠\s*/, ''), ok === false);
   const optsDe = () => (cur && cur.pid ? opts : optsPort);
-  const editable = () => !!(cur && cur.pid && !cur.ro && document.body.contains(cur.el));
+  const editable = () => !!(cur && cur.pid && !cur.ro && !(cur.M && cur.M.cerrado && !cur.abrir) && document.body.contains(cur.el));
 
   /* ---------- Del portafolio al modelo de la hoja (y de vuelta) ---------- */
   const lista = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(x => String(x || '').trim()).filter(Boolean);
@@ -70,6 +70,7 @@
     const M = {
       pid, sections: (App.S.sections || []).filter(s => s.project_id === pid).map(aModeloSec), activities: nat.map(aModelo),
       tasks: [], notas, miembros: p.miembros || [], lineaBase: p.linea_base_at || null, fechaMeta: p.fecha_meta || null, today: hoy(),
+      cerrado: App.cerrada(p),
     };
     recalcular(M);
     return M;
@@ -145,6 +146,8 @@
     M.today = hoy();
     M.activities.forEach(a => derivar(a, M.today));
     rutaCritica(M.activities);
+    // Iniciativa cerrada o cancelada: el cronograma queda cerrado; nada se marca atrasado, próximo ni en riesgo
+    if (M.cerrado) M.activities.forEach(a => { a.alerta = null; if (a.estadoEfectivo === 'retrasada') a.estadoEfectivo = a.status; a.pctEsperado = null; a.criticaEnRiesgo = false; });
     M.summary = resumen(M.activities, M.today);
   }
 
@@ -673,7 +676,7 @@
   const fmt = v => (v ? App.d.fmt(v) : '—');
   function kpis(M) {
     const s = M.summary; if (!s || !s.total) return '';
-    const dif = M.fechaMeta && s.fechaFinal ? P.cal.difHabiles(M.fechaMeta, s.fechaFinal) : null;
+    const dif = M.fechaMeta && s.fechaFinal && !M.cerrado ? P.cal.difHabiles(M.fechaMeta, s.fechaFinal) : null; // cerrado: no se compara contra la meta
     const delta = s.avanceEsperado != null ? s.avance - s.avanceEsperado : null;
     return `<span class="mesa-kpis">
       <span title="Promedio del avance de las actividades vs. lo que deberían llevar hoy según sus fechas"><b>${s.avance}%</b> avance${s.avanceEsperado != null ? `, plan ${s.avanceEsperado}%${delta < -10 ? ' <em style="color:var(--crit-ink)">▼</em>' : ''}` : ''}</span>
@@ -705,6 +708,7 @@
     const o = optsDe();
     o.owner = o.editable = editable();
     const head = $('.plan-head', cur.el), body = $('#plan-body', cur.el);
+    avisoCerrado();
     if (cur.pid && !(cur.M.activities || []).length && !(cur.M.sections || []).length && !cur.armar) {
       head.innerHTML = '';
       body.innerHTML = editable() ? `<div class="cr-vacio"><div class="cr-ill" aria-hidden="true"><i></i><i></i><i></i></div><div><h3>Esta iniciativa aún no tiene cronograma</h3>
@@ -729,6 +733,17 @@
     requestAnimationFrame(() => P.dibujarLineas());
     if (cur.pid && App.Novedades) App.Novedades.marcar(cur.el, cur.pid);
   }
+  // Iniciativa cerrada o cancelada: el cronograma queda cerrado (solo consulta y sin alertas). Quien edita puede abrirlo para corregir algo.
+  function avisoCerrado() {
+    const av = $('.plan-cerrado', cur.el); if (!av) return;
+    const p = cur.pid && App.byId('projects', cur.pid);
+    if (!p || !cur.M.cerrado) { av.hidden = true; av.innerHTML = ''; return; }
+    const fase = App.faseK(p) === 'cancelada' ? 'cancelada' : 'cerrada', puede = !cur.ro;
+    av.hidden = false; av.classList.toggle('abierto', !!cur.abrir);
+    av.innerHTML = cur.abrir
+      ? `<i class="ico ico-alerta" aria-hidden="true"></i><span><b>Editando un cronograma cerrado.</b> La iniciativa sigue ${fase}: sus fechas no generan alertas ni atrasos.</span><button class="btn sm" data-pc="cerrar">Listo, volver a cerrar</button>`
+      : `<i class="ico ico-ok" aria-hidden="true"></i><span><b>Cronograma cerrado.</b> La iniciativa está ${fase}: sus actividades quedan como registro y no generan alertas, atrasos ni avisos de próximos hitos.${puede ? '' : ' Solo consulta.'}</span>${puede ? '<button class="btn sm ghost" data-pc="abrir" title="Para corregir algo puntual. Para reactivarla, cambie la fase de la iniciativa.">Editar de todos modos</button>' : ''}`;
+  }
   // Al abrir el cronograma, la línea de tiempo queda sobre hoy: hoy se ve cerca del borde izquierdo del Gantt, con unos días antes
   function irAHoy(wrap) {
     const hoy = wrap.querySelector('.pl-hoy'); if (!hoy) return;
@@ -742,7 +757,8 @@
   }
   function montar(el, pid, M) {
     cur = { el, pid, M, ro: !App.puedeRegistrar() };
-    el.innerHTML = `<div class="pf-plan${pid ? '' : ' port'}"><div class="plan-head"></div><div id="plan-body"></div></div>`;
+    el.innerHTML = `<div class="pf-plan${pid ? '' : ' port'}"><div class="plan-cerrado" hidden></div><div class="plan-head"></div><div id="plan-body"></div></div>`;
+    $('.plan-cerrado', el).addEventListener('click', ev => { const b = ev.target.closest('[data-pc]'); if (!b) return; cur.abrir = b.dataset.pc === 'abrir'; pintar(); });
     $('.plan-head', el).addEventListener('click', ev => {
       const b = ev.target.closest('[data-ph]'); if (!b || b.disabled) return;
       const a = b.dataset.ph;

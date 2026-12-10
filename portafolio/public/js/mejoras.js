@@ -205,11 +205,11 @@
         ${compPrev.length ? `<h3>Compromisos abiertos de sesiones anteriores</h3><ul class="prep-lista">${compPrev.map(k => `<li><b>${esc(k.texto)}</b>, ${esc(k.responsable || 'sin responsable')}${k.fecha ? `, vence ${esc(App.d.fmtShort(k.fecha))}${k.fecha < hoy() ? ' <span class="crit">(vencido)</span>' : ''}` : ''} <span class="faint">· ${esc(App.Agenda.tituloOf(k.s))} ${esc(App.d.fmtShort(k.s.fecha))}</span></li>`).join('')}</ul>` : ''}
         ${ps.map(p => { const pl = App.planOf(p.id), caso = App.caseOf(p.id), f = caso ? Finanzas.calc(caso) : null, ult = decisionesDe(p.id)[0];
           const caps = (caso ? caso.captado || [] : []).filter(c => c.mes && c.mes.startsWith(Y + '-')), cap = caps.reduce((a, c) => a + (Number(c.valor) || 0), 0);
-          const alertas = [];
+          const alertas = [], fuera = App.fueraFase(p); // en pausa, cerrada o cancelada: sin alertas
           if (pl.atrasadas) alertas.push(`${pl.atrasadas} actividad${pl.atrasadas > 1 ? 'es' : ''} atrasada${pl.atrasadas > 1 ? 's' : ''}`);
-          if (p.fecha_meta && pl.fin && pl.fin > p.fecha_meta) alertas.push('termina después de la fecha meta');
-          if (App.masInd() && f && f.vpn != null && f.vpn < 0) alertas.push('VPN negativo');
-          const vencidos = App.S.sessions.flatMap(x => (x.proyectos || []).includes(p.id) ? (x.compromisos || []) : []).filter(k => !k.hecho && k.fecha && k.fecha < hoy()).length; if (vencidos) alertas.push(`${vencidos} compromiso${vencidos > 1 ? 's' : ''} vencido${vencidos > 1 ? 's' : ''}`);
+          if (!fuera && p.fecha_meta && pl.fin && pl.fin > p.fecha_meta) alertas.push('termina después de la fecha meta');
+          if (!fuera && App.masInd() && f && f.vpn != null && f.vpn < 0) alertas.push('VPN negativo');
+          const vencidos = App.S.sessions.flatMap(x => (x.proyectos || []).includes(p.id) ? (x.compromisos || []) : []).filter(k => !k.hecho && k.fecha && k.fecha < hoy()).length; if (vencidos && !fuera) alertas.push(`${vencidos} compromiso${vencidos > 1 ? 's' : ''} vencido${vencidos > 1 ? 's' : ''}`);
           return `<div class="prep-p"><div class="prep-h"><h2>${esc(App.projectName(p))}</h2>${ec ? `<span class="pill cl-${App.optColor(ec, (p.props || {})[ec.id])}">${esc((p.props || {})[ec.id] || '')}</span>` : ''}</div>
             ${p.frase ? `<p class="fr">${esc(p.frase)}</p>` : ''}
             <div class="prep-g">

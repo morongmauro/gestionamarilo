@@ -54,6 +54,13 @@ App.byId = (coll, id) => App.S[coll].find(x => x.id === id) || null;
 App.titleCol = () => App.S.columns.find(c => c.type === 'title') || App.S.columns[0] || { id: 'proyecto' };
 App.projectName = p => (p && (p.props || {})[App.titleCol().id]) || 'Iniciativa sin nombre';
 // Fase 3 (escalamiento): ya está implementada en el negocio; el cronograma queda como registro y se sigue por la captura de valor
+// Fuera de fase: en pausa, cerrada o cancelada. No genera alertas ni avisos de cronograma.
+App.faseK = p => { const ec = App.estadoCol(); return window.Fases ? Fases.clasificar(((p && p.props) || {})[ec ? ec.id : ''] || '') : null; };
+App.fueraFase = p => { const k = App.faseK(p); return k === 'pausa' || k === 'cerrada' || k === 'cancelada'; };
+// Cerrada o cancelada: además, su cronograma queda cerrado (nada atrasado, solo consulta)
+App.cerrada = p => { const k = App.faseK(p); return k === 'cerrada' || k === 'cancelada'; };
+// ¿La actividad cuenta para avisos (próximos hitos, atrasos)? No, si su iniciativa está fuera de fase
+App.actViva = a => { const p = a && App.byId('projects', a.project_id); return !!p && !App.fueraFase(p); };
 App.escalada = p => { const ec = App.estadoCol(); return !!(ec && window.Fases && Fases.clasificar(((p && p.props) || {})[ec.id] || '') === 3); };
 /* ---------- Valor estimado a mano (cuando no hay caso de negocio) ----------
    Se parte de lo que se sabe: cuánto genera en un año ya andando, desde qué año, cómo arranca y cuántos años genera
@@ -174,8 +181,9 @@ App.planOf = pid => {
   const fin = acts.map(a => a.fin || a.inicio).filter(Boolean).sort().pop() || null;
   let w = 0, s = 0;
   acts.forEach(a => { const d = a.inicio && a.fin ? Math.max(1, App.d.diff(a.inicio, a.fin) + 1) : 1; w += d; s += d * (a.avance || 0); });
-  const atrasadas = acts.filter(a => a.fin && a.fin < App.d.today() && (a.avance || 0) < 100).length;
-  return { acts, ini, fin, avance: w ? Math.round(s / w) : 0, atrasadas };
+  const cerrado = App.cerrada(App.byId('projects', pid)); // cronograma cerrado: nada cuenta como atrasado
+  const atrasadas = cerrado ? 0 : acts.filter(a => a.fin && a.fin < App.d.today() && (a.avance || 0) < 100).length;
+  return { acts, ini, fin, avance: w ? Math.round(s / w) : 0, atrasadas, cerrado };
 };
 
 const replaceIn = (coll, doc) => { const i = App.S[coll].findIndex(x => x.id === doc.id); if (i >= 0) App.S[coll][i] = doc; else App.S[coll].push(doc); };

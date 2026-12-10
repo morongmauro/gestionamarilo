@@ -307,6 +307,11 @@
   .pf-plan{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px 16px}
   .pf-plan.port{padding-top:10px}
   .plan-head{display:flex;justify-content:space-between;align-items:center;gap:10px 12px;flex-wrap:wrap;margin-bottom:10px}
+  .plan-cerrado{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,#160B29 7%,var(--card));border:1px solid color-mix(in srgb,#160B29 16%,transparent);font-size:12.5px;line-height:1.45;color:var(--ink)}
+  .plan-cerrado[hidden]{display:none}
+  .plan-cerrado span{flex:1;min-width:220px}
+  .plan-cerrado .ico{width:18px;height:18px;flex-shrink:0;opacity:.75}
+  .plan-cerrado.abierto{background:color-mix(in srgb,#FFC900 16%,var(--card));border-color:color-mix(in srgb,#FFC900 55%,transparent)}
   .plan-head-l,.plan-head-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .plan-head-l{position:relative;min-height:30px}
   .saving-dot{position:absolute;left:2px;top:-12px;white-space:nowrap;font-size:9.5px;font-weight:600;color:var(--faint);opacity:0;transition:opacity .2s}
