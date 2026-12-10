@@ -1135,3 +1135,13 @@ table.lb .lb-seccion td.ent{color:#160B29}
 .ag-fuente .ag-ini:hover{background:#FFC900;color:#160B29}
 tr.pl-act.ag-foco>td{animation:agFoco 4s ease-out}
 @keyframes agFoco{0%,55%{background:#FFE680}100%{background:transparent}}
+/* Agente: de qué es la consulta (la página abierta o todo el portafolio) */
+.ag-alc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 12px 0 14px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,#FFC900 16%,transparent);font-size:11.5px;color:var(--ink)}
+.ag-alc:empty{display:none}
+.ag-alc-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-alc-t b{font-weight:700}
+.ag-alc .t-lnk{font-size:11.5px;white-space:nowrap}
+.ag-ir{display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);background:var(--card,#fff);color:var(--ink);font:600 12px Montserrat,sans-serif;cursor:pointer}
+.ag-ir:hover{background:#FFC900;border-color:#FFC900;color:#160B29}
+a.ag-ir.ag-ini{background:var(--card,#fff);padding:4px 10px;border-radius:999px;text-decoration:none}
+a.ag-ir.ag-ini:hover{background:#FFC900}

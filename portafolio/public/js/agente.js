@@ -131,18 +131,47 @@
 
   const m = v => (v ? App.moneyShort(v) : '$0');
   // Resumen del portafolio que la persona puede ver (un invitado solo recibe sus iniciativas)
-  function contexto() {
+  /* ---------- Alcance: de qué es la consulta ----------
+     En la página de una iniciativa, el agente lee solo esa iniciativa (rápido y con pocos tokens); en las demás páginas, todo el portafolio.
+     «fijo» lo cambia la persona: 'todo' (todo el portafolio aunque esté en una iniciativa) o { pid } («hacerlo desde aquí»). Al cambiar de página vuelve a seguir la página. */
+  let fijo = null;
+  const SECC = { cronograma: 'Cronograma', caso: 'Caso de negocio', riesgos: 'Riesgos', valor: 'Captura y OKR', info: 'Información general' };
+  function alcance() {
+    const m0 = /^#\/proyectos\/([^/?]+)(?:\/([a-z]+))?/.exec(location.hash), enPag = m0 && App.byId('projects', decodeURIComponent(m0[1]));
+    if (fijo === 'todo') return { tipo: 'todo', enPag: !!enPag };
+    const p = fijo && fijo.pid ? App.byId('projects', fijo.pid) : enPag;
+    if (!p) return { tipo: 'todo', enPag: false };
+    const sec = fijo && fijo.pid ? '' : (m0[2] && SECC[m0[2]] ? m0[2] : '');
+    return { tipo: 'iniciativa', pid: p.id, nombre: App.projectName(p), sec, seccion: SECC[sec] || '', enPag: !!enPag, aqui: !!(fijo && fijo.pid) };
+  }
+  function contexto(alc) {
+    alc = alc || alcance();
+    if (alc.tipo === 'iniciativa') return contextoIniciativa(alc);
     const Y = +App.d.today().slice(0, 4), ec = App.estadoCol(), L = [];
     let D = null; try { D = App.Dash.datos({ anio: Y, estado: '', tipo: '', alcance: 'todos' }); } catch (e) { D = null; }
     const filas = new Map(D ? D.filas.map(f => [f.p.id, f]) : []);
     const ps = App.projectsSorted().filter(p => !App.esEjemplo(p));
     if (D) L.push(`Totales ${Y} (aproximados): capturado ${m(D.captadoY)}; proyectado en el año ${m(D.proyectadoY)}. Iniciativas: ${ps.length}.`);
-    const prop = (p, id) => { const v = (p.props || {})[id]; return Array.isArray(v) ? v.join(', ') : v == null ? '' : String(v); };
-    for (const p of ps) {
-      const f = filas.get(p.id), pl = App.planOf(p.id), caso = App.caseOf(p.id), rr = App.Riesgos ? App.Riesgos.resumen(p) : null;
+    for (const p of ps) L.push(bloque(p, filas.get(p.id), Y));
+    return contextoResto(L, ps, null);
+  }
+  // Solo la iniciativa de la página: su ficha, su cronograma, su caso y la lista corta de las demás (solo nombres, para reconocerlas)
+  function contextoIniciativa(alc) {
+    const p = App.byId('projects', alc.pid), Y = +App.d.today().slice(0, 4);
+    let f = null; try { const D = App.Dash.datos({ anio: Y, estado: '', tipo: '', alcance: 'todos' }); f = D.filas.find(x => x.p.id === p.id) || null; } catch (e) { f = null; }
+    const ec = App.estadoCol(), otras = App.projectsSorted().filter(x => !App.esEjemplo(x) && x.id !== p.id);
+    const L = [`ALCANCE DE ESTA CONSULTA: solo la iniciativa «${App.projectName(p)}»${alc.seccion ? ', página ' + alc.seccion : ''}. No hay datos de las demás iniciativas.`, bloque(p, f, Y)];
+    L.push('Otras iniciativas del portafolio (solo nombre y fase; sus datos no están en esta consulta): ' + otras.map(x => `${x.id} · ${App.projectName(x)}${ec ? ' (' + ((x.props || {})[ec.id] || 'sin fase') + ')' : ''}`).join(' | '));
+    return contextoResto(L, [p], { p, sec: alc.sec });
+  }
+  // Ficha resumida de una iniciativa: fase, cronograma, caso, valor, riesgos, novedades e información general
+  function bloque(p, f, Y) {
+    const ec = App.estadoCol(), prop = (id) => { const v = (p.props || {})[id]; return Array.isArray(v) ? v.join(', ') : v == null ? '' : String(v); };
+    {
+      const pl = App.planOf(p.id), caso = App.caseOf(p.id), rr = App.Riesgos ? App.Riesgos.resumen(p) : null;
       const o = [`## id=${p.id} · ${App.projectName(p)}`];
-      o.push([`fase: ${ec ? prop(p, ec.id) || 'sin fase' : '—'}`, prop(p, 'tipo_valor') && `tipo de valor: ${prop(p, 'tipo_valor')}`, prop(p, 'revision_dgv') && `revisión DGV: ${prop(p, 'revision_dgv')}`,
-        prop(p, 'habilitadores') && `habilitadores: ${prop(p, 'habilitadores')}`, prop(p, 'realizadores') && `realizadores: ${prop(p, 'realizadores')}`].filter(Boolean).join('; '));
+      o.push([`fase: ${ec ? prop(ec.id) || 'sin fase' : '—'}`, prop('tipo_valor') && `tipo de valor: ${prop('tipo_valor')}`, prop('revision_dgv') && `revisión DGV: ${prop('revision_dgv')}`,
+        prop('habilitadores') && `habilitadores: ${prop('habilitadores')}`, prop('realizadores') && `realizadores: ${prop('realizadores')}`].filter(Boolean).join('; '));
       if (p.frase) o.push('qué es: ' + p.frase);
       o.push(pl.acts.length ? `cronograma: ${pl.acts.length} actividades, avance ${pl.avance} %, ${pl.atrasadas || 0} atrasadas${pl.fin ? ', termina ' + pl.fin : ''}` : 'cronograma: sin actividades');
       const vc = Number((p.props || {}).valor_crear) || 0, dos = caso && App.Avance && window.Finanzas ? App.Avance.dosAnios(Finanzas.calc(caso)) : 0;
@@ -153,13 +182,16 @@
       const actN = id => { const x = id && App.byId('activities', id); return x ? ` [sobre la actividad «${x.name}», a:${String(x.id).slice(0, 8)}]` : ''; };
       if (nv.length) o.push('novedades y comentarios generales de la iniciativa (de la más reciente a la más antigua): ' + nv.map(n => `${n.fecha} ${App.Novedades.TIPOS[n.tipo] || ''}: ${n.texto}${n.tipo === 'auto' ? '' : ' (' + (n.autor || '') + ')'}${actN(n.activity_id)}`).join(' || '));
       // Información general: todos los campos con contenido, con el nombre de su columna
-      const campos = App.S.columns.filter(c => c.type !== 'title').map(c => [c.name, prop(p, c.id)]).filter(([, v]) => v && v !== 'false').map(([n, v]) => `${n}: ${v.slice(0, 400)}`);
+      const campos = App.S.columns.filter(c => c.type !== 'title').map(c => [c.name, prop(c.id)]).filter(([, v]) => v && v !== 'false').map(([n, v]) => `${n}: ${v.slice(0, 400)}`);
       if (campos.length) o.push('información general: ' + campos.join('; '));
       if (p.aprendizajes) o.push('aprendizajes: ' + String(p.aprendizajes).slice(0, 800));
       const ses = App.S.sessions.filter(s => (s.proyectos || []).includes(p.id) && s.fecha >= App.d.today() && s.estado !== 'Cancelada').map(s => s.fecha).sort()[0];
       if (ses) o.push('próximo comité: ' + ses);
-      L.push(o.join('\n'));
+      return o.join('\n');
     }
+  }
+  // det = { p, sec }: la iniciativa con todo el detalle para cambiarla (ids de actividades y libro del caso)
+  function contextoResto(L, ps, det) {
     const prox = App.S.sessions.filter(s => s.fecha >= App.d.today() && s.estado !== 'Cancelada').sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 6);
     if (prox.length) L.push('Próximos comités: ' + prox.map(s => `${s.fecha} ${App.Agenda ? App.Agenda.tituloOf(s) : 'Comité'} (${(s.proyectos || []).length} iniciativas)`).join('; '));
     // Columnas del portafolio (para cambiar campos de una iniciativa)
@@ -178,15 +210,16 @@
       return `## Cronograma de id=${p.id} · ${App.projectName(p)}${p.fecha_meta ? ' (fecha meta ' + p.fecha_meta + ')' : ''}\n` + ls.join('\n');
     }).filter(Boolean);
     if (crono.length) L.push('# CRONOGRAMAS DETALLADOS (actividad | inicio → fin | avance | estado | hito | responsable | entregable | notas | comentarios de la nubecita)\n' + crono.join('\n\n'));
-    const m0 = /^#\/proyectos\/([^/]+)/.exec(location.hash), abierta = m0 && App.byId('projects', decodeURIComponent(m0[1]));
+    const abierta = det && det.p;
     if (abierta) {
-      L.push(`# INICIATIVA ABIERTA EN PANTALLA: id=${abierta.id} · ${App.projectName(abierta)}`);
+      L.push(`# INICIATIVA CON DETALLE PARA CAMBIOS: id=${abierta.id} · ${App.projectName(abierta)}`);
       const caso = App.caseOf(abierta.id);
-      if (caso) { try { L.push('## Libro del caso de negocio (dirección=contenido → resultado)\n' + libroTexto(caso)); } catch (e) {} }
+      // en la página del cronograma no hace falta el libro del caso, y en la del caso no hacen falta los ids del cronograma
+      if (caso && det.sec !== 'cronograma') { try { L.push('## Libro del caso de negocio (dirección=contenido → resultado)\n' + libroTexto(caso)); } catch (e) {} }
       const secs = (App.S.sections || []).filter(x => x.project_id === abierta.id).sort((a, b) => (a.position || 0) - (b.position || 0));
       const acts = App.actsOf(abierta.id).slice().sort((a, b) => (a.position || 0) - (b.position || 0));
-      if (secs.length || acts.length) L.push('## Cronograma\nEtapas: ' + secs.map(x => `${x.id}=${x.name}`).join(' | ') + '\nActividades (id | etapa | nombre | inicio | fin | avance | responsable):\n' + acts.map(a => [a.id, a.section_id || '', a.name || '', a.inicio || '', a.fin || '', (a.avance || 0) + '%', a.responsable || ''].join(' | ')).join('\n'));
-    } else L.push('No hay ninguna iniciativa abierta en pantalla: para cambiar el libro de un caso o un cronograma, pida abrir esa iniciativa.');
+      if (det.sec !== 'caso' && (secs.length || acts.length)) L.push('## Cronograma (con ids para cambiarlo)\nEtapas: ' + secs.map(x => `${x.id}=${x.name}`).join(' | ') + '\nActividades (id | etapa | nombre | inicio | fin | avance | responsable):\n' + acts.map(a => [a.id, a.section_id || '', a.name || '', a.inicio || '', a.fin || '', (a.avance || 0) + '%', a.responsable || ''].join(' | ')).join('\n'));
+    } else L.push('Consulta sobre todo el portafolio: aquí no están los ids de las actividades ni el libro de ningún caso. Para cambiar un cronograma o un caso, ofrezca abrir su página o hacerlo desde aquí.');
     return L.join('\n\n').slice(0, 340000);
   }
 
@@ -300,24 +333,39 @@
     let h = esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
       .replace(/\[\[([A-Za-z0-9_-]{6,64})\/(cronograma|caso|riesgos|valor|info)(?:\/a:([A-Za-z0-9_-]{4,64}))?\|([^\]\n]{1,200})\]\]/g, (_, id, tab, act, n) => App.byId('projects', id)
         ? `<a class="ag-ini ag-src" href="#/proyectos/${id}/${tab === 'valor' ? 'valor/captura' : tab}"${act ? ` data-foco="${act}"` : ''} title="Abrir de dónde sale el dato">${n}</a>` : n)
+      .replace(/\[\[aqui:([A-Za-z0-9_-]{6,64})\|([^\]\n]{1,160})\]\]/g, (_, id, n) => App.byId('projects', id) ? `<button class="ag-ir" data-ag-aqui="${id}">${n}</button>` : n)
+      .replace(/\[\[todo\|([^\]\n]{1,160})\]\]/g, (_, n) => `<button class="ag-ir" data-ag-todo>${n}</button>`)
       .replace(/\[\[([A-Za-z0-9_-]{6,64})\|([^\]\n]{1,160})\]\]/g, (_, id, n) => App.byId('projects', id) ? `<a class="ag-ini" href="#/proyectos/${id}">${n}</a>` : n);
     const out = []; let lista = false;
     for (const l of h.split('\n')) {
       const li = /^\s*(?:[-•*]|\d+\.)\s+(.*)$/.exec(l);
       if (li) { if (!lista) { out.push('<ul>'); lista = true; } out.push(`<li>${li[1]}</li>`); continue; }
       if (lista) { out.push('</ul>'); lista = false; }
+      // un enlace solo en su renglón («Ir al cronograma de…») se ve como botón, igual que «Hacerlo desde aquí»
+      if (/^\s*<a class="ag-ini[^"]*"[^>]*>[^<]*<\/a>\s*$/.test(l)) { out.push(l.replace('class="ag-ini', 'class="ag-ir ag-ini')); continue; }
       out.push(l.trim() ? (/^\s*(?:<b>)?Fuentes?:/.test(l) ? `<p class="ag-fuente">${l.replace(/<\/?b>/g, '')}</p>` : `<p>${l}</p>`) : '');
     }
     if (lista) out.push('</ul>');
     return out.join('');
   }
 
-  const SUG = () => App.esInvitado() ? ['¿Cómo van mis iniciativas?', '¿Qué está atrasado en el cronograma?', '¿Qué novedades hay esta semana?', '¿Qué riesgos tengo abiertos?']
+  const SUG = () => alcance().tipo === 'iniciativa' ? (alcance().sec === 'caso' ? ['¿Cuál es el valor a dos años y de dónde sale?', '¿Qué supuestos pesan más en el caso?', '¿Cuánto se ha captado frente a lo esperado?', 'Suba el margen al 30 % y dígame cómo cambia el valor']
+      : ['¿Qué está atrasado y quién lo tiene?', '¿Cuándo termina y qué falta para llegar?', '¿Qué dicen las últimas novedades?', 'Corra una semana las actividades atrasadas'])
+    : App.esInvitado() ? ['¿Cómo van mis iniciativas?', '¿Qué está atrasado en el cronograma?', '¿Qué novedades hay esta semana?', '¿Qué riesgos tengo abiertos?']
     : ['¿Cuánto valor llevamos capturado este año?', '¿Qué iniciativas tienen bloqueos?', '¿Qué debería revisar el próximo comité?', 'En la iniciativa abierta, corra una semana las actividades atrasadas'];
+  const leyendo = () => { const a = alcance(); return a.tipo === 'iniciativa' ? `Leyendo «${a.nombre}»…` : 'Leyendo el portafolio…'; };
+  // Barra de alcance, arriba de la caja de texto: de qué es la consulta, y cómo ampliarla o acotarla
+  function alcHTML() {
+    const a = alcance();
+    if (a.tipo === 'iniciativa') return `<span class="ag-alc-t" title="El agente lee solo esta iniciativa: responde más rápido y gasta menos">Consulta sobre <b>${esc(a.seccion ? a.seccion + ' · ' : '')}${esc(a.nombre)}</b></span><button class="t-lnk" data-ag-alc="todo" title="Preguntar sobre todas las iniciativas">Todo el portafolio</button>`;
+    return `<span class="ag-alc-t">Consulta sobre <b>todo el portafolio</b></span>${a.enPag ? '<button class="t-lnk" data-ag-alc="pagina" title="Preguntar solo sobre la iniciativa abierta">Solo esta página</button>' : ''}`;
+  }
+  function pintarAlc() { const x = win && win.querySelector('.ag-alc'); if (x) x.innerHTML = alcHTML(); }
   function pintar() {
+    pintarAlc();
     if (!win) return;
     const b = win.querySelector('.ag-b');
-    b.innerHTML = hist.length ? hist.map(x => x.rol === 'usuario' ? `<div class="ag-q">${esc(x.texto)}</div>` : `<div class="ag-r ${x.err ? 'err' : ''}">${formato(x.texto) || (x.prop ? '' : '<span class="ag-pen"><canvas class="ag-mente mini" aria-hidden="true"></canvas><span>Leyendo el portafolio…</span></span>')}</div>${propHTML(x, hist.indexOf(x))}`).join('')
+    b.innerHTML = hist.length ? hist.map(x => x.rol === 'usuario' ? `<div class="ag-q">${esc(x.texto)}</div>` : `<div class="ag-r ${x.err ? 'err' : ''}">${formato(x.texto) || (x.prop ? '' : '<span class="ag-pen"><canvas class="ag-mente mini" aria-hidden="true"></canvas><span>${esc(leyendo())}</span></span>')}</div>${propHTML(x, hist.indexOf(x))}`).join('')
       : `<div class="ag-hola"><canvas class="ag-mente" aria-hidden="true"></canvas><b>Pregúntele al portafolio</b><p>${App.S.agenteActivo ? 'Consulto el portafolio y propongo cambios en los casos de negocio, los cronogramas y el Portafolio. Nada cambia hasta que usted lo aplique.' : 'Estoy en desarrollo y pronto estaré listo. Podré consultar el portafolio y proponer cambios en los casos de negocio, los cronogramas y el Portafolio.'}</p><div class="ag-sug">${SUG().map(s => `<button data-ag-sug>${esc(s)}</button>`).join('')}</div></div>`;
     b.scrollTop = b.scrollHeight;
     Mente.andar();
@@ -329,7 +377,7 @@
     const previo = hist.filter(x => !x.err).map(x => ({ rol: x.rol, texto: x.texto + (x.prop ? `\n[Propuse ${x.prop.cambios.length} cambios: ${x.prop.estado === 'aplicado' ? 'el usuario los aplicó' : x.prop.estado === 'descartado' ? 'el usuario los descartó' : 'aún sin decidir'}]` : '') }));
     hist.push({ rol: 'usuario', texto: q }); const r = { rol: 'agente', texto: '' }; hist.push(r); pintar();
     try {
-      const res = await fetch('/api/agente', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Portafolio': '1' }, body: JSON.stringify({ pregunta: q, historial: previo, contexto: contexto() }) });
+      const res = await fetch('/api/agente', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Portafolio': '1' }, body: JSON.stringify((() => { const a = alcance(); return { pregunta: q, historial: previo, contexto: contexto(a), alcance: { tipo: a.tipo, nombre: a.nombre || '', id: a.pid || '', pagina: a.seccion || '', aqui: !!a.aqui } }; })()) });
       if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'El agente no respondió (' + res.status + ')'); }
       const rd = res.body.getReader(), dec = new TextDecoder();
       for (;;) { const { done, value } = await rd.read(); if (done) break; r.texto += dec.decode(value, { stream: true }); if (!r.texto.includes('\u0000')) pintar(); }
@@ -347,6 +395,7 @@
     win = document.createElement('section'); win.className = 'ag-win'; win.setAttribute('role', 'dialog'); win.setAttribute('aria-label', 'Pregúntele al portafolio');
     win.innerHTML = `<header><b>Pregúntele al portafolio</b>${App.S.agenteActivo ? '' : '<span class="ag-dev" title="El agente está en desarrollo: pronto estará listo">En desarrollo</span>'}<span class="sp"></span><button class="t-lnk" data-ag-nueva title="Empezar una conversación nueva">Nueva</button><button class="ag-x" data-ag-x aria-label="Cerrar">✕</button></header>
       <div class="ag-b" aria-live="polite"></div>
+      <div class="ag-alc"></div>
       <form class="ag-f"><textarea rows="1" maxlength="2000" placeholder="Escriba su pregunta…" aria-label="Pregunta"></textarea><button class="btn primary sm" type="submit" aria-label="Enviar">Enviar</button></form>
       <div class="ag-nota">Las cifras son aproximadas. Los cambios solo se hacen cuando usted los aplica.</div>`;
     document.getElementById('app').appendChild(win);
@@ -359,6 +408,11 @@
       if (e.target.closest('[data-ag-x]')) return cerrar();
       if (e.target.closest('[data-ag-nueva]')) { if (ocupado) return; hist = []; guardar(); return pintar(); }
       const s = e.target.closest('[data-ag-sug]'); if (s) return preguntar(s.textContent);
+      const al = e.target.closest('[data-ag-alc]'); if (al) { fijo = al.dataset.agAlc === 'todo' ? 'todo' : null; return pintar(); }
+      // «Hacerlo desde aquí» / «Buscar en todo el portafolio»: se cambia el alcance y se repite la última pregunta
+      const ult = () => { const u = hist.filter(x => x.rol === 'usuario').pop(); return u && u.texto; };
+      const aq = e.target.closest('[data-ag-aqui]'); if (aq) { fijo = { pid: aq.dataset.agAqui }; pintar(); const q = ult(); if (q) preguntar(q); return; }
+      const td = e.target.closest('[data-ag-todo]'); if (td) { fijo = 'todo'; pintar(); const q = ult(); if (q) preguntar(q); return; }
       const pk = e.target.closest('[data-pk]'); if (pk) { const [i, k] = pk.dataset.pk.split(':').map(Number); const pr = hist[i] && hist[i].prop; if (pr && pr.estado === 'pendiente') { pr.sel[k] = pk.checked; guardar(); pintar(); } return; }
       const dp = e.target.closest('[data-dp]'); if (dp) { const pr = hist[+dp.dataset.dp].prop; pr.estado = 'descartado'; guardar(); return pintar(); }
       const ap = e.target.closest('[data-ap]'); if (ap) { const pr = hist[+ap.dataset.ap].prop; if (pr.estado !== 'pendiente') return; pr.estado = 'aplicando'; pintar();
@@ -382,6 +436,7 @@
     app.insertAdjacentHTML('beforeend', `<button class="ag-btn" id="agBtn" type="button" title="Pregúntele al portafolio">${icono()}<span>Preguntar</span></button>`);
     document.getElementById('agBtn').onclick = () => (win ? cerrar() : abrir());
   }
+  window.addEventListener('hashchange', () => { fijo = null; if (win && !ocupado) pintar(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();
-  App.Agente = { abrir, cerrar, contexto, formato, aplicarCambios };
+  App.Agente = { abrir, cerrar, contexto, alcance, formato, aplicarCambios };
 })();

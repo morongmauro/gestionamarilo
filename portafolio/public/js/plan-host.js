@@ -725,9 +725,20 @@
     body.style.zoom = App.zoomDe('crono'); body.style.setProperty('--plz', App.zoomDe('crono'));
     body.innerHTML = P.render(cur.M, o);
     if (o.zoom === 'ajustar') { const a = P.medirAjuste(body); if (a && Math.abs(a - o.anchoTL) > 3) { o.anchoTL = a; body.innerHTML = P.render(cur.M, o); } }
-    const n = $('#pl-wrap', body); if (n && keep) { n.scrollLeft = keep[0]; n.scrollTop = keep[1]; }
+    const n = $('#pl-wrap', body); if (n && keep) { n.scrollLeft = keep[0]; n.scrollTop = keep[1]; } else if (n) irAHoy(n);
     requestAnimationFrame(() => P.dibujarLineas());
     if (cur.pid && App.Novedades) App.Novedades.marcar(cur.el, cur.pid);
+  }
+  // Al abrir el cronograma, la línea de tiempo queda sobre hoy: hoy se ve cerca del borde izquierdo del Gantt, con unos días antes
+  function irAHoy(wrap) {
+    const hoy = wrap.querySelector('.pl-hoy'); if (!hoy) return;
+    const z = Number(App.zoomDe('crono')) || 1, W = wrap.getBoundingClientRect();
+    // lo que queda fijo a la izquierda (ID y Actividad) tapa parte de la vista
+    const fijas = [...wrap.querySelectorAll('thead th.pl-sk')].reduce((m, th) => Math.max(m, (th.getBoundingClientRect().right - W.left) / z), 0);
+    const x = (hoy.getBoundingClientRect().left - W.left) / z + wrap.scrollLeft, visible = wrap.clientWidth - fijas;
+    if (visible < 160) return;
+    const ahora = x - wrap.scrollLeft; if (ahora >= fijas + 40 && ahora <= wrap.clientWidth - 80) return; // hoy ya se ve
+    wrap.scrollLeft = Math.max(0, x - fijas - visible * 0.25);
   }
   function montar(el, pid, M) {
     cur = { el, pid, M, ro: !App.puedeRegistrar() };

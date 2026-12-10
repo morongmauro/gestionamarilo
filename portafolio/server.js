@@ -812,9 +812,12 @@ Fuente (obligatoria cuando da datos):
 Cambios (quien pregunta es administrador):
 - Si le piden cambiar algo, use la herramienta proponer_cambios con la lista completa de cambios. Usted no aplica nada: el administrador revisa y aplica con un clic.
 - Antes de la herramienta, explique en una o dos frases qué va a cambiar y el efecto esperado (por ejemplo, en el valor a dos años).
-- Use direcciones de celda, ids de actividades, etapas y columnas tal como aparecen en los datos. Los ids completos de actividades y el libro del caso solo están para la iniciativa abierta en pantalla; si piden cambiar otra, pida que la abran.
+- Use direcciones de celda, ids de actividades, etapas y columnas tal como aparecen en los datos. Los ids completos de actividades y el libro del caso solo están para la iniciativa con detalle para cambios.
 - Respete la lógica del libro: si cambia un supuesto, deje que las fórmulas recalculen; no reemplace fórmulas por números salvo que se lo pidan.
-- Fechas en formato AAAA-MM-DD dentro de los cambios. Si algo es ambiguo, pregunte antes de proponer.`;
+- Fechas en formato AAAA-MM-DD dentro de los cambios. Si algo es ambiguo, pregunte antes de proponer.
+Alcance de la consulta (viene indicado al final de estas instrucciones):
+- Si es una iniciativa, los datos son solo de esa iniciativa: responda sobre ella y entienda «el cronograma», «el caso», «la fecha» como de esa iniciativa. Si preguntan por otra iniciativa o por el portafolio completo, no adivine: diga en una frase que esta consulta es solo sobre «Nombre» y termine con [[todo|Buscar en todo el portafolio]].
+- Si es todo el portafolio y piden cambiar el cronograma o el caso de negocio de una iniciativa, no proponga cambios todavía: diga en una frase qué entendió y ofrezca los dos caminos, cada uno en su línea: [[id/cronograma|Ir al cronograma de Nombre]] (o /caso, /riesgos según lo que pidan) y [[aqui:id|Hacerlo desde aquí]]. Los campos de la ficha (columnas del portafolio) sí se pueden proponer desde aquí.`;
 // Herramienta del agente: propone cambios; el administrador los revisa y los aplica desde la ventana (no se aplican solos)
 const AGENTE_TOOLS = [{
   name: 'proponer_cambios',
@@ -870,8 +873,9 @@ route('POST', '/api/agente', 'admin', async (req, ctx) => {
   if (lista.length >= 40) throw new HttpError(429, 'Ha hecho muchas preguntas en la última hora; intente de nuevo en un rato');
   lista.push(t); usoAgente.set(ctx.user.id, lista);
   const google = agenteProveedor() === 'google', client = clienteAgente();
-  const yo = ctx.user;
-  const sistema = [{ type: 'text', text: AGENTE_SISTEMA + `\nHoy es ${hoyLocal()}. Quien pregunta: ${yo.name} (administrador).` },
+  const yo = ctx.user, al = b.alcance && typeof b.alcance === 'object' ? b.alcance : {};
+  const alTxt = al.tipo === 'iniciativa' ? `solo la iniciativa «${String(al.nombre || '').slice(0, 200)}» (id=${String(al.id || '').slice(0, 80)})${al.pagina ? ', la persona está en su página «' + String(al.pagina).slice(0, 40) + '»' : al.aqui ? ', elegida con «Hacerlo desde aquí»: ya puede proponer los cambios' : ''}` : 'todo el portafolio';
+  const sistema = [{ type: 'text', text: AGENTE_SISTEMA + `\nHoy es ${hoyLocal()}. Quien pregunta: ${yo.name} (administrador).\nAlcance de esta consulta: ${alTxt}.` },
     { type: 'text', text: 'Datos del portafolio que esta persona puede ver:\n' + (contexto || '(sin datos)'), cache_control: { type: 'ephemeral' } }];
   return { __stream: async res => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
