@@ -408,7 +408,7 @@ App.pickList = (anchor, { items, selected = [], multi = true, onSave, placeholde
 };
 // Menú simple: items [{id,label,danger}]
 App.menu = (anchor, items, onPick, width = 220) => {
-  const p = App.openPop(anchor, items.map(it => it === '-' ? '<div class="sep"></div>' : `<button class="mi ${it.danger ? 'danger' : ''}${it.sub ? ' con-sub' : ''}" data-m="${App.esc(it.id)}">${App.esc(it.label)}${it.sub ? `<small>${App.esc(it.sub)}</small>` : ''}</button>`).join(''), { width, nofocus: true });
+  const p = App.openPop(anchor, items.map(it => it === '-' ? '<div class="sep"></div>' : it.head ? `<div class="mi-head">${it.head}</div>` : `<button class="mi ${it.danger ? 'danger' : ''}${it.sub ? ' con-sub' : ''}" data-m="${App.esc(it.id)}">${App.esc(it.label)}${it.sub ? `<small>${App.esc(it.sub)}</small>` : ''}</button>`).join(''), { width, nofocus: true });
   p.onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; App.closePop(true); onPick(b.dataset.m); };
 };
 

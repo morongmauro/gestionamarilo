@@ -229,7 +229,11 @@
   $('#scrim').addEventListener('click', () => $('#app').classList.remove('open'));
   if (App.store.get('side.col', false)) $('#app').classList.add('col');
   $('#sideCol').addEventListener('click', () => { const c = $('#app').classList.toggle('col'); App.store.set('side.col', c); });
-  $('#meBtn').addEventListener('click', e => App.menu(e.currentTarget, [{ id: 'yo', label: (App.S.me && App.S.me.name) || 'Mi cuenta' }, '-', { id: 'ap', label: 'Apariencia: claro u oscuro' }].concat(App.esAdmin() ? [{ id: 'admin', label: 'Administración: usuarios, accesos y enlaces' }] : []).concat([{ id: 'clave', label: 'Cambiar contraseña' }, '-', { id: 'salir', label: 'Cerrar sesión' }]), async m => {
+  // Encabezado del menú: quién está conectado y con qué rol (es información, no un botón)
+  const ROL_NOM = { admin: 'Administrador', editor: 'Editor', lector: 'Lector' };
+  const rolTxt = me => me.role === 'invitado' ? (me.puede === 'registrar' ? 'Invitado editor' : 'Invitado visualizador') + ((me.proyectos || []).length ? ` · ${me.proyectos.length} iniciativa${me.proyectos.length === 1 ? '' : 's'}` : '') : ROL_NOM[me.role] || me.role || '';
+  const quien = () => { const me = App.S.me || {}; return `<b>${App.esc(me.name || 'Mi cuenta')}</b>${me.email && me.email !== me.name ? `<span>${App.esc(me.email)}</span>` : ''}${me.role ? `<em>${App.esc(rolTxt(me))}</em>` : ''}`; };
+  $('#meBtn').addEventListener('click', e => App.menu(e.currentTarget, [{ head: quien() }, '-', { id: 'ap', label: 'Apariencia: claro u oscuro' }].concat(App.esAdmin() ? [{ id: 'admin', label: 'Administración: usuarios, accesos y enlaces' }] : []).concat([{ id: 'clave', label: 'Cambiar contraseña' }, '-', { id: 'salir', label: 'Cerrar sesión' }]), async m => {
     if (m === 'admin') return App.go('#/usuarios');
     if (m === 'ver') return App.setAud(!App.aud());
     if (m === 'ap') return setTimeout(() => panelApariencia($('#meBtn')), 0);
