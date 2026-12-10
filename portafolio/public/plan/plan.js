@@ -2063,7 +2063,7 @@
       ${cols.entregable ? `<td>${inp('entregable', a.entregable || '', '—', 'en')}</td>` : ''}
       ${cols.base ? `<td class="pl-lbc" title="Congelada: no se mueve">${lb}</td>` : ''}
       ${cols.full ? celdaFecha(a, 'startDate', editable) + celdaFecha(a, 'deadline', editable, est === 'Atrasada' ? ' late' : '')
-        : `<td class="pl-tlc">${!a.startDate && !a.deadline && a.duracion ? `<span class="pl-mut" title="Tiene duración pero aún no fechas: ponle inicio, o una precedencia con fecha, y se programa sola">⏱ ${a.duracion} d, sin fechas</span>` : pildoraRango(a.startDate, a.deadline, today, est, g.color, has('planOnOpen') && opts.owner ? ` onclick="planOnOpen('${a.id}')" role="button"` : '')}${dvChip}${ultimoModelo && ultimoModelo.fechaMeta && a.deadline && a.deadline > ultimoModelo.fechaMeta && est !== 'Completada' ? `<span class="pl-pasa" title="Termina después de la fecha meta (${fCorta(ultimoModelo.fechaMeta)})">⚑</span>` : ''}</td>`}
+        : `<td class="pl-tlc">${!a.startDate && !a.deadline && a.duracion ? `<span class="pl-mut${editable ? ' pl-tlv' : ''}" title="Tiene duración pero aún no fechas: ponle inicio, o una precedencia con fecha, y se programa sola"${editable ? fechasAttr(a) : ''}>⏱ ${a.duracion} d, sin fechas</span>` : (editable && !a.propuesta ? (a.startDate || a.deadline ? pildoraRango(a.startDate, a.deadline, today, est, g.color, fechasAttr(a)) : `<button class="pl-tlv"${fechasAttr(a)}>＋ Poner fechas</button>`) : pildoraRango(a.startDate, a.deadline, today, est, g.color, has('planOnOpen') && opts.owner ? ` onclick="planOnOpen('${a.id}')" role="button"` : ''))}${dvChip}${ultimoModelo && ultimoModelo.fechaMeta && a.deadline && a.deadline > ultimoModelo.fechaMeta && est !== 'Completada' ? `<span class="pl-pasa" title="Termina después de la fecha meta (${fCorta(ultimoModelo.fechaMeta)})">⚑</span>` : ''}</td>`}
       ${cols.real ? celdaFecha(a, 'realStart', editable, ' real') + celdaFecha(a, 'realEnd', editable, ' real') : ''}
       ${cols.dias ? (editable
         ? `<td class="pl-n"><input type="number" min="1" max="999" class="pl-in pct dur" data-cell="${a.id}:dur" value="${dias}" placeholder="—" title="Duración en días hábiles. Con inicio, el fin sale solo; sin fechas, queda la duración y se programa al terminar sus precedentes" onchange="Plan.cambiarDuracion('${a.id}',this.value)"></td>`
@@ -2100,6 +2100,50 @@
       ${sueltas.map(t => `<div class="row"><span class="tt" onclick="planOnTask('open','${t.id}')">${esc(t.title)}${t.dueDate ? ` <span class="pl-mut">· ${fCorta(t.dueDate)}</span>` : ''}</span><select class="pl-sel" onchange="if(this.value)planOnTask('link','${t.id}',this.value)">${opts}</select></div>`).join('')}
     </details>`;
   }
+
+  // Fechas desde la vista Gantt: clic en la píldora del cronograma → recuadro con Inicio y Fin
+  const fechasAttr = a => ` data-fechas="${a.id}" data-i="${a.startDate || ''}" data-f="${a.deadline || ''}" data-n="${esc(a.name || '')}" role="button" tabindex="0" title="Clic para cambiar las fechas"`;
+  let fpop = null, fpopId = null;
+  function cerrarFechas() { if (fpop) fpop.classList.remove('on'); fpopId = null; }
+  function abrirFechas(el) {
+    const id = el.dataset.fechas;
+    if (!fpop) {
+      fpop = document.createElement('div'); fpop.className = 'pl-pop pl-fpop'; document.body.appendChild(fpop);
+      fpop.addEventListener('change', ev => {
+        const k = ev.target.dataset.k; if (!k || !fpopId) return;
+        window.planOnPatch(fpopId, { [k]: ev.target.value || null });
+        // la hoja se vuelve a dibujar: se leen las fechas como quedaron (las dependencias pueden mover el fin)
+        setTimeout(() => { const n = document.querySelector(`[data-fechas="${fpopId}"]`); if (n && fpop) { fpop.querySelector('[data-k=startDate]').value = n.dataset.i; fpop.querySelector('[data-k=deadline]').value = n.dataset.f; fpop.querySelector('.pl-fp-d').textContent = durTxt(n.dataset.i, n.dataset.f); } }, 60);
+      });
+      fpop.addEventListener('click', ev => {
+        if (ev.target.closest('[data-fx]')) return cerrarFechas();
+        if (ev.target.closest('[data-fdet]')) { const i = fpopId; cerrarFechas(); return window.planOnDetalle && window.planOnDetalle(i); }
+      });
+      fpop.addEventListener('keydown', ev => { if (ev.key === 'Escape') cerrarFechas(); });
+      document.addEventListener('mousedown', ev => { if (fpopId && !fpop.contains(ev.target) && !ev.target.closest('[data-fechas]')) cerrarFechas(); });
+    }
+    fpopId = id;
+    const i = el.dataset.i, f = el.dataset.f;
+    fpop.innerHTML = `<div class="pl-pop-h"><span>Fechas de «${esc(el.dataset.n)}»</span><button data-fx title="Cerrar" aria-label="Cerrar">✕</button></div>
+      <div class="pl-fp">
+        <label>Inicio<input type="date" data-k="startDate" value="${i}"></label>
+        <label>Fin<input type="date" data-k="deadline" value="${f}"></label>
+      </div>
+      <div class="pl-fp-d">${durTxt(i, f)}</div>
+      <div class="pl-pop-n">Se guarda al cambiar la fecha. Si otras actividades dependen de esta, se corren solas.</div>
+      ${has('planOnDetalle') ? '<div class="pl-fp-pie"><button data-fdet>Abrir el detalle de la actividad</button></div>' : ''}`;
+    const r = el.getBoundingClientRect();
+    fpop.style.visibility = 'hidden'; fpop.classList.add('on');
+    const w = fpop.offsetWidth, h = fpop.offsetHeight;
+    let x = r.left, y = r.bottom + 6;
+    if (x + w > window.innerWidth - 10) x = window.innerWidth - w - 10;
+    if (y + h > window.innerHeight - 10) y = Math.max(10, r.top - h - 6);
+    fpop.style.left = Math.max(10, x) + 'px'; fpop.style.top = y + 'px'; fpop.style.visibility = '';
+    const foco = fpop.querySelector(i ? '[data-k=deadline]' : '[data-k=startDate]'); if (foco) foco.focus();
+  }
+  const durTxt = (i, f) => (i && f && f >= i ? `Duración: ${diasHabiles(i, f)} días hábiles` : i && f ? 'El fin quedó antes del inicio: revíselo' : 'Sin ' + (!i && !f ? 'fechas' : !i ? 'inicio' : 'fin'));
+  document.addEventListener('click', ev => { const el = ev.target.closest && ev.target.closest('[data-fechas]'); if (el) { ev.preventDefault(); abrirFechas(el); } });
+  document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.dataset && ev.target.dataset.fechas) { ev.preventDefault(); abrirFechas(ev.target); } });
 
   // Selector de fecha: abre el calendario nativo sin ocupar espacio en la fila
   function pickDate(btn, id, campo) {
