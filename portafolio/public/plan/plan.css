@@ -427,7 +427,7 @@ tr.pl-drop-dentro td{box-shadow:inset 0 -3px 0 var(--accent,#3D7BF7)!important;f
 /* Celda activa: como la de Excel */
 .pl .pl-in:focus,.ptable .pt-in:focus{background:var(--card);box-shadow:0 0 0 2px var(--accent,#3D7BF7);border-radius:6px}
 /* Menú de clic derecho */
-.pl-menu{position:fixed;z-index:9999;min-width:230px;padding:6px;border-radius:14px;background:var(--card,#fff);box-shadow:0 12px 36px rgba(28,26,23,.2),0 0 0 1px rgba(28,26,23,.05);font-family:Montserrat,system-ui,sans-serif}
+.pl-menu{position:fixed;z-index:9999;min-width:230px;max-height:calc(100vh - 20px);overflow:auto;padding:6px;border-radius:14px;background:var(--card,#fff);box-shadow:0 12px 36px rgba(28,26,23,.2),0 0 0 1px rgba(28,26,23,.05);font-family:Montserrat,system-ui,sans-serif}
 .pl-menu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;padding:7px 10px;border-radius:9px;font:600 12px Montserrat,system-ui,sans-serif;color:var(--ink,#1C1A17);text-align:left;background:none;border:none;cursor:pointer}
 .pl-menu button:hover{background:var(--sunk,#F2F0EB)}
 .pl-menu button.peligro{color:#E2445C}
@@ -613,7 +613,7 @@ svg.pl-links.editable path.hit{stroke:transparent!important;stroke-width:11!impo
 svg.pl-links.editable path.hit:hover{stroke:color-mix(in srgb,#7C6CF2 30%,transparent)!important}
 svg.pl-links path.sel{stroke:#7C6CF2!important;stroke-width:2.4!important;opacity:1!important}
 /* Ficha de una flecha: tipo, desfase y quitar */
-.pl-flpop{width:400px}
+.pl-flpop{width:400px;overflow:auto}
 .pl-flpop .pl-sel-h span{font-weight:600}
 .pl-flpop .pl-sel-h i{font-style:normal;color:#7C6CF2;margin:0 3px}
 .pl-flpop .pl-rel{margin:10px 12px 6px}
@@ -659,7 +659,7 @@ body.pl-seleccionando,body.pl-seleccionando *{user-select:none;cursor:cell!impor
 .pl-av{width:22px;height:22px;font-size:9px;letter-spacing:0}
 
 /* Fechas desde la vista Gantt: recuadro con Inicio y Fin */
-.pl-fpop{width:340px}
+.pl-fpop{width:340px;overflow:auto}
 .pl-fp{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:2px 14px 8px}
 .pl-fp label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:var(--muted)}
 .pl-fp input{font:600 13px Montserrat,system-ui,sans-serif;color:var(--ink);border:1px solid var(--line-2,#D9D5CC);border-radius:8px;padding:6px 8px;background:var(--card,#fff);min-width:0}

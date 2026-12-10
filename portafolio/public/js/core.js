@@ -266,7 +266,30 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 
 /* ---------- popover ---------- */
 const pop = () => App.$('#pop');
-let popCtx = null, popAnchor = null, popT = null;
+let popCtx = null, popAnchor = null, popT = null, popRect = null, popObs = null, popRaf = 0;
+// Ubica la ventana junto a lo que la abrió y siempre dentro de la pantalla: abre hacia donde haya
+// más espacio (abajo o arriba) y, si no cabe entera, se recorta a ese espacio y se desplaza por dentro.
+function colocarPop() {
+  const p = pop(); if (!p || p.hidden || !popCtx) return;
+  const r = popAnchor && popAnchor.isConnected ? popAnchor.getBoundingClientRect() : popRect; if (!r) return;
+  if (r.bottom < 0 || r.top > window.innerHeight) return; // lo que la abrió quedó fuera de la vista: no se mueve
+  popRect = r;
+  const M = 12, W = window.innerWidth, H = window.innerHeight, cover = !!popCtx.cover;
+  p.style.maxHeight = 'none'; const nat = p.offsetHeight; p.style.maxHeight = '';
+  const css = parseFloat(getComputedStyle(p).maxHeight), h = Math.min(nat, isNaN(css) ? nat : css);
+  const ini = cover ? r.top : r.bottom + 4, fin = cover ? r.bottom : r.top - 4;
+  const abajo = H - M - ini, arriba = fin - M;
+  let top, alto = h;
+  if (h <= abajo) top = ini;
+  else if (cover) { alto = Math.min(h, H - 2 * M); top = Math.max(M, H - M - alto); }
+  else if (h <= arriba) top = fin - h;
+  else if (Math.max(abajo, arriba) >= 180) { alto = Math.max(abajo, arriba); top = abajo >= arriba ? ini : M; }
+  else { alto = Math.min(h, H - 2 * M); top = Math.max(M, H - M - alto); }
+  if (alto < h) p.style.maxHeight = Math.floor(alto) + 'px';
+  const w = p.offsetWidth;
+  p.style.left = Math.max(M, Math.min(r.left, W - M - w)) + 'px'; p.style.top = Math.round(top) + 'px';
+}
+window.addEventListener('resize', () => { if (App.popOpen()) colocarPop(); });
 App.openPop = (anchor, html, opts = {}) => {
   App.closePop(true);
   const p = pop(); p.innerHTML = html; p.hidden = false; popCtx = opts; popAnchor = anchor;
@@ -274,13 +297,13 @@ App.openPop = (anchor, html, opts = {}) => {
   // solo las de consulta (sin campos para escribir ni guardado al cerrar) se cierran solas
   popCtx.auto = opts.auto != null ? opts.auto : (!opts.onClose && !App.$('textarea, input, select', p));
   p.onclick = null; p.onchange = null;
-  const r = anchor.getBoundingClientRect();
+  const r = anchor.getBoundingClientRect(); popRect = r;
   p.style.minWidth = (opts.width || Math.max(240, Math.min(r.width, 520))) + 'px';
-  let left = r.left, top = opts.cover ? r.top : r.bottom + 4;
-  const W = window.innerWidth, H = window.innerHeight;
-  if (left + p.offsetWidth > W - 12) left = Math.max(12, W - 12 - p.offsetWidth);
-  if (top + p.offsetHeight > H - 12) top = Math.max(12, (opts.cover ? H - 12 - p.offsetHeight : r.top - p.offsetHeight - 4));
-  p.style.left = left + 'px'; p.style.top = top + 'px';
+  colocarPop();
+  if (!popObs && window.MutationObserver) { // si el contenido cambia (se llena la lista, se escribe), se vuelve a acomodar
+    popObs = new MutationObserver(ms => { if (ms.every(m => m.type === 'attributes' && m.target === p)) return; if (!popRaf) popRaf = requestAnimationFrame(() => { popRaf = 0; colocarPop(); }); });
+    popObs.observe(p, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  }
   const f = App.$('textarea, input:not([type=hidden]):not([type=checkbox]), select', p);
   if (f && !opts.nofocus) { f.focus(); if (f.select && f.type !== 'date' && f.type !== 'time') f.select(); }
   App.$$('.ed').forEach(e => e.classList.remove('ed'));
@@ -291,7 +314,7 @@ App.closePop = cancel => {
   const p = pop(); if (p.hidden) return;
   const ctx = popCtx; popCtx = null; popAnchor = null; clearTimeout(popT); popT = null;
   if (ctx && ctx.onClose) ctx.onClose(!!cancel); // primero guarda (lee el popover), luego lo cierra
-  p.hidden = true; p.innerHTML = ''; p.onclick = null; p.onchange = null;
+  p.hidden = true; p.innerHTML = ''; p.onclick = null; p.onchange = null; p.style.maxHeight = ''; popRect = null;
   App.$$('.ed').forEach(e => e.classList.remove('ed'));
 };
 App.popOpen = () => !pop().hidden;

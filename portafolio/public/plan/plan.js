@@ -413,6 +413,35 @@
     }
     return out;
   }
+  // Ventanas flotantes: junto a lo que las abrió y siempre dentro de la pantalla. Abren hacia donde haya
+  // más espacio y, si no caben enteras, se recortan a ese espacio y se desplazan por dentro.
+  // Si su contenido cambia (se cargan comentarios, se filtra la lista), se vuelven a acomodar solas.
+  function ubicar(el, ancla, gap = 6) {
+    el._ancla = ancla; el._gap = gap;
+    const r = typeof ancla === 'function' ? ancla() : ancla.getBoundingClientRect ? (ancla.isConnected ? ancla.getBoundingClientRect() : null) : ancla;
+    if (!r) return;
+    const M = 10, W = window.innerWidth, H = window.innerHeight;
+    el.style.maxHeight = 'none'; const nat = el.offsetHeight; el.style.maxHeight = '';
+    const css = parseFloat(getComputedStyle(el).maxHeight), h = Math.min(nat, isNaN(css) ? nat : css);
+    const abajo = H - M - (r.bottom + gap), arriba = r.top - gap - M;
+    let top, alto = h;
+    if (h <= abajo) top = r.bottom + gap;
+    else if (h <= arriba) top = r.top - gap - h;
+    else if (Math.max(abajo, arriba) >= 180) { alto = Math.max(abajo, arriba); top = abajo >= arriba ? r.bottom + gap : M; }
+    else { alto = Math.min(h, H - 2 * M); top = Math.max(M, H - M - alto); }
+    if (alto < h) el.style.maxHeight = Math.floor(alto) + 'px';
+    const w = el.offsetWidth;
+    el.style.left = Math.max(M, Math.min(r.left, W - M - w)) + 'px'; el.style.top = Math.round(top) + 'px';
+    if (!el._obs && window.MutationObserver) {
+      let raf = 0;
+      el._obs = new MutationObserver(ms => {
+        if (ms.every(m => m.type === 'attributes' && m.target === el)) return;
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (el.isConnected && el._ancla && getComputedStyle(el).display !== 'none') ubicar(el, el._ancla, el._gap); });
+      });
+      el._obs.observe(el, { childList: true, subtree: true, characterData: true });
+    }
+  }
+  const punto = (x, y) => ({ left: x, right: x, top: y, bottom: y });
   function pintarSel() {
     if (!sel || !selCtx) return;
     const { tipo, a, elegidos } = selCtx;
@@ -462,12 +491,7 @@
       <div class="pl-sel-f">${tipo === 'area' ? '<button data-auto="1" title="Volver a sacarla de los responsables">↺ Automática</button>' : tipo === 'deps' ? '<span class="pl-mut">Marca de cuáles depende y elige cómo</span>' : '<span class="pl-mut">Puedes elegir varios</span>'}<button class="ok" data-listo="1">Listo</button></div>`;
     document.body.appendChild(sel);
     pintarSel(); // primero se llena, luego se ubica (si no, la lista larga se sale de la pantalla)
-    const r = celda.getBoundingClientRect();
-    const w = sel.offsetWidth, h = sel.offsetHeight;
-    sel.style.left = Math.max(10, Math.min(r.left, window.innerWidth - w - 10)) + 'px';
-    const abajo = window.innerHeight - r.bottom - 8, arriba = r.top - 8;
-    sel.style.top = (h <= abajo || abajo >= arriba ? r.bottom + 4 : Math.max(10, r.top - h - 4)) + 'px';
-    if (h > Math.max(abajo, arriba)) sel.style.maxHeight = Math.max(240, Math.max(abajo, arriba)) + 'px';
+    ubicar(sel, celda, 4);
     const q = sel.querySelector('input.pl-sel-q');
     q.addEventListener('input', pintarSel);
     q.addEventListener('keydown', ev => {
@@ -1035,9 +1059,7 @@
       '<hr>' + it('subir', '▲ Subir', 'Alt+↑') + it('bajar', '▼ Bajar', 'Alt+↓') +
       '<hr>' + it('detalle', '☰ Notas y tareas') + it('eliminar', 'Eliminar fila', '', 'peligro');
     document.body.appendChild(menu);
-    const w = menu.offsetWidth, h = menu.offsetHeight;
-    menu.style.left = Math.min(ev.clientX, window.innerWidth - w - 8) + 'px';
-    menu.style.top = Math.min(ev.clientY, window.innerHeight - h - 8) + 'px';
+    ubicar(menu, punto(ev.clientX, ev.clientY), 0);
     menu.addEventListener('click', e => {
       const b = e.target.closest('button[data-acc]'); if (!b) return;
       cerrarMenu(); window.planOnRow(b.dataset.acc, id);
@@ -1115,13 +1137,8 @@
     popId = id; popFijo = !!fijo;
     pop.classList.toggle('fijo', popFijo);
     pintarPop();
-    const r = ancla.getBoundingClientRect();
     pop.style.visibility = 'hidden'; pop.classList.add('on');
-    const w = pop.offsetWidth, h = pop.offsetHeight;
-    let x = r.left, y = r.bottom + 6;
-    if (x + w > window.innerWidth - 10) x = window.innerWidth - w - 10;
-    if (y + h > window.innerHeight - 10) y = Math.max(10, r.top - h - 6);
-    pop.style.left = Math.max(10, x) + 'px'; pop.style.top = y + 'px'; pop.style.visibility = '';
+    ubicar(pop, ancla.getBoundingClientRect()); pop.style.visibility = '';
     if (fijo) setTimeout(() => { const t = pop.querySelector('textarea'); if (t) t.focus(); }, 30);
   }
   function cerrarPop() { clearTimeout(popT); if (pop) { pop.classList.remove('on', 'fijo'); pop.innerHTML = ''; } popId = null; popFijo = false; }
@@ -1194,12 +1211,8 @@
     reqCard.innerHTML = `<div class="pl-rq-h"><b>${a._cod || ''}</b> ${esc(a.name)}, necesita antes:</div>
       <div class="pl-rq-l">${cadena.map(({ act, nivel }) => { const e = estado(act, today); return `<div class="pl-rq-r ${e.replace(' ', '-')}" style="padding-left:${10 + nivel * 12}px"><i></i><b>${act._cod || ''}</b><span>${esc(act.name)}</span><em>${act.deadline ? fCorta(act.deadline) : ''}</em></div>`; }).join('')}</div>
       <div class="pl-rq-f">${listas} de ${cadena.length} listas</div>`;
-    const r = ancla.getBoundingClientRect();
     reqCard.classList.add('on');
-    const w = reqCard.offsetWidth, h = reqCard.offsetHeight;
-    let top = r.bottom + 6; if (top + h > window.innerHeight - 10) top = Math.max(10, r.top - h - 6);
-    reqCard.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left)) + 'px';
-    reqCard.style.top = top + 'px';
+    ubicar(reqCard, ancla.getBoundingClientRect());
   }
   // Sobre el número (ID) de la actividad: se resalta su cadena de precedentes.
   // No va en el nombre ni en el cronograma para no estorbar al editar o al crear flechas.
@@ -1293,9 +1306,7 @@
         <em class="pl-rel-x">${esc(textoDep(x.t, x.d, x.u, cod))}</em></div>
       <div class="pl-sel-f"><button class="pl-fl-quitar" data-quitar-fl="1" title="Borrar esta precedencia">Quitar flecha</button><button class="ok" data-listo="1">Listo</button></div>`;
     document.body.appendChild(flPop);
-    const w = flPop.offsetWidth, h = flPop.offsetHeight;
-    flPop.style.left = Math.max(10, Math.min(ev.clientX - 20, window.innerWidth - w - 10)) + 'px';
-    flPop.style.top = (ev.clientY + 12 + h < window.innerHeight - 10 ? ev.clientY + 12 : Math.max(10, ev.clientY - h - 12)) + 'px';
+    ubicar(flPop, { left: ev.clientX - 20, right: ev.clientX, top: ev.clientY - 12, bottom: ev.clientY }, 12);
     const leer = () => {
       const f = flPop.querySelector('.pl-rel');
       const t = f.querySelector('.pl-rlt').value, u = f.querySelector('.pl-rlu').value;
@@ -2132,13 +2143,8 @@
       <div class="pl-fp-d">${durTxt(i, f)}</div>
       <div class="pl-pop-n">Se guarda al cambiar la fecha. Si otras actividades dependen de esta, se corren solas.</div>
       ${has('planOnDetalle') ? '<div class="pl-fp-pie"><button data-fdet>Abrir el detalle de la actividad</button></div>' : ''}`;
-    const r = el.getBoundingClientRect();
     fpop.style.visibility = 'hidden'; fpop.classList.add('on');
-    const w = fpop.offsetWidth, h = fpop.offsetHeight;
-    let x = r.left, y = r.bottom + 6;
-    if (x + w > window.innerWidth - 10) x = window.innerWidth - w - 10;
-    if (y + h > window.innerHeight - 10) y = Math.max(10, r.top - h - 6);
-    fpop.style.left = Math.max(10, x) + 'px'; fpop.style.top = y + 'px'; fpop.style.visibility = '';
+    ubicar(fpop, el.getBoundingClientRect()); fpop.style.visibility = '';
     const foco = fpop.querySelector(i ? '[data-k=deadline]' : '[data-k=startDate]'); if (foco) foco.focus();
   }
   const durTxt = (i, f) => (i && f && f >= i ? `Duración: ${diasHabiles(i, f)} días hábiles` : i && f ? 'El fin quedó antes del inicio: revíselo' : 'Sin ' + (!i && !f ? 'fechas' : !i ? 'inicio' : 'fin'));

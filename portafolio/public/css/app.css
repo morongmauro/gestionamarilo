@@ -675,6 +675,7 @@
   .login-card .btn{width:100%;justify-content:center;margin-top:16px;padding:11px}
   .login-card .err{color:var(--crit-ink);font-size:12.5px;font-weight:600;margin-top:10px;min-height:18px}
   .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:48;display:flex;align-items:center;justify-content:center;padding:16px}
+  .modal-bg{overflow-y:auto;align-items:flex-start}.modal-bg>*{margin:auto 0;flex-shrink:0} /* si es más alto que la pantalla, se baja con la rueda (no queda cortado arriba) */
 
   @media print{
     body{padding:0;background:#fff}
