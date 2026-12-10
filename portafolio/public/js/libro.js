@@ -80,6 +80,7 @@
     SUM: a => a.flat(Infinity).reduce((s, x) => (esErr(s) ? s : esErr(x) ? x : typeof x === 'number' ? s + x : s), 0),
     MAX: a => { const l = a.flat(Infinity).filter(x => typeof x === 'number'); const e = a.flat(Infinity).find(esErr); return e || (l.length ? Math.max(...l) : 0); },
     MIN: a => { const l = a.flat(Infinity).filter(x => typeof x === 'number'); const e = a.flat(Infinity).find(esErr); return e || (l.length ? Math.min(...l) : 0); },
+    MEDIAN: a => { const l = a.flat(Infinity).filter(x => typeof x === 'number').sort((x, y) => x - y), m = l.length >> 1; return !l.length ? ERR.NUM : l.length % 2 ? l[m] : (l[m - 1] + l[m]) / 2; },
     AVERAGE: a => { const l = a.flat(Infinity).filter(x => typeof x === 'number'); return l.length ? l.reduce((s, x) => s + x, 0) / l.length : ERR.DIV; },
     COUNT: a => a.flat(Infinity).filter(x => typeof x === 'number').length,
     ABS: a => { const x = num(a[0]); return esErr(x) ? x : Math.abs(x); },
@@ -89,7 +90,7 @@
     POWER: a => Math.pow(num(a[0]), num(a[1])),
     AND: a => a.flat(Infinity).every(x => !!num(x)), OR: a => a.flat(Infinity).some(x => !!num(x)), NOT: a => !num(a[0]),
   };
-  FN.SUMA = FN.SUM; FN['MÁX'] = FN.MAX; FN.MAXIMO = FN.MAX; FN['MÍN'] = FN.MIN; FN.MINIMO = FN.MIN; FN.PROMEDIO = FN.AVERAGE; FN.REDONDEAR = FN.ROUND; FN.Y = FN.AND; FN.O = FN.OR;
+  FN.SUMA = FN.SUM; FN['MÁX'] = FN.MAX; FN.MAXIMO = FN.MAX; FN['MÍN'] = FN.MIN; FN.MINIMO = FN.MIN; FN.PROMEDIO = FN.AVERAGE; FN.MEDIANA = FN.MEDIAN; FN.REDONDEAR = FN.ROUND; FN.Y = FN.AND; FN.O = FN.OR;
 
   function crear(libro) {
     const H = libro.hojas || [];
@@ -203,12 +204,12 @@
   }
   function insertarCol(libro, h, c) {
     aplicar(libro, (hi, eje, i) => (hi === h && eje === 'c' && i >= c ? i + 1 : i));
-    libro.hojas[h].filas.forEach(f => { if (f.c.length > c) f.c.splice(c, 0, ''); });
+    libro.hojas[h].filas.forEach(f => { if (f.c.length > c) f.c.splice(c, 0, ''); if (f.nc && f.nc.length > c) f.nc.splice(c, 0, null); });
     const A = libro.hojas[h].anchos; if (A) A.splice(c, 0, A[c] || 110);
   }
   function eliminarCol(libro, h, c) {
     aplicar(libro, (hi, eje, i) => (hi === h && eje === 'c' ? (i === c ? null : i > c ? i - 1 : i) : i));
-    libro.hojas[h].filas.forEach(f => { if (f.c.length > c) f.c.splice(c, 1); });
+    libro.hojas[h].filas.forEach(f => { if (f.c.length > c) f.c.splice(c, 1); if (f.nc && f.nc.length > c) f.nc.splice(c, 1); });
     const A = libro.hojas[h].anchos; if (A) A.splice(c, 1);
   }
   // Mover una fila de «de» a «a» (como cortar e insertar en Excel): las fórmulas siguen a sus celdas
@@ -227,7 +228,8 @@
     const orden = Array.from({ length: n }, (_, i) => i); const [x] = orden.splice(de, 1); orden.splice(a, 0, x);
     const nueva = new Map(orden.map((viejo, nuevo) => [viejo, nuevo]));
     aplicar(libro, (hi, eje, i) => (hi === h && eje === 'c' && nueva.has(i) ? nueva.get(i) : i));
-    H.filas.forEach(f => { const c = f.c || []; while (c.length < n) c.push(''); const [v] = c.splice(de, 1); c.splice(a, 0, v); while (c.length && (c[c.length - 1] === '' || c[c.length - 1] == null)) c.pop(); f.c = c; });
+    H.filas.forEach(f => { const c = f.c || []; while (c.length < n) c.push(''); const [v] = c.splice(de, 1); c.splice(a, 0, v); while (c.length && (c[c.length - 1] === '' || c[c.length - 1] == null)) c.pop(); f.c = c;
+      if (f.nc) { const x = f.nc; while (x.length < n) x.push(null); const [m] = x.splice(de, 1); x.splice(a, 0, m); } });
     if (H.anchos) { while (H.anchos.length < n) H.anchos.push(120); const [w] = H.anchos.splice(de, 1); H.anchos.splice(a, 0, w); }
   }
   // Copiar una fórmula a otra celda moviendo sus referencias relativas (llenar a la derecha o hacia abajo)

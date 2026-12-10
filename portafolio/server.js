@@ -1514,6 +1514,53 @@ async function prepare() {
     }
     await store.setConfig('migr_libro_nueva_sas_v1', true);
   }
+  // Migración (una sola vez): los casos de negocio de los modelos de Cotizaciones y Desistimientos (casos_de_negocio_analitica_1.xlsx,
+  // dic. 2026), guardados en lib/semillas/casos-analitica.json como libros (Supuestos, Evidencia con todas las tablas del Excel y Flujo 2 años).
+  // - Si la iniciativa no tiene caso, se crea. Si tiene uno sin libro, recibe las cifras y el libro; los textos vacíos se llenan,
+  //   las consideraciones se agregan, lo captado de otros meses se conserva y el caso anterior queda respaldado (config respaldo_caso_analitica_*).
+  // - Si el caso ya tiene un libro propio, no se toca.
+  const semAnal = path.join(__dirname, 'lib', 'semillas', 'casos-analitica.json');
+  // - Cada caso lleva su propia marca: si la iniciativa aún no existe (o el nombre no la distingue), se intenta en el siguiente arranque.
+  if (fs.existsSync(semAnal) && (await store.list('projects')).length) {
+    const sem = JSON.parse(fs.readFileSync(semAnal, 'utf8'));
+    const cols = await store.getConfig('project_columns');
+    const t = (cols || []).find(c => c.type === 'title') || { id: 'proyecto' };
+    const sinT = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const ps = (await store.list('projects')).filter(p => !p.ejemplo), casos = await store.list('cases'), respaldo = {};
+    const TEXTOS = ['problema', 'objetivo', 'alcance', 'fuera_alcance', 'beneficios_cual', 'supuestos', 'riesgos', 'recomendacion'];
+    for (const x of sem.casos) {
+      const marca = 'migr_caso_analitica_' + x.clave + '_v1';
+      if (await store.getConfig(marca)) continue;
+      let cand = ps.filter(p => sinT((p.props || {})[t.id]).includes(x.re));
+      // si hay varias con la palabra, la del modelo de analítica
+      if (cand.length > 1) cand = cand.filter(p => /modelo|clasific|prioriz|scor|riesgo|analit|\bia\b/.test(sinT((p.props || {})[t.id])));
+      if (cand.length !== 1) { console.log(`Caso de ${x.clave}: ${cand.length ? 'varias iniciativas' : 'ninguna iniciativa'} con «${x.re}» en el nombre; se intenta de nuevo en el siguiente arranque`); continue; }
+      const pr = cand[0];
+      const nombre = String(pr.props[t.id]);
+      const cifras = { libro: x.libro, flujos: x.flujos, escenarios: x.escenarios, anios: 1, anio_inicio: 2026, moneda: 'COP', origen: '' };
+      const antes = casos.find(c => c.project_id === pr.id);
+      if (antes && antes.libro && (antes.libro.hojas || []).length) { console.log(`Caso de ${nombre}: ya tiene libro, no se toca`); await store.setConfig(marca, true); continue; }
+      if (antes) {
+        respaldo[antes.id] = antes;
+        await store.update('cases', antes.id, d => {
+          const n = { ...d, ...cifras, tasa: d.tasa ?? 12, estado: d.estado === 'Aprobado' ? d.estado : 'En revisión', updated_at: now(), updated_by_name: 'Sistema' };
+          for (const k of TEXTOS) if (!String(d[k] || '').trim()) n[k] = x[k];
+          n.consideraciones = String(d.consideraciones || '').trim() ? d.consideraciones.trim() + '\n\n' + x.consideraciones : x.consideraciones;
+          n.captado = (d.captado || []).filter(e => !x.captado.some(y => y.mes === e.mes && y.categoria === e.categoria)).concat(x.captado);
+          return n;
+        });
+        await store.insert('historial', { id: newId(), created_at: now(), user_id: 'sistema', user_name: 'Sistema', accion: 'reemplazó las cifras de', coll: 'cases', record_id: antes.id, nombre: `Caso de negocio · ${nombre} (desde ${sem.fuente})`, campos: [] });
+      } else {
+        const doc = { id: 'caso-' + pr.id, project_id: pr.id, estado: 'En revisión', tasa: 12, ...cifras, ...Object.fromEntries(TEXTOS.map(k => [k, x[k]])), consideraciones: x.consideraciones, captado: x.captado, created_at: now(), updated_at: now(), updated_by_name: 'Sistema' };
+        await store.insert('cases', doc);
+        await store.insert('historial', { id: newId(), created_at: now(), user_id: 'sistema', user_name: 'Sistema', accion: 'creó', coll: 'cases', record_id: doc.id, nombre: `Caso de negocio · ${nombre} (desde ${sem.fuente})`, campos: [] });
+      }
+      await store.insert('novedades', { id: newId(), project_id: pr.id, tipo: 'auto', texto: `Se cargó el caso de negocio desde ${sem.fuente}: supuestos, todas las tablas de evidencia y el flujo a 2 años del escenario conservador. Queda En revisión: falta validar el horizonte y el costo anual del modelo.`, fecha: hoyLocal(), created_at: now(), autor: 'Sistema' });
+      if (respaldo[antes && antes.id]) await store.setConfig('respaldo_caso_analitica_' + x.clave, respaldo[antes.id]);
+      await store.setConfig(marca, true);
+      console.log(`Caso de negocio de ${nombre} cargado desde el Excel de analítica`);
+    }
+  }
   // Proyecto de ejemplo: una iniciativa completa (ficha, caso, cronograma, riesgos) para mostrar cómo se ve todo.
   // Lleva «ejemplo: true» y por eso no suma en los totales, el tablero ni las exportaciones. Si se borra, no vuelve.
   if (!(await store.getConfig('migr_ejemplo_v1')) && (await store.list('projects')).length) {

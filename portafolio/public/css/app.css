@@ -572,7 +572,7 @@
   .cap-tbl th:first-child{background:var(--sunk)}
   .cap-tbl td{border-bottom:1px solid var(--line);padding:0 4px;height:30px;font-variant-numeric:tabular-nums}
   .cap-tbl td.n{text-align:right;padding:0 8px}
-  .cap-tbl input{width:72px;border:1px solid transparent;border-radius:6px;padding:4px 6px;text-align:right;background:transparent;font-variant-numeric:tabular-nums;font-size:12px;outline:none;color:var(--ink)}
+  .cap-tbl input{width:84px;border:1px solid transparent;border-radius:6px;padding:4px 6px;text-align:right;background:transparent;font-variant-numeric:tabular-nums;font-size:12px;outline:none;color:var(--ink)}
   .cap-tbl input:hover{border-color:var(--line-2)}
   .cap-tbl input:focus{border-color:var(--sel-brd);background:var(--card);box-shadow:0 0 0 2px var(--sel)}
   .cap-tbl .fut{background:color-mix(in srgb,var(--sunk) 45%,transparent)}

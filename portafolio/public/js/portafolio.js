@@ -10,8 +10,10 @@
 'use strict';
 (function () {
   const { $, esc } = App;
-  const R = Object.assign({ okr: null, cat: '', etapa: '', q: '', alertas: false, modo: 'tabla', grupo: 'fase', orden: 'ice', dir: -1, cerr: {} }, App.store.get('portafolio', {}));
-  const guardar = () => App.store.set('portafolio', { inact: R.inact, graf: R.graf, okr: R.okr, cat: R.cat, etapa: R.etapa, alertas: R.alertas, modo: R.modo, grupo: R.grupo, orden: R.orden, dir: R.dir, cerr: R.cerr });
+  const R = Object.assign({ okr: null, cat: '', fx: [], q: '', alertas: false, modo: 'tabla', grupo: 'fase', orden: 'ice', dir: -1, cerr: {} }, App.store.get('portafolio', {}));
+  // Antes: una sola fase («etapa») y las inactivas ocultas. Ahora se ven todas y el filtro de fases es una lista de casillas («fx»: las que se quitan)
+  if (!Array.isArray(R.fx)) R.fx = []; delete R.etapa; delete R.inact;
+  const guardar = () => App.store.set('portafolio', { graf: R.graf, okr: R.okr, cat: R.cat, fx: R.fx, alertas: R.alertas, modo: R.modo, grupo: R.grupo, orden: R.orden, dir: R.dir, cerr: R.cerr });
   const m = v => App.moneyShort(v);
   const ORDEN_CAT = ['ingresos', 'velocidad', 'retencion', 'ahorro', 'eficiencia', 'tiempo', 'riesgo', 'otro'];
 
@@ -53,10 +55,9 @@
   }
   const pasaFiltros = (r, sinOkr, sinCat) => (sinOkr || R.okr == null || (R.okr === '' ? !r.okrs.length : r.okrs.includes(R.okr)))
     && (sinCat || !R.cat || r.cats.includes(R.cat))
-    && (!R.etapa || r.x.estado === R.etapa)
+    && !R.fx.includes(faseK(r))
     && (!R.alertas || r.al.length)
     && (!R.ia || App.esIA(r.p))
-    && (R.inact === true || !inactiva(r))
     && coincide(r);
 
   /* ---------- listas para hacer zoom ---------- */
@@ -82,7 +83,15 @@
         <div class="pf-mas">Una iniciativa puede capturar de varias formas: cuenta en cada una.</div></section></div>`;
   }
 
+  // Fuera de fase (en pausa, cerrada o cancelada): sin alertas ni avisos de cronograma
   const inactiva = r => { const fa = window.Fases && Fases.de(r.x.estado); return fa && fa.fuera ? 1 : 0; };
+  // Al final de la lista van solo las cerradas y canceladas; las que están en pausa se ven con las demás
+  const alFinal = r => { const k = window.Fases ? Fases.clasificar(r.x.estado) : null; return k === 'cerrada' || k === 'cancelada' ? 1 : 0; };
+  // Fase de cada fila para el filtro: 1, 2, 3, pausa, cerrada, cancelada o «sin»
+  const faseK = r => { const k = window.Fases ? Fases.clasificar(r.x.estado) : null; return k == null ? 'sin' : String(k); };
+  const FASE_ORD = ['1', '2', '3', 'pausa', 'cerrada', 'cancelada', 'sin'];
+  const faseNom = k => (k === 'sin' ? 'Sin fase' : ((window.Fases && Fases.deId(/^\d$/.test(k) ? +k : k)) || {}).nombre || k);
+  const faseCorto = k => (k === 'sin' ? 'Sin fase' : ((window.Fases && Fases.deId(/^\d$/.test(k) ? +k : k)) || {}).corto || k);
   const sinDatos = r => !inactiva(r) && !r.pl.acts.length && !r.x.caso;
   const dosAnios = r => (r.f && App.Avance ? App.Avance.dosAnios(r.f) : 0);
   // Captura frente al valor a dos años: lo registrado en la captura de valor del caso (en pesos) y cuánto está verificado
@@ -123,11 +132,11 @@
   function ordenar(l) {
     const o = ORDEN[R.orden] || ORDEN.ice, dir = R.dir === 1 ? 1 : -1;
     const cmp = (a, b) => { const x = o.v(a), y = o.v(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir; };
-    // Sin agrupar por fase, las cerradas, en pausa o canceladas van al final
-    return l.slice().sort((a, b) => (R.grupo === 'fase' ? 0 : inactiva(a) - inactiva(b)) || cmp(a, b) || App.projectName(a.p).localeCompare(App.projectName(b.p)));
+    // Las cerradas y canceladas siempre van al final
+    return l.slice().sort((a, b) => alFinal(a) - alFinal(b) || cmp(a, b) || App.projectName(a.p).localeCompare(App.projectName(b.p)));
   }
   const GRUPOS = {
-    fase: { t: 'por fase', de: r => { const k = window.Fases ? Fases.clasificar(r.x.estado) : null; const fa = k != null && Fases.deId(k); return fa ? { k: String(k), t: fa.nombre, o: Fases.FASES.indexOf(fa) } : { k: 'sin', t: r.x.estado || 'Sin fase', o: 99 }; } },
+    fase: { t: 'por fase', de: r => { const k = window.Fases ? Fases.clasificar(r.x.estado) : null; const fa = k != null && Fases.deId(k); return fa ? { k: String(k), t: fa.nombre, o: FASE_ORD.indexOf(String(k)) } : { k: 'sin', t: r.x.estado || 'Sin fase', o: 99 }; } },
     okr: { t: 'por OKR', de: r => (r.okrs[0] ? { k: r.okrs[0], t: r.okrs[0], o: 0 } : { k: '', t: 'Sin OKR asignado', o: 1 }) },
     tipo: { t: 'por tipo de valor', de: r => (r.cats[0] ? { k: r.cats[0], t: App.catLabel(r.cats[0]), o: ORDEN_CAT.indexOf(r.cats[0]) } : { k: '', t: 'Sin tipo de valor', o: 99 }) },
   };
@@ -241,8 +250,22 @@
         const espera = setInterval(() => { const nueva = App.S.columns.find(c => !antes.includes(c.id)); if (nueva) { clearInterval(espera); guardarVista(colsVis().concat('p:' + nueva.id)); render(main); } }, 300); setTimeout(() => clearInterval(espera), 60000); }
     };
   }
+  // Filtro de fases: una casilla por fase, con cuántas iniciativas tiene; todas marcadas = sin filtro
+  function panelFases(anchor, main) {
+    const todas = filas().rows.filter(r => !App.esEjemplo(r.p) && App.enAlcance(r.p));
+    const n = k => todas.filter(r => faseK(r) === k).length, ks = FASE_ORD.filter(k => n(k) || R.fx.includes(k));
+    const p = App.openPop(anchor, `<div class="lbl">Fases que se ven</div><div class="pc-l">${ks.map(k => `<label class="pc-f"><input type="checkbox" data-fz="${k}" ${R.fx.includes(k) ? '' : 'checked'}><span>${esc(faseNom(k))}</span><span class="faint" style="margin-left:auto">${n(k)}</span></label>`).join('')}</div>
+      <div class="pc-pie"><button class="t-lnk" data-fz-todas>Ver todas</button><button class="t-lnk" data-fz-activas>Solo F1, F2 y F3</button></div>
+      <div class="pc-pie faint" style="font-size:11.5px">Las cerradas y canceladas van al final de la lista.</div>`, { width: 280, nofocus: true });
+    const aplicar = fx => { R.fx = fx; guardar(); render(main); panelFases($('[data-pf=fases]', main) || anchor, main); };
+    p.onchange = e => { const k = e.target.dataset.fz; if (!k) return; aplicar(e.target.checked ? R.fx.filter(x => x !== k) : R.fx.concat(k)); };
+    p.onclick = e => {
+      if (e.target.closest('[data-fz-todas]')) aplicar([]);
+      if (e.target.closest('[data-fz-activas]')) aplicar(['pausa', 'cerrada', 'cancelada', 'sin']);
+    };
+  }
   // Desde el Tablero: abrir el Portafolio con una fase
-  function filtrarFase(k) { const ec = App.estadoCol(); const o = ec && (ec.options || []).find(x => String(Fases.clasificar(x.name)) === String(k)); R.etapa = o ? o.name : ''; if (['pausa', 'cerrada', 'cancelada'].includes(String(k))) R.inact = true; guardar(); App.go('#/proyectos'); }
+  function filtrarFase(k) { R.fx = FASE_ORD.filter(x => x !== String(k)); guardar(); App.go('#/proyectos'); }
   function responsables(p) {
     const v = p.props || {}; const n = [].concat(v.habilitadores || [], v.realizadores || []).filter(Boolean);
     return n.slice(0, 2);
@@ -262,18 +285,18 @@
     const chips = [
       R.okr != null ? `<button class="pf-chip" data-quitar="okr">OKR, ${esc(R.okr || 'Sin OKR asignado')} ✕</button>` : '',
       R.cat ? `<button class="pf-chip" data-quitar="cat">${esc(App.catLabel(R.cat))} ✕</button>` : '',
+      R.fx.length ? `<button class="pf-chip" data-quitar="fx" title="Quitar el filtro: ver todas las fases">Fases: ${esc(FASE_ORD.filter(k => !R.fx.includes(k) && rows.some(r => faseK(r) === k)).map(faseCorto).join(', ') || 'ninguna')} ✕</button>` : '',
     ].join('');
     const actPf = R.modo === 'mapa' ? 'mapa' : R.modo === 'riesgos' ? 'riesgos' : R.modo === 'cargar' ? 'cargar' : 'resumen';
     main.innerHTML = `${App.pfHead(actPf, `${App.zoomCtl()}${App.canEdit() ? '<a class="btn ghost sm" href="#/papelera" title="Lo eliminado en los últimos 30 días">Papelera</a>' : ''}<button class="btn ghost sm" data-pf="pdf" title="La tabla tal como se ve, en PDF">PDF</button><button class="btn ghost sm" data-pf="csv">Exportar a Excel</button>${App.canEdit() ? '<button class="btn primary sm" data-pf="nuevo">+ Nueva iniciativa</button>' : ''}`)}
       <div class="kl pf-kl"><span><b>${rows.length}</b>iniciativas</span><span title="Iniciativas en Fase 1, Fase 2 y Fase 3">${[1, 2, 3].map(k => `<b>${rows.filter(r => window.Fases && Fases.clasificar(r.x.estado) === k).length}</b>F${k}`).join(', ')}</span><span><b class="${nAl ? 'r' : ''}">${nAl}</b>con alertas</span><span title="Iniciativas de inteligencia artificial"><b>${rows.filter(r => App.esIA(r.p)).length}</b>de IA</span><span><b>${rows.filter(sinDatos).length}</b>sin datos</span><span><b>${esc(m(total))}</b>valor proyectado, ${rows.filter(r => r.valor > 0).length} de ${rows.length} con cifras</span><span title="Suma de lo captado a la fecha por cada iniciativa (aprox.): es la misma cifra del Tablero"><b>${esc(m(rows.reduce((a, r) => a + captura(r).cap, 0)))}</b>captado a la fecha, aprox.</span></div>
-      <div class="pf-bar ${R.masf ? 'abierta' : ''}"><label class="search"><span>⌕</span><input id="pfq" type="search" placeholder="Buscar por nombre, persona, fase, OKR o cualquier dato…" aria-label="Buscar en el portafolio" value="${esc(R.q)}"></label>${chips}<button class="pf-tg pf-masf ${[R.okr, R.cat, R.alertas, R.inact === true].filter(Boolean).length ? 'on' : ''}" data-pf="masf" aria-expanded="${!!R.masf}">Filtros${[R.okr, R.cat, R.alertas, R.inact === true].filter(Boolean).length ? ` (${[R.okr, R.cat, R.alertas, R.inact === true].filter(Boolean).length})` : ''} ▾</button>
+      <div class="pf-bar ${R.masf ? 'abierta' : ''}"><label class="search"><span>⌕</span><input id="pfq" type="search" placeholder="Buscar por nombre, persona, fase, OKR o cualquier dato…" aria-label="Buscar en el portafolio" value="${esc(R.q)}"></label>${chips}<button class="pf-tg pf-masf ${[R.okr, R.cat, R.alertas, R.fx.length].filter(Boolean).length ? 'on' : ''}" data-pf="masf" aria-expanded="${!!R.masf}">Filtros${[R.okr, R.cat, R.alertas, R.fx.length].filter(Boolean).length ? ` (${[R.okr, R.cat, R.alertas, R.fx.length].filter(Boolean).length})` : ''} ▾</button>
         ${ec ? `<select class="pf-sel" data-pf-okr aria-label="OKR"><option value="">OKR: todos</option>${[...new Set(rows.flatMap(r => r.okrs))].sort((a, b) => a.localeCompare(b)).map(o => `<option value="${esc(o)}" ${R.okr === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="__sin" ${R.okr === '' ? 'selected' : ''}>Sin OKR asignado</option></select>
         <select class="pf-sel" data-pf-cat aria-label="Tipo de valor"><option value="">Tipo de valor: todos</option>${ORDEN_CAT.filter(k => rows.some(r => r.cats.includes(k))).map(k => `<option value="${k}" ${R.cat === k ? 'selected' : ''}>${esc(App.catLabel(k))}</option>`).join('')}</select><button class="t-lnk pf-gv" data-guia-valor title="Cómo se clasifica y se suma el valor">¿Qué tipo de valor es?</button>${App.canEdit() && App.S.columns.some(c => c.id === 'tipo_valor') ? '<button class="t-lnk pf-gv" data-tv-revisar title="Ver y corregir el tipo de valor de cada iniciativa">Revisar tipos de valor</button>' : ''}
-        <select class="pf-sel" data-pf-etapa aria-label="Fase"><option value="">Fase: todas</option>${(ec.options || []).map(o => `<option ${R.etapa === o.name ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>` : ''}
+        <button class="pf-sel pf-fases ${R.fx.length ? 'on' : ''}" data-pf="fases" aria-haspopup="true" title="Elegir qué fases ver">Fases: ${R.fx.length ? esc(FASE_ORD.filter(k => !R.fx.includes(k) && rows.some(r => faseK(r) === k)).map(faseCorto).join(', ') || 'ninguna') : 'todas'} ▾</button>` : ''}
         ${App.dgvHay() ? `<button class="pf-tg ${App.soloDgv() ? 'on' : ''}" data-pf="dgv" aria-pressed="${App.soloDgv()}" title="${App.soloDgv() ? `Se muestran solo las del foco DGV (las nuevas entran solas). ${fuera} archivadas están ocultas. Clic para verlas.` : 'Se muestran también las archivadas. Clic para ver solo el foco DGV.'}">${App.soloDgv() ? `Ver archivadas${fuera ? ` (${fuera})` : ''}` : 'Ocultar archivadas'}</button>` : ''}
         <button class="pf-tg ${R.alertas ? 'on' : ''}" data-pf="alertas" aria-pressed="${R.alertas}">Solo con alertas</button>
         <button class="pf-tg pf-tg-ia ${R.ia ? 'on' : ''}" data-pf="ia" aria-pressed="${!!R.ia}" title="Solo las iniciativas de inteligencia artificial">Solo IA</button>
-        <button class="pf-tg ${R.inact === true ? 'on' : ''}" data-pf="inact" aria-pressed="${R.inact === true}" title="${R.inact === true ? 'Ocultar' : 'Mostrar'} las pausadas, cerradas y canceladas (van al final)">${R.inact === true ? 'Con inactivas' : 'Sin inactivas'}</button>
         <button class="pf-tg" data-pf="cols" title="Mostrar, ocultar, ordenar o agregar columnas">Columnas</button>
         <button class="pf-tg ${R.graf ? 'on' : ''}" data-pf="graf" aria-pressed="${!!R.graf}" title="Minigráficas por OKR y por tipo de valor de lo que está filtrado">Gráficas</button>
         <select class="pf-sel" data-pf-grupo aria-label="Agrupar">${[['fase', 'Agrupar: por fase'], ...colsGrupo().map(c => ['col:' + c.id, 'Agrupar: por ' + c.name.toLowerCase()]), ['okr', 'Agrupar: por OKR'], ['tipo', 'Agrupar: por tipo de valor'], ['', 'Sin agrupar']].map(([k, l]) => `<option value="${k}" ${(R.grupo || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -315,7 +338,7 @@
         return; }
       const o = e.target.closest('[data-okr]'); if (o) { R.okr = R.okr === o.dataset.okr ? null : o.dataset.okr; guardar(); return render(main); }
       const c = e.target.closest('[data-cat]'); if (c) { R.cat = R.cat === c.dataset.cat ? '' : c.dataset.cat; guardar(); return render(main); }
-      const qq = e.target.closest('[data-quitar]'); if (qq) { if (qq.dataset.quitar === 'okr') R.okr = null; else R[qq.dataset.quitar] = ''; guardar(); return render(main); }
+      const qq = e.target.closest('[data-quitar]'); if (qq) { if (qq.dataset.quitar === 'okr') R.okr = null; else if (qq.dataset.quitar === 'fx') R.fx = []; else R[qq.dataset.quitar] = ''; guardar(); return render(main); }
       const md = e.target.closest('[data-modo]'); if (md) { R.modo = md.dataset.modo; guardar(); return render(main); }
       const v = e.target.closest('[data-vista-pf]'); if (v) return App.Tabla.setView(v.dataset.vistaPf);
       const or = e.target.closest('[data-ord]'); if (or) { const k = or.dataset.ord; if (R.orden === k) R.dir = R.dir === 1 ? -1 : 1; else { R.orden = k; R.dir = ORDEN[k].dir; } guardar(); return render(main); }
@@ -328,7 +351,7 @@
       const mf = e.target.closest('[data-mf]'); if (mf) { R.mapaF = mf.dataset.mf; guardar(); return render(main); }
       const b = e.target.closest('[data-pf]'); if (!b) return;
       if (b.dataset.pf === 'masf') { R.masf = !R.masf; guardar(); return render(main); }
-      if (b.dataset.pf === 'inact') { R.inact = R.inact !== true; guardar(); return render(main); }
+      if (b.dataset.pf === 'fases') return panelFases(b, main);
       if (b.dataset.pf === 'cols') return panelColumnas(b, main);
       if (b.dataset.pf === 'graf') { R.graf = !R.graf; guardar(); return render(main); }
       if (b.dataset.pf === 'dgv') { App.store.set('alcance.dgv', App.soloDgv() ? 'todas' : 'si'); return render(main); }
@@ -342,7 +365,6 @@
     main.onkeydown = e => { const inp = e.target.closest && e.target.closest('[data-pf-nueva]'); if (!inp || e.key !== 'Enter') return; const nombre = inp.value.trim(); if (!nombre) return; inp.disabled = true;
       App.guard(async () => { const tc = App.titleCol(), c = App.dgvCol(), si = c && App.soloDgv() ? ((c.options || []).find(o => /^s[ií]$/i.test(o.name)) || { name: 'SI' }).name : null; await App.create('projects', { props: Object.assign({ [tc.id]: nombre }, si ? { [c.id]: si } : {}) }); App.toast(`«${nombre}» creada`); render(main); setTimeout(() => { const n = main.querySelector('[data-pf-nueva]'); if (n) n.focus(); }, 50); }); };
     main.onchange = e => {
-      if (e.target.hasAttribute('data-pf-etapa')) { R.etapa = e.target.value; guardar(); render(main); }
       if (e.target.hasAttribute('data-pf-okr')) { const v = e.target.value; R.okr = v === '' ? null : v === '__sin' ? '' : v; guardar(); render(main); }
       if (e.target.hasAttribute('data-pf-cat')) { R.cat = e.target.value; guardar(); render(main); }
       if (e.target.hasAttribute('data-pf-grupo')) { R.grupo = e.target.value; guardar(); render(main); }
@@ -433,7 +455,7 @@
 
   // Para el Tablero: el mismo resumen por OKR y por tipo de valor; el clic lleva al Portafolio con ese filtro
   const lentesTablero = () => { const { rows } = filas(); return lentes(rows.filter(r => App.enAlcance(r.p) && !App.esEjemplo(r.p)), true); };
-  const filtrar = f => { R.okr = f.okr != null ? f.okr : null; R.cat = f.cat || ''; R.etapa = ''; R.q = ''; R.alertas = false; R.modo = 'tabla'; R.graf = true; guardar(); App.go('#/proyectos'); };
+  const filtrar = f => { R.okr = f.okr != null ? f.okr : null; R.cat = f.cat || ''; R.fx = []; R.q = ''; R.alertas = false; R.modo = 'tabla'; R.graf = true; guardar(); App.go('#/proyectos'); };
   // Qué información real tiene y qué le falta a cada iniciativa, por fase (lo que se exige crece con la fase)
   const lleno = v => !(v == null || v === '' || (Array.isArray(v) && !v.length));
   const CHECKS = [

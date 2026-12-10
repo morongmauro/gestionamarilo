@@ -125,7 +125,8 @@ async function exportar(libro, titulo) {
         const cell = row.getCell(k + 1);
         if (typeof v === 'string' && v[0] === '=') { const res = E.val(hi, r, k); cell.value = { formula: v.slice(1), result: typeof res === 'number' || typeof res === 'string' ? res : undefined }; }
         else cell.value = v === '' ? null : v;
-        if (f.n === 'pct') cell.numFmt = '0.00%'; else if (f.n === 'cop') cell.numFmt = '"$"#,##0;[Red]\\("$"#,##0\\);"-"'; else if (f.n === 'num') cell.numFmt = '#,##0.##';
+        const n = f.nc && f.nc[k] != null ? f.nc[k] : f.n;
+        if (n === 'pct') cell.numFmt = '0.00%'; else if (n === 'cop') cell.numFmt = '"$"#,##0;[Red]\\("$"#,##0\\);"-"'; else if (n === 'num') cell.numFmt = '#,##0.##';
         const osc = f.t === 'titulo' || f.t === 'seccion';
         if (osc) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF160B29' } }; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; }
         if (f.t === 'encab') { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC900' } }; cell.font = { bold: true }; }

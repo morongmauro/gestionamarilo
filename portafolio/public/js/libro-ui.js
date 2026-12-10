@@ -16,6 +16,8 @@
   const FORMATOS = [['cop', 'Pesos'], ['pct', 'Porcentaje'], ['num', 'Número'], ['', 'Texto o general']];
   const ROLES = [['beneficio', 'Ingreso o ahorro'], ['costo', 'Gasto'], ['inversion', 'Inversión'], ['', 'No cuenta en el flujo']];
 
+  // Formato de la celda: el de su columna en «nc» (si la fila lo trae) o el de la fila
+  const nf = (f, c) => (f && f.nc && f.nc[c] != null ? f.nc[c] || null : f ? f.n : null);
   function ver(v, n) {
     if (v == null || v === '') return '';
     if (typeof v === 'boolean') return v ? 'VERDADERO' : 'FALSO';
@@ -54,7 +56,7 @@
       const H = hoja(), nc = nCols(), A = H.anchos || [];
       // ancho: el del Excel, y nunca menos que la cifra más larga de la columna (como el ajuste automático de Excel)
       const largoNum = Array(nc).fill(0);
-      H.filas.forEach((f, r) => (f.c || []).forEach((v, c) => { const x = typeof v === 'string' && v[0] === '=' ? E.val(S.h, r, c) : v; if (typeof x === 'number') largoNum[c] = Math.max(largoNum[c], ver(x, f.n).length * (f.t === 'total' ? 8.4 : 7.9) + 26); }));
+      H.filas.forEach((f, r) => (f.c || []).forEach((v, c) => { const x = typeof v === 'string' && v[0] === '=' ? E.val(S.h, r, c) : v; if (typeof x === 'number') largoNum[c] = Math.max(largoNum[c], ver(x, nf(f, c)).length * (f.t === 'total' ? 8.4 : 7.9) + 26); }));
       const w = c => Math.round(Math.max((A[c] || (c === 0 ? 200 : 120)) * 1.05, largoNum[c] || 0));
       const ent = S.entera;
       const enc = `<tr class="lb-letras"><th class="lb-n"></th>${Array.from({ length: nc }, (_, c) => `<th data-col="${c}" class="${ent && ent.t === 'col' && ent.i === c ? 'ent' : ''}" ${o.ro ? '' : 'draggable="true"'} title="${o.ro ? '' : 'Clic: elegir la columna (insertar o borrar). Arrastre: moverla'}" style="width:${w(c)}px;min-width:${w(c)}px">${L.colLet(c)}</th>`).join('')}</tr>`;
@@ -71,7 +73,7 @@
           if (typeof v === 'string' && v && !fx && !(S.sel.r === r && S.sel.c > c)) { while (c + span < nc && vacia(c + span) && !(S.sel.r === r && S.sel.c === c + span)) span++; }
           salta = span - 1;
           const cs = span > 1 ? ` colspan="${span}"` : '';
-          const val = fx ? E.val(S.h, r, c) : v, txt = ver(val, f.n), err = L.esErr(val);
+          const val = fx ? E.val(S.h, r, c) : v, txt = ver(val, nf(f, c)), err = L.esErr(val);
           const numerica = typeof val === 'number', largo = !numerica && !err && txt.length > 24 ? ` title="${esc(txt)}"` : '';
           return `<td data-r="${r}" data-c="${c}"${cs} class="${numerica ? 'n' : ''}${fx ? ' fx' : ''}${err ? ' err' : ''}${ent && ((ent.t === 'col' && ent.i === c) || (ent.t === 'fila' && ent.i === r)) ? ' ent' : ''}"${span > 1 ? '' : largo}${err ? ` title="${esc(err === '#REF!' ? 'La fórmula apunta a una celda que se borró' : err === '#CIRC!' ? 'La fórmula se usa a sí misma' : err === '#NAME?' ? 'Fórmula no válida' : err)}"` : ''}>${esc(txt)}</td>`;
         }).join('');
@@ -83,7 +85,7 @@
       const acc = ent && !o.ro ? (ent.t === 'col'
         ? `<div class="lb-barra lb-acc"><b>Columna ${L.colLet(ent.i)}</b><button data-acc="ci">← Insertar a la izquierda</button><button data-acc="cd">Insertar a la derecha →</button><span class="lb-tip">o arrastre la letra para moverla</span><span class="sp"></span><button data-acc="bc" class="borrar">Borrar columna ${L.colLet(ent.i)}</button><button data-acc="x" class="x" title="Volver a la celda (Esc)">✕</button></div>`
         : `<div class="lb-barra lb-acc"><b>Fila ${ent.i + 1}</b><button data-acc="fa">↑ Insertar arriba</button><button data-acc="fb">Insertar abajo ↓</button><button data-acc="mu" title="Subir la fila">Subir</button><button data-acc="md" title="Bajar la fila">Bajar</button><span class="lb-tip">o arrastre el número para moverla</span><span class="sp"></span><button data-acc="bf" class="borrar">Borrar fila ${ent.i + 1}</button><button data-acc="x" class="x" title="Volver a la celda (Esc)">✕</button></div>`) : '';
-      el.innerHTML = acc || `<div class="lb-barra"><span class="lb-dir">${L.dir(s.r, s.c)}</span><span class="lb-fx">ƒx</span><input class="lb-in" spellcheck="false" ${o.ro ? 'readonly' : ''} value="${esc(crudo == null ? '' : typeof crudo === 'number' && hoja().filas[s.r] && hoja().filas[s.r].n === 'pct' ? App.num(crudo * 100, 4).replace(/,?0+$/, '') + '%' : String(crudo))}" aria-label="Contenido de la celda ${L.dir(s.r, s.c)}"></div>`;
+      el.innerHTML = acc || `<div class="lb-barra"><span class="lb-dir">${L.dir(s.r, s.c)}</span><span class="lb-fx">ƒx</span><input class="lb-in" spellcheck="false" ${o.ro ? 'readonly' : ''} value="${esc(crudo == null ? '' : typeof crudo === 'number' && nf(hoja().filas[s.r], s.c) === 'pct' ? App.num(crudo * 100, 4).replace(/,?0+$/, '') + '%' : String(crudo))}" aria-label="Contenido de la celda ${L.dir(s.r, s.c)}"></div>`;
       el.innerHTML += `
         <div class="lb-wrap"><table class="lb" style="zoom:${App.zoomDe ? App.zoomDe('libro') : 1};width:${46 + Array.from({ length: nc }, (_, c) => w(c)).reduce((x, y) => x + y, 0)}px"><thead>${enc}</thead><tbody>${filas}</tbody></table></div>`;
       marcar();
@@ -93,7 +95,7 @@
       const td = el.querySelector(`td[data-r="${S.sel.r}"][data-c="${S.sel.c}"]`); if (td) td.classList.add('sel');
       const b = el.querySelector('.lb-in'), d = el.querySelector('.lb-dir'); const v = raw(S.sel.r, S.sel.c), f = hoja().filas[S.sel.r];
       if (d) d.textContent = L.dir(S.sel.r, S.sel.c);
-      if (b && document.activeElement !== b) b.value = v == null ? '' : typeof v === 'number' && f && f.n === 'pct' ? App.num(v * 100, 4).replace(/,?0+$/, '') + '%' : String(v);
+      if (b && document.activeElement !== b) b.value = v == null ? '' : typeof v === 'number' && nf(f, S.sel.c) === 'pct' ? App.num(v * 100, 4).replace(/,?0+$/, '') + '%' : String(v);
     }
     function ir(r, c) {
       S.sel = { r: Math.max(0, Math.min(hoja().filas.length - 1, r)), c: Math.max(0, Math.min(nCols() - 1, c)) };
@@ -104,7 +106,7 @@
       if (o.ro) return;
       const td = el.querySelector(`td[data-r="${S.sel.r}"][data-c="${S.sel.c}"]`); if (!td) return;
       const f = hoja().filas[S.sel.r], v = raw(S.sel.r, S.sel.c);
-      const actual = v == null ? '' : typeof v === 'number' && f.n === 'pct' ? App.num(v * 100, 4).replace(/,?0+$/, '') + '%' : typeof v === 'number' ? App.num(v, 6).replace(/,?0+$/, '') : String(v);
+      const actual = v == null ? '' : typeof v === 'number' && nf(f, S.sel.c) === 'pct' ? App.num(v * 100, 4).replace(/,?0+$/, '') + '%' : typeof v === 'number' ? App.num(v, 6).replace(/,?0+$/, '') : String(v);
       td.innerHTML = `<input class="lb-ed" spellcheck="false" value="${esc(inicial != null ? inicial : actual)}">`;
       const i = td.querySelector('input'); i.focus(); if (inicial == null) i.select(); else i.setSelectionRange(i.value.length, i.value.length);
       S.edit = { r: S.sel.r, c: S.sel.c, i };
@@ -118,7 +120,7 @@
     function guardar(txt, r = S.edit ? S.edit.r : S.sel.r, c = S.edit ? S.edit.c : S.sel.c) {
       S.edit = null;
       const f = hoja().filas[r]; if (!f) return;
-      const v = leer(txt, f.n);
+      const v = leer(txt, nf(f, c));
       if (typeof v === 'string' && v[0] === '=') { try { L.arbol(v.slice(1)); } catch (e) { App.toast('Revise la fórmula: ' + e.message, true); } }
       if ((raw(r, c) ?? '') === v) return pintar();
       const antes = snap(); fijar(r, c, v); cambio(antes);
@@ -147,7 +149,7 @@
         if (m === 'bf') { if (!confirm(`¿Borrar la fila ${r + 1}? Las fórmulas que la usan quedarán con #REF!`)) return; op(() => { L.eliminarFila(lib, S.h, r); S.sel = { r: Math.max(0, r - 1), c }; }); }
         if (m === 'bc') { if (!confirm(`¿Borrar la columna ${L.colLet(c)}? Las fórmulas que la usan quedarán con #REF!`)) return; op(() => L.eliminarCol(lib, S.h, c)); }
         if (m === 'tipo') return setTimeout(() => App.menu(anchor, TIPOS_FILA.map(([k, l]) => ({ id: k, label: (k === f.t ? '✓ ' : '') + l })), k => op(() => { f.t = k; if (k !== 'dato') delete f.rol; })), 0);
-        if (m === 'fmt') return setTimeout(() => App.menu(anchor, FORMATOS.map(([k, l]) => ({ id: k || 'gen', label: ((f.n || '') === k ? '✓ ' : '') + l })), k => op(() => { if (k === 'gen') delete f.n; else f.n = k; })), 0);
+        if (m === 'fmt') return setTimeout(() => App.menu(anchor, FORMATOS.map(([k, l]) => ({ id: k || 'gen', label: ((f.n || '') === k ? '✓ ' : '') + l })), k => op(() => { delete f.nc; if (k === 'gen') delete f.n; else f.n = k; })), 0);
         if (m === 'cat') return setTimeout(() => App.menu(anchor, App.GRUPOS.flatMap(g => g[2]).map(k => App.CATS.find(x => x.id === k)).filter(Boolean).map(x => ({ id: x.id, label: (f.cat === x.id ? '✓ ' : '') + x.label, sub: x.ayuda })).concat(['-', { id: '__guia', label: '¿Cuál elijo? Ver la guía' }]), k => { if (k === '__guia') return App.GuiaValor && App.GuiaValor.abrir(); op(() => { f.cat = k; }); }, 300), 0);
         if (m === 'rol') return setTimeout(() => App.menu(anchor, ROLES.map(([k, l]) => ({ id: k || 'no', label: ((f.rol || '') === k ? '✓ ' : '') + l })), k => op(() => { if (k === 'no') delete f.rol; else f.rol = k; })), 0);
       }, 250);
