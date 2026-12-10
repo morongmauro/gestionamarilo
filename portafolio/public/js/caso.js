@@ -395,7 +395,7 @@
     main.onchange = null;
     main.onclick = e => {
       if (e.target.closest('.burger')) return App.toggleSide();
-      const v = e.target.closest('[data-vista-cn]'); if (v) { CF.vista = v.dataset.vistaCn; guardarCF(); return section(main, params); }
+      const v = e.target.closest('[data-vista-cn]'); if (v) { CF.vista = v.dataset.vistaCn; guardarCF(); return App.views.casos.render(main, params); }
       if (e.target.closest('[data-cob=csv]')) {
         const cell = v => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
         const lines = [['Iniciativa', 'Fase', '¿Aplica caso?', 'Caso de negocio', 'Estado del caso', 'Última edición por', 'Fecha', 'Motivo si no aplica'].map(cell).join(';'),
@@ -464,14 +464,18 @@
     const sinAbierto = !!CF.sin || CF.estado === 'Sin caso' || !!CF.q;
     const cuerpo = grupos.map(z => `<tr class="cn-grp"><td colspan="${COLS}"><b>${z.g.t}</b> <small>${z.l.length} ${z.l.length === 1 ? 'caso' : 'casos'}</small></td></tr>${z.l.map(fila).join('')}`).join('')
       + (sin.length ? `<tr class="cn-grp cn-tog" data-cn-sin="1" role="button" aria-expanded="${sinAbierto}"><td colspan="${COLS}"><b>${sinAbierto ? '▾' : '▸'} Sin caso de negocio</b> <small>${sin.length} ${sin.length === 1 ? 'iniciativa' : 'iniciativas'}${sinAbierto ? '' : ', clic para verlas'}</small></td></tr>${sinAbierto ? sin.map(fila).join('') : ''}` : '');
-    const sel = (attr, label, val, opts) => `<label class="cn-f"><span>${label}</span><select data-cf="${attr}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+    // Filtros con el formato de todo el sitio: botón con nombre y valor; la lista se despliega debajo
+    const FIL = {
+      estado: ['Estado', [['', 'Todos'], ...ESTADOS.map(e => [e.name, e.name]), ['Sin caso', 'Sin caso']]],
+      fase: ['Fase', [['', 'Todas'], ...(window.Fases ? Fases.FASES.map(x => [String(x.id), x.fuera ? x.nombre : x.corto + ', ' + x.nombre.split(' · ')[1].split(',')[0]]) : [])]],
+      cat: ['Tipo de valor', [['', 'Todos'], ...App.CATS.map(x => [x.id, App.catLabel(x.id)])]],
+    };
+    const sel = attr => { const [label, opts] = FIL[attr], v = CF[attr] || ''; return App.fdd(attr, label, (opts.find(o => String(o[0]) === String(v)) || opts[0])[1], { on: !!v, attr: 'data-cf' }); };
     main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Casos de negocio</h1>
         <div class="kl"><span><b>${sumables.length}</b>${sumables.length === 1 ? 'caso' : 'casos'}</span><span><b>${esc(m(MI ? vpnAprob : dosAprob))}</b>${MI ? 'VPN total aprobado' : 'a dos años en casos aprobados'}${nUSD ? `, ${nUSD} en USD aparte` : ''}</span><span><b>${esc(m(capT))}</b>captado ${Y} de ${esc(m(proyT))}</span><span><b class="${nRev ? 'r' : ''}">${nRev}</b>por aprobar en comité</span></div>
         <span class="sp"></span><button class="btn ghost sm" data-cn="csv">Exportar a Excel</button>${App.canEdit() ? '<button class="btn primary sm" data-cn="nuevo">+ Nuevo caso</button>' : ''}</div>
       <div class="pf-bar"><label class="search"><span>⌕</span><input id="cnq" placeholder="Buscar caso o iniciativa…" value="${esc(CF.q)}"></label>
-        ${sel('estado', 'Estado', CF.estado, [['', 'Todos'], ...ESTADOS.map(e => [e.name, e.name]), ['Sin caso', 'Sin caso']])}
-        ${sel('fase', 'Fase', CF.fase, [['', 'Todas'], ...(window.Fases ? Fases.FASES.map(x => [String(x.id), x.fuera ? x.nombre : x.corto + ', ' + x.nombre.split(' · ')[1].split(',')[0]]) : [])])}
-        ${sel('cat', 'Tipo de valor', CF.cat, [['', 'Todos'], ...App.CATS.map(x => [x.id, App.catLabel(x.id)])])}
+        ${sel('estado')}${sel('fase')}${sel('cat')}
         <div class="seg"><button class="on" data-vista-cn="casos">Casos</button><button data-vista-cn="cobertura" title="Qué iniciativas tienen caso, cuáles no y a cuáles les aplica">Cobertura</button></div><span class="sp"></span><button class="pf-tg ${App.masInd() ? 'on' : ''}" data-ind-mas title="VPN, TIR y payback: se calculan solos con el flujo de cada caso">${App.masInd() ? 'Menos indicadores' : 'Más indicadores'}</button><div class="seg"><button data-modo="cap" class="${cap ? 'on' : ''}" aria-pressed="${cap}">Captado vs. proyectado</button><button data-modo="proy" class="${cap ? '' : 'on'}" aria-pressed="${!cap}">Proyectado</button></div></div>
       <section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl cn-tbl">
         <thead><tr><th>Iniciativa <small>fase</small></th><th>Estado del caso</th><th class="n">Inversión</th>${MI ? '<th class="n">VPN</th><th class="n">TIR</th><th class="n">Payback</th>' : ''}
@@ -479,16 +483,18 @@
         <tbody>${cuerpo || `<tr><td colspan="${COLS}"><div class="t-vacio">${todos.length ? 'Ningún caso cumple estos filtros.' : 'Aún no hay iniciativas.'}</div></td></tr>`}</tbody></table></div>
         <div class="t-pie t-pie-row"><span class="t-tag">Clic en una fila abre el caso con su tabla y flujos</span><span class="t-tag">Cifras en pesos, VPN con la tasa de descuento de cada caso${D.usd ? ', casos en USD aparte' : ''}</span></div></section>`;
     const q = $('#cnq', main);
-    q.oninput = () => { CF.q = q.value; const pos = q.selectionStart; section(main, params); const n = $('#cnq', main); n.focus(); n.setSelectionRange(pos, pos); };
-    main.onchange = e => { const s2 = e.target.closest('[data-cf]'); if (s2) { CF[s2.dataset.cf] = s2.value; guardarCF(); section(main, params); } };
+    q.oninput = () => { CF.q = q.value; const pos = q.selectionStart; App.views.casos.render(main, params); const n = $('#cnq', main); n.focus(); n.setSelectionRange(pos, pos); };
+    main.onchange = null;
     main.onclick = e => {
       if (e.target.closest('.burger')) return App.toggleSide();
-      const md = e.target.closest('[data-modo]'); if (md) { CF.modo = md.dataset.modo; guardarCF(); return section(main, params); }
+      const fb = e.target.closest('[data-cf]'); if (fb) { const k = fb.dataset.cf, [label, opts] = FIL[k];
+        return App.fddLista(fb, { titulo: label, ops: opts.map(([v, t]) => ({ v, t })), sel: CF[k] || '', onPick: v => { CF[k] = v; guardarCF(); App.views.casos.render(main, params); } }); }
+      const md = e.target.closest('[data-modo]'); if (md) { CF.modo = md.dataset.modo; guardarCF(); return App.views.casos.render(main, params); }
       const b = e.target.closest('[data-cn]');
-      const vc = e.target.closest('[data-vista-cn]'); if (vc) { CF.vista = vc.dataset.vistaCn; guardarCF(); return section(main, params); }
+      const vc = e.target.closest('[data-vista-cn]'); if (vc) { CF.vista = vc.dataset.vistaCn; guardarCF(); return App.views.casos.render(main, params); }
       if (b && b.dataset.cn === 'csv') return csvCasos(vis.filter(r => r.c), Y);
       if (b && b.dataset.cn === 'nuevo') return nuevoCaso2(b);
-      if (e.target.closest('[data-cn-sin]')) { CF.sin = !CF.sin; return section(main, params); }
+      if (e.target.closest('[data-cn-sin]')) { CF.sin = !CF.sin; return App.views.casos.render(main, params); }
       const r = e.target.closest('tr[data-pid]'); if (r) App.go('#/casos/' + r.dataset.pid);
     };
   }

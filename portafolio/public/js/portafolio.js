@@ -254,21 +254,51 @@
   function panelFases(anchor, main) {
     const todas = filas().rows.filter(r => !App.esEjemplo(r.p) && App.enAlcance(r.p));
     const n = k => todas.filter(r => faseK(r) === k).length, ks = FASE_ORD.filter(k => n(k) || R.fx.includes(k));
-    const p = App.openPop(anchor, `<div class="lbl">Fases que se ven</div><div class="pc-l">${ks.map(k => `<label class="pc-f"><input type="checkbox" data-fz="${k}" ${R.fx.includes(k) ? '' : 'checked'}><span>${esc(faseNom(k))}</span><span class="faint" style="margin-left:auto">${n(k)}</span></label>`).join('')}</div>
-      <div class="pc-pie"><button class="t-lnk" data-fz-todas>Ver todas</button><button class="t-lnk" data-fz-activas>Solo F1, F2 y F3</button></div>
-      <div class="pc-pie faint" style="font-size:11.5px">Las cerradas y canceladas van al final de la lista.</div>`, { width: 280, nofocus: true });
-    const aplicar = fx => { R.fx = fx; guardar(); render(main); panelFases($('[data-pf=fases]', main) || anchor, main); };
-    p.onchange = e => { const k = e.target.dataset.fz; if (!k) return; aplicar(e.target.checked ? R.fx.filter(x => x !== k) : R.fx.concat(k)); };
-    p.onclick = e => {
-      if (e.target.closest('[data-fz-todas]')) aplicar([]);
-      if (e.target.closest('[data-fz-activas]')) aplicar(['pausa', 'cerrada', 'cancelada', 'sin']);
-    };
+    // Se marcan las fases que se ven; todas marcadas = sin filtro
+    return App.fddLista(anchor, { titulo: 'Fases que se ven', multi: true, ancho: 300, ops: ks.map(k => ({ v: k, t: faseNom(k), n: n(k), sep: k === 'pausa' })),
+      sel: ks.filter(k => !R.fx.includes(k)), atajos: [{ t: 'Ver todas', v: ks }, { t: 'Solo F1, F2 y F3', v: ks.filter(k => /^[123]$/.test(k)) }],
+      pie: 'Las cerradas y canceladas van al final de la lista.',
+      onPick: l => { R.fx = FASE_ORD.filter(k => !l.includes(k)); guardar(); render(main); } });
   }
   // Desde el Tablero: abrir el Portafolio con una fase
   function filtrarFase(k) { R.fx = FASE_ORD.filter(x => x !== String(k)); guardar(); App.go('#/proyectos'); }
   function responsables(p) {
     const v = p.props || {}; const n = [].concat(v.habilitadores || [], v.realizadores || []).filter(Boolean);
     return n.slice(0, 2);
+  }
+
+  const OPC_GRUPO = () => [['fase', 'por fase'], ...colsGrupo().map(c => ['col:' + c.id, 'por ' + c.name.toLowerCase()]), ['okr', 'por OKR'], ['tipo', 'por tipo de valor'], ['', 'sin agrupar']];
+  const mostrarTxt = fuera => { const l = [R.alertas && 'con alertas', R.ia && 'de IA', App.dgvHay() && !App.soloDgv() && 'con archivadas'].filter(Boolean); return l.length ? l.join(', ') : App.dgvHay() && fuera ? 'Activas' : 'Todas'; };
+  // Filtros de la barra: todos se despliegan hacia abajo, con el mismo formato
+  function abrirFiltro(b, main, rows, fuera) {
+    const k = b.dataset.fdd, re = () => render(main);
+    if (k === 'fase') return panelFases(b, main);
+    if (k === 'okr') {
+      const okrs = [...new Set(rows.flatMap(r => r.okrs))].sort((a, c) => a.localeCompare(c));
+      return App.fddLista(b, { titulo: 'OKR', ops: [{ v: '', t: 'Todos los OKR', n: rows.length }, ...okrs.map(o => ({ v: o, t: o, n: rows.filter(r => r.okrs.includes(o)).length })), { v: '__sin', t: 'Sin OKR asignado', n: rows.filter(r => !r.okrs.length).length, sep: true }], sel: R.okr == null ? '' : R.okr === '' ? '__sin' : R.okr, ancho: 320,
+        onPick: v => { R.okr = v === '' ? null : v === '__sin' ? '' : v; guardar(); re(); } });
+    }
+    if (k === 'cat') return App.fddLista(b, { titulo: 'Tipo de valor', ops: [{ v: '', t: 'Todos', n: rows.length }, ...ORDEN_CAT.filter(c => rows.some(r => r.cats.includes(c))).map(c => ({ v: c, t: App.catLabel(c), n: rows.filter(r => r.cats.includes(c)).length }))], sel: R.cat || '',
+      pie: `<button class="t-lnk" data-guia-valor>¿Qué tipo de valor es?</button>${App.canEdit() && App.S.columns.some(c => c.id === 'tipo_valor') ? '<button class="t-lnk" data-tv-revisar>Revisar tipos de valor</button>' : ''}`,
+      onPick: v => { R.cat = v; guardar(); re(); } });
+    if (k === 'mostrar') {
+      const ops = [{ v: 'alertas', t: 'Solo con alertas', sub: 'Atrasos, riesgos críticos o compromisos vencidos', n: rows.filter(r => r.al.length).length }, { v: 'ia', t: 'Solo de IA', n: rows.filter(r => App.esIA(r.p)).length }];
+      if (App.dgvHay()) ops.push({ v: 'arch', t: 'Incluir las archivadas', sub: 'Las que están fuera del foco DGV', n: fuera, sep: true });
+      return App.fddLista(b, { titulo: 'Mostrar', multi: true, ops, sel: [R.alertas && 'alertas', R.ia && 'ia', App.dgvHay() && !App.soloDgv() && 'arch'].filter(Boolean),
+        onPick: l => { R.alertas = l.includes('alertas'); R.ia = l.includes('ia'); if (App.dgvHay() && l.includes('arch') === App.soloDgv()) App.store.set('alcance.dgv', l.includes('arch') ? 'todas' : 'si'); guardar(); re(); } });
+    }
+    if (k === 'grupo') return App.fddLista(b, { titulo: 'Agrupar', ops: OPC_GRUPO().map(([v, t]) => ({ v, t: t[0].toUpperCase() + t.slice(1) })), sel: R.grupo || '', onPick: v => { R.grupo = v; guardar(); re(); } });
+    if (k === 'orden') {
+      const oAct = ORDEN[R.orden] ? R.orden : 'ice';
+      return App.fddLista(b, { titulo: 'Ordenar por', ops: Object.entries(ORDEN).map(([v, o]) => ({ v, t: o.t[0].toUpperCase() + o.t.slice(1) })), sel: oAct, ancho: 280, buscar: false,
+        pie: `<span>Sentido</span><button class="t-lnk${R.dir === 1 ? '' : ' on'}" data-dir="-1">De mayor a menor ↓</button><button class="t-lnk${R.dir === 1 ? ' on' : ''}" data-dir="1">De menor a mayor ↑</button>`,
+        onPie: e => { const d = e.target.closest('[data-dir]'); if (!d) return false; R.dir = +d.dataset.dir; guardar(); App.closePop(true); re(); },
+        onPick: v => { R.orden = v; R.dir = ORDEN[v].dir; guardar(); re(); } });
+    }
+    if (k === 'vista') return App.fddLista(b, { titulo: 'Vista', multi: true, ops: [{ v: 'graf', t: 'Minigráficas arriba', sub: 'Por OKR y por tipo de valor, de lo filtrado' }], sel: R.graf ? ['graf'] : [],
+      pie: '<button class="t-lnk" data-cols>Elegir y ordenar columnas…</button>',
+      onPie: e => { if (!e.target.closest('[data-cols]')) return false; App.closePop(true); setTimeout(() => panelColumnas($('[data-fdd=vista]', main) || b, main), 0); },
+      onPick: l => { R.graf = l.includes('graf'); guardar(); re(); } });
   }
 
   function render(main) {
@@ -285,23 +315,24 @@
     const chips = [
       R.okr != null ? `<button class="pf-chip" data-quitar="okr">OKR, ${esc(R.okr || 'Sin OKR asignado')} ✕</button>` : '',
       R.cat ? `<button class="pf-chip" data-quitar="cat">${esc(App.catLabel(R.cat))} ✕</button>` : '',
+      R.alertas ? '<button class="pf-chip" data-quitar="alertas">Solo con alertas ✕</button>' : '',
+      R.ia ? '<button class="pf-chip" data-quitar="ia">Solo de IA ✕</button>' : '',
       R.fx.length ? `<button class="pf-chip" data-quitar="fx" title="Quitar el filtro: ver todas las fases">Fases: ${esc(FASE_ORD.filter(k => !R.fx.includes(k) && rows.some(r => faseK(r) === k)).map(faseCorto).join(', ') || 'ninguna')} ✕</button>` : '',
     ].join('');
     const actPf = R.modo === 'mapa' ? 'mapa' : R.modo === 'riesgos' ? 'riesgos' : R.modo === 'cargar' ? 'cargar' : 'resumen';
     main.innerHTML = `${App.pfHead(actPf, `${App.zoomCtl()}${App.canEdit() ? '<a class="btn ghost sm" href="#/papelera" title="Lo eliminado en los últimos 30 días">Papelera</a>' : ''}<button class="btn ghost sm" data-pf="pdf" title="La tabla tal como se ve, en PDF">PDF</button><button class="btn ghost sm" data-pf="csv">Exportar a Excel</button>${App.canEdit() ? '<button class="btn primary sm" data-pf="nuevo">+ Nueva iniciativa</button>' : ''}`)}
       <div class="kl pf-kl"><span><b>${rows.length}</b>iniciativas</span><span title="Iniciativas en Fase 1, Fase 2 y Fase 3">${[1, 2, 3].map(k => `<b>${rows.filter(r => window.Fases && Fases.clasificar(r.x.estado) === k).length}</b>F${k}`).join(', ')}</span><span><b class="${nAl ? 'r' : ''}">${nAl}</b>con alertas</span><span title="Iniciativas de inteligencia artificial"><b>${rows.filter(r => App.esIA(r.p)).length}</b>de IA</span><span><b>${rows.filter(sinDatos).length}</b>sin datos</span><span><b>${esc(m(total))}</b>valor proyectado, ${rows.filter(r => r.valor > 0).length} de ${rows.length} con cifras</span><span title="Suma de lo captado a la fecha por cada iniciativa (aprox.): es la misma cifra del Tablero"><b>${esc(m(rows.reduce((a, r) => a + captura(r).cap, 0)))}</b>captado a la fecha, aprox.</span></div>
-      <div class="pf-bar ${R.masf ? 'abierta' : ''}"><label class="search"><span>⌕</span><input id="pfq" type="search" placeholder="Buscar por nombre, persona, fase, OKR o cualquier dato…" aria-label="Buscar en el portafolio" value="${esc(R.q)}"></label>${chips}<button class="pf-tg pf-masf ${[R.okr, R.cat, R.alertas, R.fx.length].filter(Boolean).length ? 'on' : ''}" data-pf="masf" aria-expanded="${!!R.masf}">Filtros${[R.okr, R.cat, R.alertas, R.fx.length].filter(Boolean).length ? ` (${[R.okr, R.cat, R.alertas, R.fx.length].filter(Boolean).length})` : ''} ▾</button>
-        ${ec ? `<select class="pf-sel" data-pf-okr aria-label="OKR"><option value="">OKR: todos</option>${[...new Set(rows.flatMap(r => r.okrs))].sort((a, b) => a.localeCompare(b)).map(o => `<option value="${esc(o)}" ${R.okr === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="__sin" ${R.okr === '' ? 'selected' : ''}>Sin OKR asignado</option></select>
-        <select class="pf-sel" data-pf-cat aria-label="Tipo de valor"><option value="">Tipo de valor: todos</option>${ORDEN_CAT.filter(k => rows.some(r => r.cats.includes(k))).map(k => `<option value="${k}" ${R.cat === k ? 'selected' : ''}>${esc(App.catLabel(k))}</option>`).join('')}</select><button class="t-lnk pf-gv" data-guia-valor title="Cómo se clasifica y se suma el valor">¿Qué tipo de valor es?</button>${App.canEdit() && App.S.columns.some(c => c.id === 'tipo_valor') ? '<button class="t-lnk pf-gv" data-tv-revisar title="Ver y corregir el tipo de valor de cada iniciativa">Revisar tipos de valor</button>' : ''}
-        <button class="pf-sel pf-fases ${R.fx.length ? 'on' : ''}" data-pf="fases" aria-haspopup="true" title="Elegir qué fases ver">Fases: ${R.fx.length ? esc(FASE_ORD.filter(k => !R.fx.includes(k) && rows.some(r => faseK(r) === k)).map(faseCorto).join(', ') || 'ninguna') : 'todas'} ▾</button>` : ''}
-        ${App.dgvHay() ? `<button class="pf-tg ${App.soloDgv() ? 'on' : ''}" data-pf="dgv" aria-pressed="${App.soloDgv()}" title="${App.soloDgv() ? `Se muestran solo las del foco DGV (las nuevas entran solas). ${fuera} archivadas están ocultas. Clic para verlas.` : 'Se muestran también las archivadas. Clic para ver solo el foco DGV.'}">${App.soloDgv() ? `Ver archivadas${fuera ? ` (${fuera})` : ''}` : 'Ocultar archivadas'}</button>` : ''}
-        <button class="pf-tg ${R.alertas ? 'on' : ''}" data-pf="alertas" aria-pressed="${R.alertas}">Solo con alertas</button>
-        <button class="pf-tg pf-tg-ia ${R.ia ? 'on' : ''}" data-pf="ia" aria-pressed="${!!R.ia}" title="Solo las iniciativas de inteligencia artificial">Solo IA</button>
-        <button class="pf-tg" data-pf="cols" title="Mostrar, ocultar, ordenar o agregar columnas">Columnas</button>
-        <button class="pf-tg ${R.graf ? 'on' : ''}" data-pf="graf" aria-pressed="${!!R.graf}" title="Minigráficas por OKR y por tipo de valor de lo que está filtrado">Gráficas</button>
-        <select class="pf-sel" data-pf-grupo aria-label="Agrupar">${[['fase', 'Agrupar: por fase'], ...colsGrupo().map(c => ['col:' + c.id, 'Agrupar: por ' + c.name.toLowerCase()]), ['okr', 'Agrupar: por OKR'], ['tipo', 'Agrupar: por tipo de valor'], ['', 'Sin agrupar']].map(([k, l]) => `<option value="${k}" ${(R.grupo || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <select class="pf-sel" data-pf-orden aria-label="Ordenar">${Object.entries(ORDEN).map(([k, o]) => `<option value="${k}" ${oAct === k ? 'selected' : ''}>Ordenar: ${o.t}${oAct === k ? (R.dir === 1 ? ' ▴' : ' ▾') : ''}</option>`).join('')}</select>
+      <div class="pf-bar pf-bar-f"><label class="search"><span>⌕</span><input id="pfq" type="search" placeholder="Buscar por nombre, persona, fase, OKR o cualquier dato…" aria-label="Buscar en el portafolio" value="${esc(R.q)}"></label>
+        ${ec ? App.fdd('fase', 'Fase', R.fx.length ? FASE_ORD.filter(k => !R.fx.includes(k) && rows.some(r => faseK(r) === k)).map(faseCorto).join(', ') || 'ninguna' : 'Todas', { on: R.fx.length, title: 'Elegir qué fases ver' })
+          + App.fdd('okr', 'OKR', R.okr == null ? 'Todos' : R.okr || 'Sin OKR asignado', { on: R.okr != null })
+          + App.fdd('cat', 'Tipo de valor', R.cat ? App.catLabel(R.cat) : 'Todos', { on: !!R.cat }) : ''}
+        ${App.fdd('mostrar', 'Mostrar', mostrarTxt(fuera), { on: R.alertas || R.ia || (App.dgvHay() && !App.soloDgv()), title: 'Solo con alertas, solo de IA o incluir las archivadas' })}
+        <span class="sp"></span>
+        ${App.fdd('grupo', 'Agrupar', (OPC_GRUPO().find(([k]) => k === (R.grupo || '')) || [, 'sin agrupar'])[1])}
+        ${App.fdd('orden', 'Ordenar', ORDEN[oAct].t + (R.dir === 1 ? ' ↑' : ' ↓'))}
+        ${App.fdd('vista', 'Vista', null, { title: 'Columnas y minigráficas' })}
       </div>
+      ${chips ? `<div class="pf-chips">${chips}<button class="t-lnk" data-pf="limpiar">Quitar todos los filtros</button></div>` : ''}
       ${R.graf && R.modo !== 'riesgos' && R.modo !== 'cargar' ? lentes(rows) : ''}
       ${R.modo === 'cargar' ? viejasHTML() + cargaHTML(vis) : R.modo === 'riesgos' && App.Riesgos ? App.Riesgos.portafolioHTML(vis.map(r => r.p)) : R.modo === 'mapa' ? mapaHTML(visMapa(vis)) : `<section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl">
         <thead><tr>${colsVis().map(k => ({ nombre: th('nombre', 'Iniciativa'), fase: '<th>Fase</th>', habilitadores: '<th>Habilitadores</th>', realizadores: '<th>Realizadores</th>', okr: th('okr', 'OKR'), tipo: th('tipo', 'Tipo de valor'), ice: th('ice', 'ICE', '', 'n'), avance: th('avance', 'Avance', 'real, ┃ esperado'), fin: th('fin', 'Cronograma', `${+d.hoy.slice(0, 4)} – ${+d.hoy.slice(0, 4) + 1}`), valor: th('valor', 'Valor a 2 años', 'caso de negocio'), escala: th('escala', 'Inicio escalamiento', 'desde ahí cuenta la captura'), captura: th('captura', 'Captado a la fecha', 'aprox., % del valor a 2 años'), valor5: th('valor5', 'Valor a 5 años', '', 'n'), valor10: th('valor10', 'Valor a 10 años', '', 'n'), alertas: th('alertas', 'Alertas'), riesgos: th('riesgos', 'Riesgos') })[k] || `<th>${esc(nombreCol(k))}</th>`).join('')}</tr></thead>
@@ -349,8 +380,9 @@
       // la fila ya no abre la iniciativa: solo el nombre (es un enlace); lo demás se edita en la celda
       const gr = e.target.closest('[data-grp]'); if (gr && !e.target.closest('a,button')) { R.cerr = Object.assign({}, R.cerr); if (R.cerr[gr.dataset.grp]) delete R.cerr[gr.dataset.grp]; else R.cerr[gr.dataset.grp] = true; guardar(); return render(main); }
       const mf = e.target.closest('[data-mf]'); if (mf) { R.mapaF = mf.dataset.mf; guardar(); return render(main); }
+      const fb = e.target.closest('[data-fdd]'); if (fb) return abrirFiltro(fb, main, rows, fuera);
       const b = e.target.closest('[data-pf]'); if (!b) return;
-      if (b.dataset.pf === 'masf') { R.masf = !R.masf; guardar(); return render(main); }
+      if (b.dataset.pf === 'limpiar') { R.okr = null; R.cat = ''; R.fx = []; R.alertas = false; R.ia = false; R.q = ''; guardar(); return render(main); }
       if (b.dataset.pf === 'fases') return panelFases(b, main);
       if (b.dataset.pf === 'cols') return panelColumnas(b, main);
       if (b.dataset.pf === 'graf') { R.graf = !R.graf; guardar(); return render(main); }

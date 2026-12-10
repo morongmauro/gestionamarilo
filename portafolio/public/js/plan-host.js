@@ -758,6 +758,14 @@
   function montar(el, pid, M) {
     cur = { el, pid, M, ro: !App.puedeRegistrar() };
     el.innerHTML = `<div class="pf-plan${pid ? '' : ' port'}"><div class="plan-cerrado" hidden></div><div class="plan-head"></div><div id="plan-body"></div></div>`;
+    // Filtros del cronograma (Etapa o Área, Responsable): la misma lista desplegable de todo el sitio
+    $('#plan-body', el).addEventListener('click', ev => {
+      const b = ev.target.closest('[data-plf]'); if (!b) return;
+      const F = P.filtros && P.filtros(); if (!F) return;
+      const o = optsDe();
+      if (b.dataset.plf === 'grupo') return App.fddLista(b, { titulo: F.agr === 'area' ? 'Área' : 'Etapa', ops: [{ v: '', t: F.agr === 'area' ? 'Todas las áreas' : 'Todas las etapas' }, ...F.grupos], sel: o.grupo || '', ancho: 320, onPick: v => window.planSetOpt('grupo', v || null) });
+      if (b.dataset.plf === 'resp') return App.fddLista(b, { titulo: 'Responsable', ops: [{ v: '', t: 'Todos' }, ...F.personas.map(p => ({ v: p, t: p }))], sel: F.personas.find(p => P.norm(p) === P.norm(o.resp)) || '', ancho: 280, onPick: v => window.planSetOpt('resp', v) });
+    });
     $('.plan-cerrado', el).addEventListener('click', ev => { const b = ev.target.closest('[data-pc]'); if (!b) return; cur.abrir = b.dataset.pc === 'abrir'; pintar(); });
     $('.plan-head', el).addEventListener('click', ev => {
       const b = ev.target.closest('[data-ph]'); if (!b || b.disabled) return;
@@ -843,21 +851,22 @@
     main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Cronogramas</h1>
         <span class="sp"></span>${pid ? `<a class="btn ghost sm" href="#/proyectos/${pid}">Abrir la iniciativa</a>` : ''}</div>
       <div class="pf-bar cr-bar"><div class="seg"><a class="${pid ? '' : 'on'}" href="#/cronograma/todos" title="Todas las iniciativas con cronograma, en uno solo (solo lectura)">Todo el portafolio</a>${actual ? `<a class="on" href="#/cronograma/${pid}" title="${esc(App.projectName(actual))}">${esc(App.projectName(actual))}</a>` : ''}</div>
-        <button class="btn sm" data-cr="elegir">${actual ? 'Cambiar de iniciativa' : 'Abrir el cronograma de una iniciativa'} ▾</button>
-        ${!pid && ec ? `<select class="pf-sel" id="gEstado" aria-label="Fase"><option value="">Fase: todas</option>${(ec.options || []).map(o => `<option ${filtro === o.name ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>` : ''}
+        ${App.fdd('elegir', 'Iniciativa', actual ? App.projectName(actual) : 'Elegir…', { attr: 'data-cr', title: 'Abrir el cronograma de una iniciativa' })}
+        ${!pid && ec ? App.fdd('fase', 'Fase', filtro || 'Todas', { on: !!filtro, attr: 'data-cr' }) : ''}
         ${!pid && conPlan.length ? '<span class="sp"></span><span class="t-lgd cr-lgd"><span><i style="background:#5B9BEA"></i>Fase 1</span><span><i style="background:#F08A5D"></i>Fase 2</span><span><i style="background:#3FC293"></i>Fase 3</span><span><i style="background:#B9B5C6"></i>Otra</span></span>' : ''}</div>
       ${pid ? '' : conPlan.length ? '<div class="cron-nota">Cada iniciativa con cronograma es una etapa, con el color de su fase. Para editar, abre el cronograma de esa iniciativa.</div>'
         : `<section class="t-card"><div class="t-vacio"><b>Aún no hay cronogramas${filtro ? ' en esta fase' : ''}.</b><br>Abre una iniciativa para armar el suyo, pegarlo desde Excel o traerlo de la app de gestión.<br><button class="btn primary sm" data-cr="elegir" style="margin-top:10px">Elegir iniciativa</button></div></section>`}
       <div id="gBox"></div>
       ${!pid && sinPlan.length ? `<details class="cr-sin"><summary>${sinPlan.length} iniciativa${sinPlan.length === 1 ? '' : 's'} sin cronograma</summary><div>${sinPlan.map(p => `<a href="#/cronograma/${p.id}">${esc(App.projectName(p))}</a>`).join('')}</div></details>` : ''}`;
     main.onclick = e => {
+      const f = e.target.closest('[data-cr=fase]'); if (f) return App.fddLista(f, { titulo: 'Fase', ops: [{ v: '', t: 'Todas' }, ...(ec.options || []).map(o => ({ v: o.name, t: o.name }))], sel: filtro, ancho: 300, onPick: v => { App.store.set('cron.estado', v); App.render(); } });
       const b = e.target.closest('[data-cr=elegir]'); if (!b) return;
       const orden = conPlan.concat(sinPlan, ps.filter(p => !visibles.includes(p)));
       App.pickList(b, { multi: false, placeholder: 'Buscar iniciativa…', empty: 'No hay iniciativas', selected: pid ? [pid] : [],
         items: orden.map(p => { const pl = App.planOf(p.id); return { id: p.id, label: App.projectName(p) + (pl.acts.length ? `, ${pl.avance} %` : ', sin cronograma'), color: pl.acts.length ? 'azul' : 'gris' }; }),
         onSave: id => { if (id) App.go('#/cronograma/' + id); } });
     };
-    const sel = $('#gEstado', main); if (sel) sel.onchange = () => { App.store.set('cron.estado', sel.value); App.render(); };
+
     $('.burger', main).onclick = App.toggleSide;
     if (pid) render($('#gBox', main), pid); else if (conPlan.length) renderPortafolio($('#gBox', main), conPlan.map(p => p.id));
   }

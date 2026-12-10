@@ -582,6 +582,7 @@
       ${hay ? `<button class="pl-optbtn" onclick="planSetOpt('anchosReset',1)" title="Volver al ancho normal de todas las columnas">↺ Anchos originales</button>` : ''}
       <span class="pl-mut">Para ensanchar o angostar una columna, arrastra el borde derecho de su título.</span></div>`;
   }
+  let ultFiltros = null;
   function filtrosHtml(model, opts, gs, cols, base) {
     const today = model.today;
     const agr = opts.agrupar === 'area' ? 'area' : 'etapa';
@@ -630,17 +631,22 @@
     // Modo compacto (enlace para directivos): una barra delgada y las opciones escondidas
     const solo = opts.plegadas === '*';
     const prom = g => { const ac = g.todas || g.acts; return ac.length ? Math.round(ac.reduce((q, a) => q + (a.pctComplete || 0), 0) / ac.length) : 0; };
+    // Filtros con el formato de todo el sitio: botón con nombre y valor; su lista se despliega debajo.
+    // Columnas y Vista también se despliegan debajo (como pestañas), no hacia el lado.
+    const grupoAct = vivas.find(g => g.key === opts.grupo), respAct = personas.find(p => norm(p) === norm(opts.resp));
+    ultFiltros = { agr, grupos: vivas.map(g => ({ v: g.key, t: g.name, n: prom(g) + ' %' })), personas };
+    const fdd = (k, label, valor, on, tit) => `<button type="button" class="fdd${on ? ' on' : ''}" data-plf="${k}" aria-haspopup="listbox" title="${tit}"><span>${label}</span>${valor ? `<em>${esc(valor)}</em>` : ''}</button>`;
+    const abierto = opts.verCols ? 'cols' : opts.verOpciones ? 'vista' : '';
     return `<div class="pl-bar-c pl-bar-fil">
-        <select class="pl-sel" onchange="planSetOpt('grupo',this.value||null)" title="Ver una sola ${agr === 'area' ? 'área' : 'etapa'}"><option value="">${agr === 'area' ? 'Área: todas' : 'Etapa: todas'}</option>${vivas.map(g => `<option value="${esc(g.key)}"${opts.grupo === g.key ? ' selected' : ''}>${esc(g.name)}, ${prom(g)} %</option>`).join('')}</select>
-        <select class="pl-sel" onchange="planSetOpt('resp',this.value)" title="Ver solo lo de un responsable"><option value="">Responsable: todos</option>${personas.map(p => `<option value="${esc(p)}"${norm(opts.resp) === norm(p) ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>
+        ${fdd('grupo', agr === 'area' ? 'Área' : 'Etapa', grupoAct ? grupoAct.name : 'Todas', !!grupoAct, `Ver una sola ${agr === 'area' ? 'área' : 'etapa'}`)}
+        ${fdd('resp', 'Responsable', respAct || 'Todos', !!respAct, 'Ver solo lo de un responsable')}
         <div class="pl-bar-r">
-          <button class="pl-optbtn${solo ? ' on' : ''}" onclick="planSetOpt('soloEtapas',${!solo})" title="Ver solo el resumen de cada etapa (vista macro)">${solo ? '▸ Ver actividades' : '▾ Solo etapas'}</button>
-          ${colsBtn}
-          <button class="pl-optbtn${opts.verOpciones ? ' on' : ''}" onclick="planSetOpt('verOpciones',${!opts.verOpciones})" title="Gantt o tabla, agrupación, escala y qué mostrar">Vista</button>
+          <button class="pl-optbtn${solo ? ' on' : ''}" onclick="planSetOpt('soloEtapas',${!solo})" title="${solo ? 'Volver a ver todas las actividades' : 'Ver solo el resumen de cada etapa (vista macro)'}">${solo ? 'Ver actividades' : 'Solo etapas'}</button>
+          <button type="button" class="fdd${abierto === 'cols' ? ' abierta' : ''}" onclick="planSetOpt('verOpciones',false);planSetOpt('verCols',${!opts.verCols})" title="Mostrar u ocultar columnas"><span>Columnas</span></button>
+          <button type="button" class="fdd${abierto === 'vista' ? ' abierta' : ''}" onclick="planSetOpt('verCols',false);planSetOpt('verOpciones',${!opts.verOpciones})" title="Gantt o tabla, agrupación, escala y qué mostrar"><span>Vista</span><em>${full ? 'Tabla' : 'Gantt'}</em></button>
         </div>
-      </div>
-      ${opts.verCols ? columnasHtml(opts, cols, base) : ''}
-      ${opts.verOpciones ? `<div class="pl-opts-c">${opciones}</div>` : ''}`;
+        ${abierto ? `<div class="pl-ddp" data-pl-ddp>${abierto === 'cols' ? columnasHtml(opts, cols, base) : `<div class="pl-opts-c">${opciones}</div>`}</div>` : ''}
+      </div>`;
   }
 
   function celdaFecha(a, campo, editable, extra) {
@@ -2173,9 +2179,16 @@
     try { inp.showPicker(); } catch (e) { inp.classList.add('visible'); }
   }
 
+  document.addEventListener('mousedown', ev => {
+    const d = document.querySelector('[data-pl-ddp]'); if (!d || !window.planSetOpt) return;
+    if (d.contains(ev.target) || (ev.target.closest && ev.target.closest('.pl-bar-r'))) return;
+    window.planSetOpt('verCols', false); window.planSetOpt('verOpciones', false);
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.querySelector('[data-pl-ddp]') && window.planSetOpt) { window.planSetOpt('verCols', false); window.planSetOpt('verOpciones', false); } });
   window.Plan = {
     render, estado, pickDate, duracionDe, tipoDep, etiquetaDep, textoDep, desfasePara, leerDeps, aplicarLocal, adelantar, cascada, colorDe, respDe, norm, fCorta, dibujarLineas, cambiarDuracion, areasActividad,
     etapas, ordenSecciones, nube, medirAjuste, anchoAjuste, enfocar, pintarComentarios: pintarPop,
+    filtros: () => ultFiltros,
     // La vista Tabla del editor no pasa por render(): le presta su modelo a la nubecita
     usarModelo(m) { ultimoModelo = m; },
     // Ancho extra que tomó la columna «Actividad» (para que la escala «Todo» siga cabiendo)

@@ -732,9 +732,6 @@ button.tab#btnBuscar{font:inherit;border:0;background:none;width:100%;text-align
 html.aud .tab[data-sec="riesgos"],html.aud .tab[data-sec="historial"]{display:none!important}
 html.aud .pf-vistas [data-pfv="tablero"]{display:none}
 html.aud .pf-vistas button{order:2}html.aud .pf-vistas [data-pfv="resumen"]{order:0}html.aud .pf-vistas [data-pfv="cargar"]{order:1}
-.pf-masf{display:none!important}
-html.aud .pf-masf{display:inline-flex!important}
-html.aud .pf-bar:not(.abierta) [data-pf-okr],html.aud .pf-bar:not(.abierta) [data-pf-cat],html.aud .pf-bar:not(.abierta) [data-pf="dgv"],html.aud .pf-bar:not(.abierta) [data-pf="alertas"],html.aud .pf-bar:not(.abierta) [data-pf="inact"]{display:none!important}
 .pf-viejo{display:none}
 html.aud .pf-viejo{display:block;font-size:11px;font-weight:600;color:var(--warn-ink,#9A5B00);margin-top:1px}
 .p-head .facts .viejo{color:var(--warn-ink,#9A5B00)}

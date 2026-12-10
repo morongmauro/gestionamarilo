@@ -341,6 +341,38 @@ document.addEventListener('keydown', e => {
   else if (App.drawerOpen()) App.closeDrawer();
 });
 
+/* ---------- Filtros: un solo estilo en todo el sitio ----------
+   Cada filtro es un botón con su nombre y lo elegido («Fase  Todas»). Al hacer clic despliega su lista debajo,
+   como una pestaña; nunca se abre hacia el lado. De una opción (se elige y se cierra) o de varias (casillas). */
+App.fdd = (k, label, valor, { on, title, attr = 'data-fdd' } = {}) => `<button type="button" class="fdd${on ? ' on' : ''}" ${attr}="${App.esc(k)}" aria-haspopup="listbox"${title ? ` title="${App.esc(title)}"` : ''}><span>${App.esc(label)}</span>${valor != null && valor !== '' ? `<em>${App.esc(valor)}</em>` : ''}</button>`;
+// o: { titulo, ops: [{ v, t, sub, n, sep }], sel, multi, onPick(v | [v]), atajos: [{ t, v }], pie (html), onPie(e), buscar, ancho }
+App.fddLista = (anchor, o) => {
+  const esc = App.esc, nn = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let sel = new Set([].concat(o.multi ? (o.sel || []) : (o.sel == null ? [] : [o.sel])).map(String)), q = '';
+  const busca = o.buscar != null ? o.buscar : o.ops.length > 10;
+  const fila = x => `${x.sep ? '<div class="sep"></div>' : ''}<button type="button" class="fdd-o${sel.has(String(x.v)) ? ' on' : ''}" data-fv="${esc(x.v)}" role="option" aria-selected="${sel.has(String(x.v))}"><i class="${o.multi ? 'ck' : 'rd'}" aria-hidden="true"></i><span>${esc(x.t)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.n != null ? `<b>${esc(x.n)}</b>` : ''}</button>`;
+  const lista = () => { const k = nn(q), l = o.ops.filter(x => !k || nn(x.t).includes(k)); return l.length ? l.map(fila).join('') : '<div class="hint">Nada coincide con la búsqueda</div>'; };
+  const p = App.openPop(anchor, `${o.titulo ? `<div class="lbl">${esc(o.titulo)}</div>` : ''}${busca ? '<input type="search" class="fdd-q" placeholder="Buscar en la lista…" aria-label="Buscar en la lista">' : ''}<div class="fdd-l" role="listbox"${o.multi ? ' aria-multiselectable="true"' : ''}>${lista()}</div>${o.atajos && o.atajos.length ? `<div class="fdd-at">${o.atajos.map((a, i) => `<button type="button" class="t-lnk" data-fat="${i}">${esc(a.t)}</button>`).join('')}</div>` : ''}${o.pie ? `<div class="fdd-pie">${o.pie}</div>` : ''}`,
+    { width: o.ancho || 260, nofocus: !busca, auto: false });
+  p.classList.add('fdd-pop');
+  const l = App.$('.fdd-l', p), inp = App.$('.fdd-q', p);
+  const repintar = () => { l.innerHTML = lista(); };
+  const elegir = v => {
+    if (!o.multi) { App.closePop(true); return o.onPick(v); }
+    sel.has(String(v)) ? sel.delete(String(v)) : sel.add(String(v));
+    repintar(); o.onPick([...sel]);
+  };
+  if (inp) { inp.oninput = () => { q = inp.value; repintar(); }; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = App.$('[data-fv]', l); if (b) elegir(b.dataset.fv); } }; }
+  p.onclick = e => {
+    const b = e.target.closest('[data-fv]'); if (b) return elegir(b.dataset.fv);
+    const a = e.target.closest('[data-fat]'); if (a) { const at = o.atajos[+a.dataset.fat]; if (!o.multi) { App.closePop(true); return o.onPick(at.v); } sel = new Set([].concat(at.v).map(String)); repintar(); return o.onPick([...sel]); }
+    if (o.onPie && e.target.closest('.fdd-pie') && o.onPie(e) !== false) return;
+  };
+  return p;
+};
+// Al cerrar el popover se le quita la marca de lista de filtro
+const _closePop = App.closePop; App.closePop = c => { const p = App.$('#pop'); if (p) p.classList.remove('fdd-pop'); return _closePop(c); };
+
 /* ---------- panel lateral (drawer) ---------- */
 let drawerCtx = null;
 App.openDrawer = (html, opts = {}) => {
