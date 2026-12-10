@@ -848,14 +848,16 @@
     const acts = App.S.activities.filter(a => conPlan.some(p => p.id === a.project_id));
     const late = acts.filter(a => a.fin && a.fin < hoy() && (a.avance || 0) < 100 && !a.real_fin).length;
     const actual = pid ? App.byId('projects', pid) : null;
-    main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Cronogramas</h1>
+    main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><div class="cr-tit">${actual
+          ? `<span class="cr-kick">Cronograma de la iniciativa · <a href="#/cronograma/todos">ver todas</a></span><h1>${esc(App.projectName(actual))}${ec && (actual.props || {})[ec.id] ? ` <span class="pill cl-${App.optColor(ec, actual.props[ec.id])}">${esc(actual.props[ec.id])}</span>` : ''}</h1>`
+          : `<span class="cr-kick">Cronogramas</span><h1>Todas las iniciativas${conPlan.length ? ` <span class="cr-n">${conPlan.length}</span>` : ''}</h1>`}</div>
         <span class="sp"></span>${pid ? `<a class="btn ghost sm" href="#/proyectos/${pid}">Abrir la ficha de la iniciativa</a>` : ''}</div>
       <div class="pf-bar cr-bar">
         ${App.fdd('elegir', 'Iniciativa', actual ? App.projectName(actual) : `Todas (${conPlan.length})`, { on: !!actual, attr: 'data-cr', title: 'Ver todas las iniciativas o el cronograma de una' })}
         ${!pid && ec ? App.fdd('fase', 'Fase', filtro || 'Todas', { on: !!filtro, attr: 'data-cr' }) : ''}
         ${!pid && conPlan.length ? '<span class="sp"></span><span class="t-lgd cr-lgd"><span><i style="background:#5B9BEA"></i>Fase 1</span><span><i style="background:#F08A5D"></i>Fase 2</span><span><i style="background:#3FC293"></i>Fase 3</span><span><i style="background:#B9B5C6"></i>Otra</span></span>' : ''}</div>
-      ${actual ? `<div class="cr-ve"><span>Está viendo el cronograma de <b>${esc(App.projectName(actual))}</b>${ec && (actual.props || {})[ec.id] ? ` <span class="pill cl-${App.optColor(ec, actual.props[ec.id])}">${esc(actual.props[ec.id])}</span>` : ''}</span><a class="t-lnk" href="#/cronograma/todos">Ver todas las iniciativas</a></div>`
-        : conPlan.length ? `<div class="cr-ve"><span>Está viendo <b>${conPlan.length === 1 ? 'la única iniciativa con cronograma' : `todas las iniciativas con cronograma (${conPlan.length})`}</b>${filtro ? ` en ${esc(filtro)}` : ''}: ${conPlan.slice(0, 4).map(p => esc(App.projectName(p))).join(', ')}${conPlan.length > 4 ? ` y ${conPlan.length - 4} más` : ''}. Cada una es una etapa, con el color de su fase. Solo consulta: para editar, elija la iniciativa en «Iniciativa».</span></div>`
+      ${actual ? ''
+        : conPlan.length ? `<div class="cr-ve"><span>Vista general${filtro ? ` de ${esc(filtro)}` : ''}, solo consulta: cada iniciativa es una etapa, con el color de su fase. Para ver o editar una, elíjala en «Iniciativa».</span></div>`
         : `<section class="t-card"><div class="t-vacio"><b>Aún no hay cronogramas${filtro ? ' en esta fase' : ''}.</b><br>Abra una iniciativa para armar el suyo, pegarlo desde Excel o traerlo de la app de gestión.<br><button class="btn primary sm" data-cr="elegir" style="margin-top:10px">Elegir iniciativa</button></div></section>`}
       <div id="gBox"></div>
       ${!pid && sinPlan.length ? `<details class="cr-sin"><summary>${sinPlan.length} iniciativa${sinPlan.length === 1 ? '' : 's'} sin cronograma</summary><div>${sinPlan.map(p => `<a href="#/cronograma/${p.id}">${esc(App.projectName(p))}</a>`).join('')}</div></details>` : ''}`;
