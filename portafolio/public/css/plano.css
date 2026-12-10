@@ -1145,3 +1145,18 @@ tr.pl-act.ag-foco>td{animation:agFoco 4s ease-out}
 .ag-ir:hover{background:#FFC900;border-color:#FFC900;color:#160B29}
 a.ag-ir.ag-ini{background:var(--card,#fff);padding:4px 10px;border-radius:999px;text-decoration:none}
 a.ag-ir.ag-ini:hover{background:#FFC900}
+/* Tablero: separadores de bloque (Valor · Portafolio y prioridades · Ejecución y riesgos) */
+.tv-ind{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
+.tv-ind button{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--card,#fff);border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);font:600 12.5px Montserrat,sans-serif;color:var(--ink);cursor:pointer}
+.tv-ind button b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#160B29;color:#FFC900;font-size:11px;font-weight:800}
+.tv-ind button:hover{border-color:#FFC900;background:color-mix(in srgb,#FFC900 14%,var(--card,#fff))}
+.tv-sep{display:flex;align-items:center;gap:12px;margin:26px 0 12px;scroll-margin-top:16px}
+.tv-sep:first-of-type{margin-top:6px}
+.tv-sep .nro{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#160B29;color:#FFC900;font-weight:800;font-size:14px}
+.tv-sep h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+.tv-sep small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tv-sep i{flex:1;height:2px;min-width:24px;background:linear-gradient(90deg,#FFC900 0,#FFC900 48px,color-mix(in srgb,var(--ink) 10%,transparent) 48px)}
+:root[data-theme="dark"] .tv-sep .nro,:root[data-theme="dark"] .tv-ind button b{background:#FFC900;color:#160B29}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tv-sep .nro,:root:not([data-theme="light"]) .tv-ind button b{background:#FFC900;color:#160B29}}
+@media (max-width:860px){.tv-sep{flex-wrap:wrap;gap:6px 10px}.tv-sep small{flex-basis:100%;white-space:normal;order:3}.tv-sep i{display:none}}
+@media print{.tv-sep{break-after:avoid}}

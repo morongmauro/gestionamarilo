@@ -263,11 +263,16 @@
     const nSin = D.sinReg.length, pc = D.esperado ? D.captado / D.esperado : null;
     const ritmo = pc == null ? (nSin ? ['nr', 'ico-reloj', `Falta registrar en ${plural(nSin, 'iniciativa', 'iniciativas')}`] : null) : pc >= .9 ? ['ok', 'ico-ok', 'Al ritmo'] : pc >= .6 ? ['o', 'ico-reloj', 'Algo por debajo'] : ['r', 'ico-alerta', 'Por debajo del ritmo'];
     const ec = App.estadoCol(), dgv = App.dgvHay();
+    // Bloques del tablero, cada uno con su separador: el valor, dónde está el portafolio y cómo va la ejecución
+    const BLOQ = [['valor', 'Valor', 'cuánto vamos a crear y cuánto se va capturando'], ['portafolio', 'Portafolio y prioridades', 'en qué fase está cada iniciativa y cuáles mover primero'], ['ejecucion', 'Ejecución y riesgos', 'si los cronogramas se cumplen y qué puede salir mal']];
+    const sep = n => { const [id, t, s] = BLOQ[n - 1]; return `<div class="tv-sep" id="tv-${id}"><span class="nro">${n}</span><h2>${t}</h2><small>${s}</small><i></i></div>`; };
+    const indice = `<nav class="tv-ind no-print" aria-label="Secciones del tablero">${BLOQ.map(([id, t], i) => `<button type="button" data-tvir="tv-${id}"><b>${i + 1}</b>${t}</button>`).join('')}</nav>`;
     main.className = 'tv';
     main.innerHTML = `<div class="tv-h"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>${App.esInvitado() ? 'Tablero de sus iniciativas' : 'Tablero de valor'}</h1><span class="s">${App.esInvitado() ? `${App.S.projects.length} ${App.S.projects.length === 1 ? 'iniciativa compartida' : 'iniciativas compartidas'} con usted` : 'Oficina de Generación de Valor'}, datos al ${esc(App.d.fmt(d.hoy))}</span><span class="sp"></span><button class="tv-chip" data-tvpdf title="El tablero tal como se ve, en PDF">PDF</button>
         ${F.fase ? `<button class="tv-chip" data-fx="${esc(F.fase)}" title="Quitar el filtro">Mostrando ${esc(faseNombre(isNaN(+F.fase) ? F.fase : +F.fase))} <b>✕</b></button>` : ''}</div>
       ${sub}
-      
+      ${indice}
+      ${sep(1)}
       <div class="tv-kpi tv-kpi3">${kpis(D)}</div>
       <div class="tv-g"><section class="tv-p"><div class="tv-t"><h2>¿Cuánto valor vamos a crear y capturar?</h2><small>valor a crear/capturar ${D.PV.d}–${D.PV.h}, por año; clic en un año</small><span class="sp"></span>${App.esAdmin && App.esAdmin() ? `<button class="t-lnk" data-periodo>Periodo ${D.PV.d}–${D.PV.h}</button>` : ''}</div>
         <div class="tv-big"><div><div class="n">${esc(m(D.ofTot))}</div><div class="s">${D.ofNotion ? `${esc(m(D.ofNotion))} es la cifra de Notion` : 'Aún no hay valor a crear/capturar'}${D.ofCaso ? `; ${esc(m(D.ofCaso))} viene de casos de negocio de iniciativas sin cifra en Notion` : ''}.</div>
@@ -277,24 +282,30 @@
       <div class="tv-g g2">
         <section class="tv-p"><div class="tv-t"><h2>¿Cuánto se va capturando?</h2><small>aproximado, acumulado en el año, clic en un mes</small><span class="sp"></span><label class="tv-mini">Año <select data-tvf="anio">${d.anios.map(y => `<option ${y === Y ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
           <div class="tv-lg">${App.GRUPO_IDS.filter(g => g !== 'otro').map(g => `<span><i style="background:${GC(g)}"></i>${esc(App.grupoLabel(g))}</span>`).join('')}<span><i class="dash"></i>Por capturar en el año</span></div>${curva(D)}<div class="tv-nota">Valores aproximados: en las iniciativas en escalamiento se toma su valor a crear/capturar (o su caso, si no tiene cifra) repartido por mes desde que escalaron. Si alguien registra la cifra real de un mes, esa reemplaza la aproximada.</div></section>
-        <section class="tv-p"><div class="tv-t"><h2>¿Dónde está el portafolio?</h2><small>clic en una fase para ver solo esa en todo el tablero</small></div>${embudo(D)}</section>
+        <section class="tv-p"><div class="tv-t"><h2>¿Cómo vamos en cada OKR?</h2><small>capturado frente a lo proyectado ${Y}</small></div>${okrs(D)}</section>
       </div>
-      <div class="tv-g g3">
+      ${potencialHTML(D)}
+      ${sep(2)}
+      <div class="tv-g g2b">
+        <section class="tv-p"><div class="tv-t"><h2>¿Dónde está el portafolio?</h2><small>clic en una fase para ver solo esa en todo el tablero</small></div>${embudo(D)}</section>
         <section class="tv-p"><div class="tv-t"><h2>¿Qué priorizar?</h2><small>valor frente a esfuerzo</small></div><div class="tv-lg">${[1, 2, 3].map(k => `<span><i style="background:${FC[k]};border-radius:50%"></i>Fase ${k}</span>`).join('')}</div>${mapa(D)}</section>
-        <section class="tv-p"><div class="tv-t"><h2>¿Qué riesgos pesan?</h2><small>probabilidad × impacto</small><span class="sp"></span><a href="#/riesgos">Ver riesgos</a></div>${riesgos(D)}</section>
+      </div>
+      ${iceHTML(D)}
+      ${sep(3)}
+      <div class="tv-g g2b">
         <section class="tv-p"><div class="tv-t"><h2>¿Cumplen los cronogramas?</h2><small>avance real, │ lo que debería llevar hoy</small></div>${cronos(D)}</section>
+        <section class="tv-p"><div class="tv-t"><h2>¿Qué riesgos pesan?</h2><small>probabilidad × impacto</small><span class="sp"></span><a href="#/riesgos">Ver riesgos</a></div>${riesgos(D)}</section>
       </div>
       <div class="tv-g g2b">
-        <section class="tv-p"><div class="tv-t"><h2>¿Cómo vamos en cada OKR?</h2><small>capturado frente a lo proyectado ${Y}</small></div>${okrs(D)}</section>
         <section class="tv-p"><div class="tv-t"><h2>Próximos 30 días</h2><small>hitos de los cronogramas</small><span class="sp"></span><a href="#/agenda">Ver calendario</a></div>${agenda(D)}</section>
         <section class="tv-p"><div class="tv-t"><h2>Novedades recientes</h2><small>lo último que contaron los equipos</small></div>${novedades(D)}</section>
       </div>`;
 
-    main.insertAdjacentHTML('beforeend', potencialHTML(D) + iceHTML(D)); // al final: potencial por iniciativa e ICE de todas
     main.onchange = e => { const k = e.target.dataset.tvf; if (!k) return; F[k] = k === 'anio' ? Number(e.target.value) : e.target.value; guardar(); App.render(); };
     main.onclick = e => {
       if (e.target.closest('.burger')) return App.toggleSide();
-      if (e.target.closest('[data-tvpdf]')) return App.Exportar.pdfVista(App.esInvitado() ? 'Tablero de sus iniciativas' : 'Tablero de valor', 'Oficina de Generación de Valor', [...main.children].filter(x => !x.classList.contains('tv-h')).map(x => x), 'tablero');
+      const ir = e.target.closest('[data-tvir]'); if (ir) { const x = document.getElementById(ir.dataset.tvir), h = main.querySelector('.tv-h'); if (x) { const fija = h && /sticky|fixed/.test(getComputedStyle(h).position) ? h.offsetHeight : 0; x.style.scrollMarginTop = (fija + 12) + 'px'; x.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+      if (e.target.closest('[data-tvpdf]')) return App.Exportar.pdfVista(App.esInvitado() ? 'Tablero de sus iniciativas' : 'Tablero de valor', 'Oficina de Generación de Valor', [...main.children].filter(x => !x.classList.contains('tv-h') && !x.classList.contains('tv-ind')).map(x => x), 'tablero');
       if (e.target.closest('[data-dgv]')) { App.store.set('alcance.dgv', App.soloDgv() ? 'todas' : 'si'); return App.render(); }
       const fx = e.target.closest('[data-fx]'); if (fx && !e.target.closest('[data-dv]')) { F.fase = F.fase === fx.dataset.fx ? '' : fx.dataset.fx; guardar(); return App.render(); }
       const pe = e.target.closest('[data-periodo]'); if (pe) { const PV = App.periodoValor(), ys = Array.from({ length: 16 }, (_, i) => 2020 + i), op = s => ys.map(y => `<option ${y === s ? 'selected' : ''}>${y}</option>`).join('');
