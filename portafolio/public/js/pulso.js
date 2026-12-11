@@ -41,7 +41,8 @@
     const X = d.proyectos.filter(x => !App.esEjemplo(x.p));
     const pr = x => d.cats.reduce((a, k) => a + x.anual(k, d.Y), 0), ca = x => d.cats.reduce((a, k) => a + x.captado(k, d.Y), 0);
     const casos = App.S.cases.filter(c => !App.esEjemplo(c.project_id) && App.byId('projects', c.project_id));
-    const rev = casos.filter(c => c.estado === 'En revisión');
+    // Lo que decide el comité: iniciativas que ya cumplen los criterios para pasar de fase
+    const rev = App.Avance ? ps.filter(p => !App.fueraFase(p)).map(p => ({ p, av: App.Avance.de(p) })).filter(z => z.av && z.av.listo && z.av.sig) : [];
     const crit = sg.filter(z => z.max >= 3).sort((a, b) => b.out.filter(o => o.sev >= 3).length - a.out.filter(o => o.sev >= 3).length);
     const top = X.filter(x => x.caso).map(x => ({ x, pr: pr(x), ca: ca(x), esp: pr(x) * d.corrido / 12 })).filter(z => z.pr > 0).sort((a, b) => b.pr - a.pr).slice(0, 5);
     const ec = App.estadoCol(), fase = p => (window.Fases && ec ? Fases.clasificar((p.props || {})[ec.id]) : null);
@@ -86,8 +87,8 @@
 
   function decisiones(D) {
     const out = [];
-    D.rev.slice(0, 2).forEach(c => { const p = App.byId('projects', c.project_id), f = Finanzas.calc(c);
-      out.push(`<div class="pv-d"><i class="ico ico-caso" aria-hidden="true"></i><div><h3>Aprobar el caso de ${esc(App.projectName(p))}</h3><p>${f.vpn != null ? `VPN de ${esc(m(f.vpn))}` : 'Sin VPN todavía'}${f.tir != null ? ` y TIR de ${esc(App.pct(f.tir))}` : ''}${f.totalInversion ? `, con una inversión de ${esc(m(f.totalInversion))}` : ''}.${D.prox ? ` Va al comité del ${esc(fechaCorta(D.prox.fecha))}.` : ' No hay comité programado.'}</p></div>${btn(`#/proyectos/${p.id}/caso`, 'Ver el caso')}</div>`); });
+    D.rev.slice(0, 2).forEach(z => {
+      out.push(`<div class="pv-d"><i class="ico ico-caso" aria-hidden="true"></i><div><h3>Pasar ${esc(App.projectName(z.p))} a ${esc(z.av.sig.nombre)}</h3><p>Ya cumple los criterios de su fase.${D.prox ? ` Puede ir al comité del ${esc(fechaCorta(D.prox.fecha))}.` : ' No hay comité programado.'}</p></div>${btn(`#/proyectos/${z.p.id}`, 'Ver la iniciativa')}</div>`); });
     D.crit.slice(0, 3 - out.length).forEach(z => { const fuertes = z.out.filter(o => o.sev >= 3).map(txt), crono = fuertes.some(t => /cronograma|ruta crítica|atrasad/i.test(t));
       out.push(`<div class="pv-d"><i class="ico ico-alerta r" aria-hidden="true"></i><div><h3>${esc(App.projectName(z.x.p))} ${crono ? 'se está atrasando' : 'necesita atención'}</h3><p>${esc(fuertes.slice(0, 2).join('. '))}.</p></div>${btn(`#/proyectos/${z.x.p.id}${crono ? '' : '/info'}`, crono ? 'Ver el cronograma' : 'Ver la iniciativa', 'cl')}</div>`); });
     return out.length ? out.join('') : '<p class="pv-vacio">Nada pendiente para la gerencia esta semana.</p>';
@@ -130,7 +131,7 @@
     const rango = `${fechaCorta(App.d.add(D.d.hoy, -7)).replace(/ de \w+$/, m0 => (App.d.add(D.d.hoy, -7).slice(5, 7) === D.d.hoy.slice(5, 7) ? '' : m0))} al ${fechaCorta(D.d.hoy)}`;
     const pc = D.d.esperadoY ? D.d.captadoY / D.d.esperadoY : null;
     const lema = D.d.esperadoY ? `En ${D.d.Y} llevamos ${m(D.d.captadoY)} de los ${m(D.d.esperadoY)} que esperábamos a esta altura del año.` : D.meta ? `En ${D.d.Y} llevamos ${m(D.d.captadoY)} capturados de una meta de ${m(D.meta)}.` : `Aún no hay casos de negocio con beneficios para ${D.d.Y}.`;
-    const frases = [D.brecha ? `La mayor brecha está en ${App.projectName(D.brecha.x.p)}.` : '', D.rev.length ? `${plural(D.rev.length, 'caso espera', 'casos esperan')} la decisión del comité${D.prox ? ' del ' + fechaCorta(D.prox.fecha) : ''}.` : '', D.crit.length ? `${plural(D.crit.length, 'iniciativa tiene', 'iniciativas tienen')} alertas críticas.` : 'Ninguna iniciativa tiene alertas críticas.'].filter(Boolean).join(' ');
+    const frases = [D.brecha ? `La mayor brecha está en ${App.projectName(D.brecha.x.p)}.` : '', D.rev.length ? `${plural(D.rev.length, 'iniciativa está lista', 'iniciativas están listas')} para pasar de fase en el comité${D.prox ? ' del ' + fechaCorta(D.prox.fecha) : ''}.` : '', D.crit.length ? `${plural(D.crit.length, 'iniciativa tiene', 'iniciativas tienen')} alertas críticas.` : 'Ninguna iniciativa tiene alertas críticas.'].filter(Boolean).join(' ');
     const dgv = '';
     main.className = 'pv';
     main.innerHTML = `<div class="pv-top-bar"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Generación de Valor, semana del ${esc(rango)}</h1><span class="sp"></span>${dgv}</div>
@@ -186,7 +187,7 @@
     const evs = App.S.sessions.filter(s => s.fecha >= d.hoy && s.fecha <= lim && s.estado !== 'Cancelada').map(s => ({ f: s.fecha, t: App.Agenda ? App.Agenda.tituloOf(s) : 'Comité', s: plural((s.proyectos || []).length, 'iniciativa', 'iniciativas') + ' en agenda', k: 'c' }))
       .concat(App.S.activities.filter(a => a.hito && !App.esEjemplo(a.project_id) && App.actViva(a) && (a.fin || a.inicio) >= d.hoy && (a.fin || a.inicio) <= lim).map(a => ({ f: a.fin || a.inicio, t: a.name || 'Hito', s: App.projectName(App.byId('projects', a.project_id) || {}), k: 'h' })))
       .sort((a, b) => a.f.localeCompare(b.f)).slice(0, 5);
-    const pend = D.rev.slice(0, 1).map(c => ({ n: App.projectName(App.byId('projects', c.project_id)), s: `caso por aprobar, VPN ${m(Finanzas.calc(c).vpn)}`, k: 'y' }))
+    const pend = D.rev.slice(0, 1).map(z => ({ n: App.projectName(z.p), s: `lista para pasar a ${z.av.sig.corto}`, k: 'y' }))
       .concat(D.crit.slice(0, 3).map(z => ({ n: App.projectName(z.x.p), s: txt(z.out.filter(o => o.sev >= 3)[0] || {}).toLowerCase(), k: 'r' })));
     main.className = 'pv-pm';
     main.innerHTML = `<div class="pm-top"><span>Generación de Valor</span><span class="sp"></span><span>${esc(fechaLarga(d.hoy))}</span><a href="#/tablero" class="pm-x" title="Salir del modo pantalla (Esc)">Salir</a></div>

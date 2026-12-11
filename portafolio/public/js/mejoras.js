@@ -214,7 +214,7 @@
             ${p.frase ? `<p class="fr">${esc(p.frase)}</p>` : ''}
             <div class="prep-g">
               <div><span class="l">Avance</span>${pl.acts.length ? `<b>${pl.avance}%</b>, ${esc(App.d.fmt(pl.ini))} – ${esc(App.d.fmt(pl.fin))}` : `<span class="faint">${esc(App.sinPlan(p).corto)}</span>`}</div>
-              <div><span class="l">Caso</span>${caso ? `${esc(caso.estado || 'Borrador')}${App.masInd() && f.vpn != null ? `, VPN ${esc(App.moneyShort(f.vpn, caso.moneda))}, TIR ${f.tir != null ? esc(App.pct(f.tir)) : '—'}` : ''}` : '<span class="faint">sin caso</span>'}</div>
+              <div><span class="l">Caso</span>${caso ? `${caso.origen === 'ice' ? 'preliminar, desde el ICE' : 'armado'}${App.masInd() && f.vpn != null ? `, VPN ${esc(App.moneyShort(f.vpn, caso.moneda))}, TIR ${f.tir != null ? esc(App.pct(f.tir)) : '—'}` : ''}` : '<span class="faint">sin caso</span>'}</div>
               <div><span class="l">Captado ${Y}</span><b>${esc(App.moneyShort(cap))}</b> <span class="faint">· ${validacionDe(caso, Y) && validacionDe(caso, Y).hasta ? 'validado hasta ' + esc(mesLargo(validacionDe(caso, Y).hasta)) : 'sin validar'}</span></div>
               <div><span class="l">Alertas</span>${alertas.length ? `<span class="crit">${esc(alertas.join(', '))}</span>` : '<span class="good">sin alertas</span>'}</div>
               <div><span class="l">Próximos hitos</span>${hitosHTML(p.id)}</div>

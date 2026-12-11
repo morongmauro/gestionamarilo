@@ -54,11 +54,13 @@
         out.income = banda(dos, BANDAS_INCOME);
         notas.income = `beneficios de los dos primeros años del caso: ${App.moneyShort(dos)}`;
       }
-      // Confidence: estado del caso (y margen de seguridad si está aprobado)
-      let conf = caso.estado === 'Aprobado' ? 75 : caso.estado === 'En revisión' ? 50 : 25;
+      // Confidence: el caso no tiene estado propio; lo dice la fase. Si la iniciativa ya pasó de Fase 1,
+      // el comité le dio su aval (75, o 100 con margen de seguridad de 25 % o más); si no, el caso está armado pero sin aval (50)
+      const k = App.faseK ? App.faseK(p) : null, aval = k === 2 || k === 3 || k === 'cerrada';
+      let conf = aval ? 75 : 50;
       const margen = Finanzas.margen(caso);
-      if (caso.estado === 'Aprobado' && margen != null && margen >= 0.25) conf = 100;
-      out.conf = conf; notas.conf = `caso ${(caso.estado || 'borrador').toLowerCase()}${margen != null ? `, margen de seguridad ${Math.round(margen * 100)} %` : ''}`;
+      if (aval && margen != null && margen >= 0.25) conf = 100;
+      out.conf = conf; notas.conf = `${aval ? 'caso con aval del comité (la iniciativa ya pasó de Fase 1)' : 'caso armado, aún sin aval del comité'}${margen != null ? `, margen de seguridad ${Math.round(margen * 100)} %` : ''}`;
     }
     // Effort: duración del cronograma
     const pl = App.planOf(p.id);

@@ -150,16 +150,19 @@ document.addEventListener('wheel', e => {
   App.zoomPaso(k, e.deltaY < 0 ? 1 : -1);
 }, { passive: false });
 // Portafolio: título, vistas y acciones siempre en el mismo lugar; al cambiar de vista solo cambia lo de abajo
-App.PF_VISTAS = [['resumen', 'Resumen'], ['mapa', 'Mapa ICE'], ['riesgos', 'Riesgos'], ['cargar', 'Datos por cargar'], ['tabla', 'Tabla completa'], ['tablero', 'Por fase']];
+App.PF_VISTAS = [['resumen', 'Resumen'], ['mapa', 'Mapa ICE'], ['casos', 'Casos de negocio'], ['riesgos', 'Riesgos'], ['cargar', 'Datos por cargar'], ['tabla', 'Tabla completa'], ['tablero', 'Por fase']];
 App.pfHead = (act, acciones) => `<div class="pf-head"><div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Portafolio</h1><span class="sp"></span>${acciones || ''}</div>
   <nav class="pf-vistas" aria-label="Vistas del portafolio">${App.PF_VISTAS.map(([k, t]) => `<button data-pfv="${k}" class="${k === act ? 'on' : ''}" aria-pressed="${k === act}">${t}</button>`).join('')}</nav></div>`;
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-pfv]'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
   const v = b.dataset.pfv;
-  if (v === 'tabla' || v === 'tablero') return App.Tabla.setView(v);
+  // Casos de negocio es una pestaña del Portafolio con su propia dirección (#/casos)
+  if (v === 'casos') return App.go('#/casos');
+  const enCasos = /^#\/casos/.test(location.hash);
+  if (v === 'tabla' || v === 'tablero') { App.Tabla.setView(v); return enCasos && App.go('#/proyectos'); }
   if (App.Portafolio && App.Portafolio.setModo) App.Portafolio.setModo(v === 'resumen' ? 'tabla' : v);
-  App.Tabla.setView('resumen'); App.render();
+  App.Tabla.setView('resumen'); if (enCasos) App.go('#/proyectos'); else App.render();
 }, true);
 App.esEjemplo = p => { const x = typeof p === 'string' ? App.byId('projects', p) : p; return !!(x && x.ejemplo); };
 // Iniciativas de inteligencia artificial: se marcan a mano (si/no); sin marca, se deduce del nombre (IA, AI, inteligencia artificial…)

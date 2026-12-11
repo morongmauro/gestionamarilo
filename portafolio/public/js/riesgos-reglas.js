@@ -16,13 +16,13 @@
     [/cliente|comprador|cartera|cobranza|venta|atenci[oó]n|experiencia/i, 'reputacion', 'El cambio afecta la experiencia de los clientes y aumentan las quejas', 2, 3, 'Probar con un grupo pequeño de clientes y medir quejas antes de ampliar'],
     [/energ[ií]a|solar|sostenib|ambient/i, 'regulatorio', 'Permisos de la red o de la copropiedad se demoran', 3, 3, 'Iniciar los permisos en paralelo con el diseño'],
   ];
-  // d = { fase: 1|2, texto, conCaso, casoEstado, nActs, atrasadas, existentes: [títulos] }
+  // d = { fase: 1|2, texto, conCaso, nActs, atrasadas, existentes: [títulos] }
   function sugerir(d) {
     if (d.fase !== 1 && d.fase !== 2) return [];
     const out = [], add = (categoria, titulo, p, i, accion) => out.push({ categoria, titulo, p, i, accion });
     if (d.fase === 1) {
       if (!d.conCaso) add('financiero', 'Sin caso de negocio, el comité no tiene con qué aprobar la iniciativa', 4, 4, 'Armar el caso de negocio con beneficios, inversión y supuestos');
-      else if ((d.casoEstado || 'Borrador') !== 'Aprobado') add('financiero', 'Los beneficios del caso no están sustentados con datos y el comité no lo aprueba', 3, 4, 'Validar los supuestos clave del caso con Finanzas antes del comité');
+      else add('financiero', 'Los beneficios del caso no están sustentados con datos y el comité no da su aval', 3, 4, 'Validar los supuestos clave del caso con Finanzas antes del comité');
       add('adopcion', 'El alcance cambia durante la planeación por falta de un patrocinador que decida', 3, 3, 'Confirmar el patrocinador y dejar el alcance acordado por escrito');
       if (!d.nActs) add('ejecucion', 'Sin cronograma, el arranque se demora y no se ve el avance', 4, 3, 'Cargar el cronograma con fechas y responsables');
     } else {

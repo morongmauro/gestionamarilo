@@ -115,8 +115,8 @@
     if (k === '_ice') { const v = App.iceOf(r); return `<div class="c-in n">${v == null ? '<span class="faint" title="Sin caso de negocio con beneficios ni Income/Confianza/Esfuerzo">—</span>' : `<b>${v}</b>`}</div>`; }
     if (k === '_plan') { const pl = App.planOf(r.id); return `<div class="c-in">${pl.ini ? `${esc(App.d.fmtShort(pl.ini))} – ${esc(App.d.fmt(pl.fin))}` : `<span class="faint" title="${esc(App.sinPlan(r).largo)}">${esc(App.sinPlan(r).corto)}</span>`}${pl.atrasadas ? ` <span class="pill cl-rojo">${pl.atrasadas} atrasada${pl.atrasadas > 1 ? 's' : ''}</span>` : ''}</div>`; }
     if (k === '_avance') { const pl = App.planOf(r.id); return pl.acts.length ? `<div class="c-in"><span class="bar-mini"><i style="width:${pl.avance}%"></i></span>${pl.avance}%</div>` : '<div class="c-in"></div>'; }
-    if (k === '_caso') { const c = App.caseOf(r.id); if (!c) return '<div class="c-in"><span class="faint">Sin caso</span></div>';
-      const f = Finanzas.calc(c); return `<div class="c-in"><span class="pill cl-${App.Caso.estadoColor(c.estado)}">${esc(c.estado || 'Borrador')}</span> ${App.masInd() && f.vpn != null ? `<span class="muted">VPN ${esc(App.moneyShort(f.vpn, c.moneda))}</span>` : ''}</div>`; }
+    if (k === '_caso') { const c = App.caseOf(r.id), tipoCaso = x => (x.origen === 'ice' ? 'Preliminar' : x.origen === 'estimado' ? 'Estimado' : 'Armado'); if (!c) return '<div class="c-in"><span class="faint">Sin caso</span></div>';
+      const f = Finanzas.calc(c); return `<div class="c-in"><span class="pill cl-${c.origen === 'ice' ? 'amarillo' : 'verde'}">${tipoCaso(c)}</span> ${App.masInd() && f.vpn != null ? `<span class="muted">VPN ${esc(App.moneyShort(f.vpn, c.moneda))}</span>` : ''}</div>`; }
     return '';
   }
 
@@ -396,9 +396,9 @@
     const cols = visibleCols(), rows = rowsVisibles();
     // Un texto que empieza por = + - @ Excel lo ejecuta como fórmula: se antepone ' (los números negativos quedan igual)
     const cell = s => { s = String(s == null ? '' : s); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const head = [...cols.map(c => c.name), 'Inicio', 'Fin', 'Avance %', 'Estado del caso', 'VPN'];
+    const head = [...cols.map(c => c.name), 'Inicio', 'Fin', 'Avance %', 'Caso de negocio', 'VPN'];
     const lines = [head.map(cell).join(';'), ...rows.map(r => { const pl = App.planOf(r.id), cs = App.caseOf(r.id), f = cs ? Finanzas.calc(cs) : null;
-      return [...cols.map(c => { const v = (r.props || {})[c.id]; return Array.isArray(v) ? v.join(', ') : c.type === 'check' ? (v ? 'Sí' : 'No') : v; }), pl.ini || '', pl.fin || '', pl.acts.length ? pl.avance : '', cs ? cs.estado || 'Borrador' : '', f && f.vpn != null ? Math.round(f.vpn) : ''].map(cell).join(';'); })];
+      return [...cols.map(c => { const v = (r.props || {})[c.id]; return Array.isArray(v) ? v.join(', ') : c.type === 'check' ? (v ? 'Sí' : 'No') : v; }), pl.ini || '', pl.fin || '', pl.acts.length ? pl.avance : '', cs ? (cs.origen === 'ice' ? 'Preliminar' : cs.origen === 'estimado' ? 'Estimado' : 'Armado') : 'Sin caso', f && f.vpn != null ? Math.round(f.vpn) : ''].map(cell).join(';'); })];
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `iniciativas-${App.d.today()}.csv`; a.click(); URL.revokeObjectURL(a.href);
   }

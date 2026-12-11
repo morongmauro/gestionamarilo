@@ -179,7 +179,7 @@
       const ids = []; main.querySelectorAll('[data-pid],[data-rk-ir]').forEach(el => { const id = el.dataset.pid || el.dataset.rkIr; if (el.offsetParent !== null && App.byId('projects', id) && !ids.includes(id) && (sec !== 'casos' || App.caseOf(id))) ids.push(id); });
       if (ids.length) App.store.set('nav.lista', { de: LISTAS[sec][0], href: '#/' + sec, tab: LISTAS[sec][1], ids });
     }
-    $$('.tab[data-sec]').forEach(t => t.classList.toggle('active', t.dataset.sec === (sec === 'valor' ? 'casos' : sec)));
+    $$('.tab[data-sec]').forEach(t => t.classList.toggle('active', t.dataset.sec === (sec === 'casos' ? 'proyectos' : sec)));
     $('#meBtn').classList.toggle('active', sec === 'usuarios'); // Administración vive dentro de Configuración
     sideProjects(sec === 'proyectos' ? params[0] : null);
     const spT = $('#sideProj'); if (spT) spT.previousElementSibling && spT.previousElementSibling.classList.contains('sp-q') && (spT.previousElementSibling.dataset.t = App.esInvitado() ? 'Mis iniciativas' : '');
@@ -196,8 +196,8 @@
     else if (pila[pila.length - 1] !== h) pila.push(h);
     pila = pila.slice(-40); guardaPila();
   };
-  const secDe = h => { const s = String(h || '').replace(/^#\/?/, '').split('/')[0] || 'proyectos'; return s === 'casos' ? 'valor' : s; };
-  const NOMBRES = { tablero: 'Tablero', proyectos: 'Portafolio', cronograma: 'Cronogramas', casos: 'Valor', valor: 'Valor', riesgos: 'Riesgos', agenda: 'Calendario', historial: 'Historial', usuarios: 'Administración' };
+  const secDe = h => { const s = String(h || '').replace(/^#\/?/, '').split('/')[0] || 'proyectos'; return s === 'casos' ? 'proyectos' : s; };
+  const NOMBRES = { tablero: 'Tablero', proyectos: 'Portafolio', cronograma: 'Cronogramas', casos: 'Casos de negocio', valor: 'Valor', riesgos: 'Riesgos', agenda: 'Calendario', historial: 'Historial', usuarios: 'Administración' };
   const nombreDe = h => { const p = String(h).replace(/^#\/?/, '').split('/'); const pr = p[0] === 'proyectos' && p[1] && App.byId('projects', decodeURIComponent(p[1])); return pr ? App.projectName(pr) : (NOMBRES[p[0]] || 'la página anterior'); };
   App.volverA = () => {
     const h = location.hash, s = secDe(h), r = h.replace(/^#\/?/, '').split('/').filter(Boolean);

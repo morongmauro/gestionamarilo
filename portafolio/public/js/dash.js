@@ -130,7 +130,7 @@
       const vencidos = App.S.sessions.filter(s => (s.proyectos || []).includes(p.id)).flatMap(s => s.compromisos || []).filter(k => !k.hecho && k.fecha && k.fecha < hoy && (k.texto || '').trim()).length;
       if (vencidos) out.push({ sev: 2, txt: `${vencidos} compromiso${vencidos > 1 ? 's' : ''} de comité vencido${vencidos > 1 ? 's' : ''}`, href: '#/agenda' });
       const ses = App.S.sessions.filter(s => (s.proyectos || []).includes(p.id) && s.fecha >= hoy && s.fecha <= en14 && s.estado !== 'Cancelada').sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
-      if (ses) out.push({ sev: 1, txt: `Pasa por ${App.Agenda ? App.Agenda.tituloOf(ses) : 'comité'} el ${App.d.fmtShort(ses.fecha)}${x.caso && (x.caso.estado || 'Borrador') !== 'Aprobado' ? ', caso ' + (x.caso.estado || 'en borrador').toLowerCase() : ''}`, href: `#/proyectos/${p.id}/comites` });
+      if (ses) out.push({ sev: 1, txt: `Pasa por ${App.Agenda ? App.Agenda.tituloOf(ses) : 'comité'} el ${App.d.fmtShort(ses.fecha)}`, href: `#/proyectos/${p.id}/comites` });
       const pausado = /paus|cancel|suspend|detenid/i.test(x.estado || '');
       const malo = out.some(z => z.sev >= 2);
       return { x, out, pausado, malo, max: out.reduce((mx, z) => Math.max(mx, z.sev), 0) };
@@ -303,7 +303,8 @@
   // Titulares: lo que un gerente pregunta primero
   function titulares(d, sg) {
     const pc = d.esperadoY > 0 ? d.captadoY / d.esperadoY : null, pv = d.captadoY > 0 ? d.verifY / d.captadoY : null;
-    const rev = App.S.cases.filter(c => c.estado === 'En revisión' && !App.esEjemplo(c.project_id)).length;
+    // Lo que va al comité: iniciativas que ya cumplen los criterios para pasar de fase
+    const rev = App.Avance ? d.proyectos.filter(x => !App.esEjemplo(x.p) && !App.fueraFase(x.p)).filter(x => { const av = App.Avance.de(x.p); return av && av.listo && av.sig; }).length : 0;
     const prox = App.S.sessions.filter(x => x.fecha >= d.hoy && x.estado !== 'Cancelada').sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
     const conAl = sg.filter(z => z.malo && !z.pausado), crit = conAl.filter(z => z.max >= 3).length;
     const ec = App.estadoCol(), activa = p => { const fa = window.Fases && ec ? Fases.de((p.props || {})[ec.id]) : null; return !fa || !fa.fuera; };
@@ -311,9 +312,9 @@
     const tono = v => (v == null ? '' : v >= 0.9 ? 'ok' : v >= 0.7 ? 'warn' : 'crit');
     const t = (href, lbl, val, sub, cls) => `<a class="t-tit ${cls || ''}" href="${href}"><span class="l">${lbl}</span><b>${val}</b><small>${sub}</small></a>`;
     return `<div class="t-tits">
-      ${t('#/casos', `Captado ${d.Y}`, esc(m(d.captadoY)), pc == null ? `de ${esc(m(d.proyectadoY))} proyectados para el año` : `<em>${Math.round(pc * 100)} %</em> de lo esperado a hoy (${esc(m(d.esperadoY))})`, tono(pc))}
-      ${t('#/casos', 'Verificado', pv == null ? '—' : Math.round(pv * 100) + ' %', pv == null ? 'aún no hay captura registrada' : `${esc(m(d.verifY))} de ${esc(m(d.captadoY))} captados; el resto es preliminar`, pv == null ? '' : pv >= 0.8 ? 'ok' : pv >= 0.4 ? 'warn' : 'crit')}
-      ${t('#/agenda', 'Casos por aprobar', String(rev), prox ? `próximo comité: ${esc(App.d.fmtShort(prox.fecha))}` : 'no hay comité programado', '')}
+      ${t('#/valor', `Captado ${d.Y}`, esc(m(d.captadoY)), pc == null ? `de ${esc(m(d.proyectadoY))} proyectados para el año` : `<em>${Math.round(pc * 100)} %</em> de lo esperado a hoy (${esc(m(d.esperadoY))})`, tono(pc))}
+      ${t('#/valor', 'Verificado', pv == null ? '—' : Math.round(pv * 100) + ' %', pv == null ? 'aún no hay captura registrada' : `${esc(m(d.verifY))} de ${esc(m(d.captadoY))} captados; el resto es preliminar`, pv == null ? '' : pv >= 0.8 ? 'ok' : pv >= 0.4 ? 'warn' : 'crit')}
+      ${t('#/agenda', 'Listas para pasar de fase', String(rev), prox ? `próximo comité: ${esc(App.d.fmtShort(prox.fecha))}` : 'no hay comité programado', '')}
       ${t('#/proyectos', 'Con alertas', String(conAl.length), `${crit} crítica${crit === 1 ? '' : 's'}, ${sinDatos} sin datos para medir`, conAl.length ? (crit ? 'crit' : 'warn') : 'ok')}</div>`;
   }
   // A5, lo desactualizado, a la vista de todos

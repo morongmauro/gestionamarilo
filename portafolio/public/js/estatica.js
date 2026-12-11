@@ -61,7 +61,7 @@
     const F = root.Finanzas;
     if (F && (c.flujos || []).length) {
       const f = F.calc(c), b = f.beneficios || [], t = b.findIndex(v => v > 0), dos = t < 0 ? 0 : (b[t] || 0) + (b[t + 1] || 0);
-      out.push(`<div class="ve-kpi"><span>Estado <b>${esc(c.estado || 'Borrador')}</b></span><span><b>${corto(dos)}</b> valor a dos años</span>${f.vpn != null ? `<span>VPN <b>${corto(f.vpn)}</b> (tasa ${NF2.format(c.tasa || 0)} %)</span>` : ''}${f.tir != null ? `<span>TIR <b>${NF2.format(Math.round(f.tir * 1000) / 10)} %</b></span>` : ''}</div>`);
+      out.push(`<div class="ve-kpi"><span><b>${corto(dos)}</b> valor a dos años</span>${f.vpn != null ? `<span>VPN <b>${corto(f.vpn)}</b> (tasa ${NF2.format(c.tasa || 0)} %)</span>` : ''}${f.tir != null ? `<span>TIR <b>${NF2.format(Math.round(f.tir * 1000) / 10)} %</b></span>` : ''}</div>`);
       if (o.grafica !== false) out.push(grafica(c, f));
     }
     if (o.cifras === false) out.push('<p class="ve-nota">Las cifras detalladas del caso no se incluyen en esta vista.</p>');

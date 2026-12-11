@@ -55,7 +55,7 @@
   function fasePlan(p) { const ec = App.estadoCol(); return window.Fases && ec ? Fases.clasificar(((p.props || {})[ec.id]) || '') : null; }
   function sugerencias(p) {
     const caso = App.caseOf(p.id), pl = App.planOf(p.id);
-    return RiesgosReglas.sugerir({ fase: fasePlan(p), texto: [App.projectName(p), p.frase || '', p.area || ''].join(' '), conCaso: !!caso, casoEstado: caso && caso.estado,
+    return RiesgosReglas.sugerir({ fase: fasePlan(p), texto: [App.projectName(p), p.frase || '', p.area || ''].join(' '), conCaso: !!caso,
       nActs: pl.acts.length, atrasadas: pl.atrasadas, existentes: lista(p).map(r => r.titulo) });
   }
   // Un riesgo sugerido, listo para guardar (evaluado antes de mitigar, con una acción a 30 días y el responsable de la iniciativa)

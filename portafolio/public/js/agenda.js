@@ -25,8 +25,6 @@
   // Por qué va una iniciativa al comité (se deduce del caso, la fase y el cronograma)
   function motivo(p) {
     const c = App.caseOf(p.id);
-    if (c && c.estado === 'En revisión') return { t: 'Aprobar caso', cl: 'azul' };
-    if (c && c.estado === 'Aplazado') return { t: 'Caso con ajustes', cl: 'naranja' };
     const av = App.Avance && App.Avance.de(p); if (av && av.listo && av.sig) return { t: 'Paso a ' + av.sig.corto, cl: 'azul' };
     const pl = App.planOf(p.id); if (pl.atrasadas) return { t: `Atraso, ${pl.atrasadas} act.`, cl: 'rojo' };
     if (App.Riesgos && App.Riesgos.resumen(p).criticos) return { t: 'Riesgo crítico', cl: 'rojo' };

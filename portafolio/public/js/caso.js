@@ -65,7 +65,7 @@
   const ESCALAS = [[1, 'Pesos'], [1e3, 'Miles'], [1e6, 'Millones']];
   let grid = null;
   function editor(el, pid) {
-    // el invitado editor trabaja el libro y la captura; el estado del caso, el comité y borrar son del administrador
+    // el invitado editor trabaja el libro y la captura; borrar es del administrador
     const c = App.caseOf(pid), ro = !App.puedeRegistrar(), soloAdmin = !App.canEdit();
     if (grid) { grid.destroy(); grid = null; }
     if (!c) {
@@ -144,13 +144,11 @@
     const pest = PESTANAS.some(x => x[0] === pest0) ? pest0 : def, hoja0 = HOJAS[pest] ? pest : def;
     // Pestañas de hoja abajo, como en Excel
     const hojasHTML = () => `<nav class="cs-hojas no-print" aria-label="Hojas del caso">${Object.keys(HOJAS).concat('consideraciones').map(k => `<button data-tab-c="${k}" class="${k === pest ? 'on' : ''}">${k === 'consideraciones' ? 'Consideraciones' : HOJAS[k].t}</button>`).join('')}</nav>`;
-    const est = c.estado || 'Borrador';
     const prox = App.S.sessions.filter(x => x.fecha >= App.d.today() && x.estado !== 'Cancelada').sort((x, y) => (x.fecha + (x.hora_ini || '')).localeCompare(y.fecha + (y.hora_ini || '')))[0] || null;
     const enAgenda = !!(prox && (prox.proyectos || []).includes(pid));
-    const accion = soloAdmin ? '' : ['Borrador', 'Aplazado', 'Rechazado'].includes(est) ? '<button class="btn primary sm" data-c="comite" title="Pasa el caso a «En revisión» para el comité">Enviar a comité</button>'
-      : est === 'En revisión' && App.AGENDA ? `<a class="btn sm" href="#/agenda">${enAgenda ? 'En agenda, ' + esc(App.d.fmtShort(prox.fecha)) : 'Ver el comité'}</a>` : '<button class="btn sm" data-tab-c="captado">Registrar captura</button>';
+    // El caso no tiene estado propio (borrador, aprobado…): la fase de la iniciativa dice en qué va
+    const accion = enAgenda && App.AGENDA ? `<a class="btn sm" href="#/agenda">En agenda del comité, ${esc(App.d.fmtShort(prox.fecha))}</a>` : '<button class="btn sm" data-tab-c="captado">Registrar captura</button>';
     el.innerHTML = `<div class="cs-bar">
-        <select class="estado-sel cs-est cl-${estadoColor(c.estado)}" data-f="estado" ${soloAdmin ? 'disabled' : ''} title="Estado del caso${soloAdmin ? ': lo cambia un administrador' : ''}">${ESTADOS.map(e => `<option ${e.name === est ? 'selected' : ''}>${e.name}</option>`).join('')}</select>
         <div class="kl" id="cKpi"></div><span class="sp"></span>
         <span class="cs-herr no-print">
           <button class="cs-chip" data-c="param" title="Parámetros del caso: moneda ${esc(mon)}, tasa de descuento, primer año y horizonte">Tasa ${App.num(c.tasa, 2) || 0} %, ${n()} años</button>
@@ -313,13 +311,6 @@
         if (m === 'del') { if (!confirm('¿Enviar el caso de negocio a la papelera? Se puede restaurar durante 30 días desde Portafolio → Papelera.')) return; App.guard(async () => { await App.remove('cases', c.id); App.toast('Caso enviado a la papelera'); App.render(); }); }
       }, 260);
       if (a === 'param') return parametros(b);
-      if (a === 'comite') return App.guard(async () => {
-        if (!confirm(`¿Pasar el caso a «En revisión»${prox && !enAgenda ? ` y agregarlo a la agenda del ${App.Agenda ? App.Agenda.tituloOf(prox) : 'comité'} del ${App.d.fmtShort(prox.fecha)}` : ''}?`)) return;
-        flush(); await App.patch('cases', c.id, { estado: 'En revisión' });
-        if (prox && !enAgenda) await App.patch('sessions', prox.id, { proyectos: (prox.proyectos || []).concat(pid) });
-        App.toast(prox ? (enAgenda ? 'Caso en revisión' : `Caso en revisión y en la agenda del ${App.d.fmtShort(prox.fecha)}`) : 'Caso en revisión. No hay comité programado: agéndelo en Comité de valor');
-        editor(el, pid);
-      });
       if (a === 'prelim-ok') return App.guard(async () => { await App.patch('cases', c.id, { origen: '' }); editor(el, pid); });
       if (a === 'ampliar') { const on = el.classList.toggle('cs-ampliado'); b.textContent = on ? '✕' : '⤢'; b.title = on ? 'Salir de pantalla completa (Esc)' : 'Ver el libro en pantalla completa (Esc para volver)'; document.body.classList.toggle('con-ampliado', on); return; }
       if (a === 'lb-fila') return grid.agregar('fila');
@@ -343,13 +334,16 @@
 
   /* ---------- sección «Casos de negocio» ---------- */
   /* ---------- lista de casos (Casos de negocio) ---------- */
-  const CF = Object.assign({ q: '', estado: '', fase: '', cat: '', modo: 'cap' }, App.store.get('casos.f', {}));
-  const guardarCF = () => App.store.set('casos.f', { estado: CF.estado, fase: CF.fase, cat: CF.cat, modo: CF.modo, vista: CF.vista });
+  const CF = Object.assign({ q: '', fase: '', cat: '', modo: 'cap' }, App.store.get('casos.f', {}));
+  delete CF.estado;
+  const guardarCF = () => App.store.set('casos.f', { fase: CF.fase, cat: CF.cat, modo: CF.modo, vista: CF.vista });
+  // Los casos se agrupan por la fase de su iniciativa (el caso no tiene un estado propio: la fase lo dice)
   const GRUPOS = [
-    { k: 'rev', t: 'Por aprobar en comité', de: e => e === 'En revisión' },
-    { k: 'apr', t: 'Aprobados', de: e => e === 'Aprobado' },
-    { k: 'bor', t: 'Borradores', de: e => !e || e === 'Borrador' },
-    { k: 'apl', t: 'Aplazados o rechazados', de: e => e === 'Aplazado' || e === 'Rechazado' },
+    { k: 'f1', t: 'Fase 1 · Planeación', de: f => f === 1 },
+    { k: 'f2', t: 'Fase 2 · Ejecución, piloto y seguimiento', de: f => f === 2 },
+    { k: 'f3', t: 'Fase 3 · Escalamiento y captura de valor', de: f => f === 3 },
+    { k: 'fuera', t: 'Cerradas, en pausa o canceladas', de: f => f === 'cerrada' || f === 'pausa' || f === 'cancelada' },
+    { k: 'sin', t: 'Sin fase', de: f => f == null },
   ];
   const supuestoClave = c => {
     const t = String(c.supuestos || '').split(/\n|•|;|\. /).map(x => x.replace(/^[-*\s]+/, '').trim()).find(Boolean);
@@ -379,13 +373,12 @@
     const l = cobertura(), ap = l.filter(x => x.aplica), no = l.filter(x => !x.aplica);
     const n = (arr, t) => arr.filter(x => x.tipo === t).length;
     const fila = x => `<tr data-pid="${x.p.id}"><td class="pf-nm"><b>${esc(App.projectName(x.p))}</b><small>${esc(x.fa ? x.fa.nombre : x.est || 'Sin fase')}</small></td>
-      <td><span class="pill cl-${COB[x.tipo][1]}">${COB[x.tipo][0]}</span>${x.c ? ` <span class="faint">· ${esc(x.c.estado || 'Borrador')}</span>` : ''}</td>
+      <td><span class="pill cl-${COB[x.tipo][1]}">${COB[x.tipo][0]}</span></td>
       <td>${x.c ? esc(x.c.updated_by_name || '') : '<span class="faint">—</span>'}</td><td class="cn-act">${x.c && x.c.updated_at ? esc(App.d.ago(x.c.updated_at)) : ''}</td>
       <td>${x.aplica ? (x.tipo === 'hecho' ? '<span class="faint">—</span>' : App.canEdit() ? '<span class="t-lnk">' + (x.tipo === 'pre' ? 'Completar el caso' : 'Crear el caso') + '</span>' : '') : `<span class="faint">No aplica: ${esc(x.motivo)}</span>`}</td><td class="go" aria-hidden="true">›</td></tr>`;
     const grupo = (t, arr, abierto) => arr.length ? `<tr class="cn-grp"><td colspan="6"><b>${t}</b> <small>${arr.length}</small></td></tr>${abierto ? arr.map(fila).join('') : ''}` : '';
-    main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Casos de negocio</h1>
-        <div class="kl"><span><b>${ap.length}</b>iniciativas a las que aplica</span><span><b>${n(ap, 'hecho')}</b>con caso hecho</span><span><b>${n(ap, 'pre')}</b>preliminares</span><span><b class="${n(ap, 'sin') ? 'r' : ''}">${n(ap, 'sin')}</b>sin caso</span><span><b>${no.length}</b>no aplica</span></div>
-        <span class="sp"></span><button class="btn ghost sm" data-cob="csv">Exportar a Excel</button></div>
+    main.innerHTML = `${App.pfHead('casos', '<button class="btn ghost sm" data-cob="csv">Exportar a Excel</button>')}
+        <div class="kl pf-kl"><span><b>${ap.length}</b>iniciativas a las que aplica</span><span><b>${n(ap, 'hecho')}</b>con caso hecho</span><span><b>${n(ap, 'pre')}</b>preliminares</span><span><b class="${n(ap, 'sin') ? 'r' : ''}">${n(ap, 'sin')}</b>sin caso</span><span><b>${no.length}</b>no aplica</span></div>
       <div class="pf-bar"><div class="seg"><button data-vista-cn="casos">Casos</button><button class="on" data-vista-cn="cobertura">Cobertura</button></div>
         <span class="t-tag">Aplica a las iniciativas activas: Fase 1, 2 o 3${App.dgvHay() ? ' y del foco DGV' : ''}. «Hecho» es un caso armado por una persona; «preliminar» lo armó el sitio desde el ICE.</span></div>
       <section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl cn-tbl"><thead><tr><th>Iniciativa <small>fase</small></th><th>Caso de negocio</th><th>Última edición por</th><th>Cuándo</th><th>Qué falta</th><th aria-hidden="true"></th></tr></thead><tbody>
@@ -398,8 +391,8 @@
       const v = e.target.closest('[data-vista-cn]'); if (v) { CF.vista = v.dataset.vistaCn; guardarCF(); return App.views.casos.render(main, params); }
       if (e.target.closest('[data-cob=csv]')) {
         const cell = v => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-        const lines = [['Iniciativa', 'Fase', '¿Aplica caso?', 'Caso de negocio', 'Estado del caso', 'Última edición por', 'Fecha', 'Motivo si no aplica'].map(cell).join(';'),
-          ...l.map(x => [App.projectName(x.p), x.fa ? x.fa.nombre : x.est, x.aplica ? 'Sí' : 'No', COB[x.tipo][0], x.c ? x.c.estado || 'Borrador' : '', x.c ? x.c.updated_by_name || '' : '', x.c && x.c.updated_at ? x.c.updated_at.slice(0, 10) : '', x.motivo].map(cell).join(';'))];
+        const lines = [['Iniciativa', 'Fase', '¿Aplica caso?', 'Caso de negocio', 'Última edición por', 'Fecha', 'Motivo si no aplica'].map(cell).join(';'),
+          ...l.map(x => [App.projectName(x.p), x.fa ? x.fa.nombre : x.est, x.aplica ? 'Sí' : 'No', COB[x.tipo][0], x.c ? x.c.updated_by_name || '' : '', x.c && x.c.updated_at ? x.c.updated_at.slice(0, 10) : '', x.motivo].map(cell).join(';'))];
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'cobertura-casos-' + App.d.today() + '.csv'; a.click(); URL.revokeObjectURL(a.href); return;
       }
       const r = e.target.closest('tr[data-pid]'); if (r) App.go('#/casos/' + r.dataset.pid);
@@ -424,14 +417,13 @@
     const casos = todos.filter(r => r.c), sumables = casos.filter(r => !App.esEjemplo(r.p));
     const nq = App.norm ? App.norm(CF.q) : CF.q.toLowerCase();
     const pasa = r => (!CF.q || (App.norm ? App.norm(App.projectName(r.p)) : App.projectName(r.p).toLowerCase()).includes(nq))
-      && (!CF.estado || (CF.estado === 'Sin caso' ? !r.c : r.c && (r.c.estado || 'Borrador') === CF.estado))
       && (!CF.fase || String(r.fase) === CF.fase)
       && (!CF.cat || r.cats.includes(CF.cat));
     const vis = todos.filter(pasa);
-    const aprob = sumables.filter(r => r.c.estado === 'Aprobado'), aprobCOP = aprob.filter(r => !r.usd), nUSD = aprob.length - aprobCOP.length;
-    const vpnAprob = aprobCOP.reduce((a, r) => a + (Number.isFinite(r.f.vpn) ? r.f.vpn : 0), 0), dosAprob = aprobCOP.reduce((a, r) => a + (App.Avance ? App.Avance.dosAnios(r.f) : 0), 0), MI = App.masInd();
+    // Totales sin los casos preliminares (son una estimación desde el ICE) y con los casos en USD aparte
+    const hechos = sumables.filter(r => r.c.origen !== 'ice'), hechosCOP = hechos.filter(r => !r.usd), nUSD = hechos.length - hechosCOP.length;
+    const vpnTot = hechosCOP.reduce((a, r) => a + (Number.isFinite(r.f.vpn) ? r.f.vpn : 0), 0), dosTot = hechosCOP.reduce((a, r) => a + (App.Avance ? App.Avance.dosAnios(r.f) : 0), 0), MI = App.masInd();
     const capT = sumables.reduce((a, r) => a + r.cap, 0), proyT = sumables.reduce((a, r) => a + r.proy, 0);
-    const nRev = sumables.filter(r => r.c.estado === 'En revisión').length;
     const m = v => App.moneyShort(v);
     const cap = CF.modo === 'cap';
     const bullet = r => {
@@ -445,10 +437,9 @@
     const fila = r => {
       const nm = esc(App.projectName(r.p)), per = responsablesDe(r.p);
       const sub = `${r.est ? `<span class="cn-fase">${esc(window.Fases && Fases.de(r.est) ? Fases.de(r.est).corto : r.est)}</span>` : ''}`;
-      if (!r.c) return `<tr class="cn-sin" data-pid="${r.p.id}"><td class="pf-nm"><b>${nm}</b><small>${sub}</small></td><td colspan="8" class="faint">${App.canEdit() ? '<span class="t-lnk">+ Crear caso de negocio</span>, ' : ''}${(r.p.props || {}).income ? `con su Income se arma un caso preliminar` : 'sin caso todavía'}</td><td class="go" aria-hidden="true">›</td></tr>`;
+      if (!r.c) return `<tr class="cn-sin" data-pid="${r.p.id}"><td class="pf-nm"><b>${nm}</b><small>${sub}</small></td><td colspan="${App.masInd() ? 7 : 4}" class="faint">${App.canEdit() ? '<span class="t-lnk">+ Crear caso de negocio</span>, ' : ''}${(r.p.props || {}).income ? `con su Income se arma un caso preliminar` : 'sin caso todavía'}</td><td class="go" aria-hidden="true">›</td></tr>`;
       const c = r.c, f = r.f, mo = c.moneda, sc = supuestoClave(c);
-      return `<tr data-pid="${r.p.id}"><td class="pf-nm"><b title="${nm}">${nm}</b>${App.tagEjemplo(r.p)}<small>${sub}</small></td>
-        <td><span class="pill cl-${estadoColor(c.estado)}">${esc(c.estado || 'Borrador')}</span>${c.origen === 'ice' ? ' <span class="cn-pre" title="Caso preliminar construido desde el ICE">preliminar</span>' : ''}</td>
+      return `<tr data-pid="${r.p.id}"><td class="pf-nm"><b title="${nm}">${nm}</b>${App.tagEjemplo(r.p)}<small>${sub}${c.origen === 'ice' ? ' <span class="cn-pre" title="Caso preliminar construido desde el ICE: cifras estimadas">preliminar</span>' : ''}</small></td>
         <td class="n">${f.totalInversion ? esc(App.moneyShort(f.totalInversion, mo)) : '<span class="faint">—</span>'}</td>
         ${App.masInd() ? `<td class="n cn-vpn">${f.vpn == null || !f.totalInversion ? '<span class="faint">—</span>' : `<b class="${f.vpn >= 0 ? '' : 'neg'}">${esc(App.moneyShort(f.vpn, mo))}</b>`}</td>
         <td class="n">${f.tir == null ? '<span class="faint">—</span>' : esc(App.pct(f.tir))}</td>
@@ -457,28 +448,26 @@
         <td class="cn-sup" title="${esc(sc)}">${sc ? esc(sc) : '<span class="faint">—</span>'}</td>
         <td class="cn-act">${c.updated_at ? esc(App.d.ago(c.updated_at)) : ''}</td><td class="go" aria-hidden="true">›</td></tr>`;
     };
-    const grupos = GRUPOS.map(g => ({ g, l: vis.filter(r => r.c && g.de(r.c.estado)) })).filter(z => z.l.length);
+    const grupos = GRUPOS.map(g => ({ g, l: vis.filter(r => r.c && g.de(r.fase)) })).filter(z => z.l.length);
     const sin = vis.filter(r => !r.c);
-    const COLS = App.masInd() ? 10 : 7;
+    const COLS = App.masInd() ? 9 : 6;
     // Las iniciativas sin caso no son casos: el grupo va cerrado, salvo que se busquen o se filtren a propósito
-    const sinAbierto = !!CF.sin || CF.estado === 'Sin caso' || !!CF.q;
+    const sinAbierto = !!CF.sin || !!CF.q;
     const cuerpo = grupos.map(z => `<tr class="cn-grp"><td colspan="${COLS}"><b>${z.g.t}</b> <small>${z.l.length} ${z.l.length === 1 ? 'caso' : 'casos'}</small></td></tr>${z.l.map(fila).join('')}`).join('')
       + (sin.length ? `<tr class="cn-grp cn-tog" data-cn-sin="1" role="button" aria-expanded="${sinAbierto}"><td colspan="${COLS}"><b>${sinAbierto ? '▾' : '▸'} Sin caso de negocio</b> <small>${sin.length} ${sin.length === 1 ? 'iniciativa' : 'iniciativas'}${sinAbierto ? '' : ', clic para verlas'}</small></td></tr>${sinAbierto ? sin.map(fila).join('') : ''}` : '');
     // Filtros con el formato de todo el sitio: botón con nombre y valor; la lista se despliega debajo
     const FIL = {
-      estado: ['Estado', [['', 'Todos'], ...ESTADOS.map(e => [e.name, e.name]), ['Sin caso', 'Sin caso']]],
       fase: ['Fase', [['', 'Todas'], ...(window.Fases ? Fases.FASES.map(x => [String(x.id), x.fuera ? x.nombre : x.corto + ', ' + x.nombre.split(' · ')[1].split(',')[0]]) : [])]],
       cat: ['Tipo de valor', [['', 'Todos'], ...App.CATS.map(x => [x.id, App.catLabel(x.id)])]],
     };
     const sel = attr => { const [label, opts] = FIL[attr], v = CF[attr] || ''; return App.fdd(attr, label, (opts.find(o => String(o[0]) === String(v)) || opts[0])[1], { on: !!v, attr: 'data-cf' }); };
-    main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Casos de negocio</h1>
-        <div class="kl"><span><b>${sumables.length}</b>${sumables.length === 1 ? 'caso' : 'casos'}</span><span><b>${esc(m(MI ? vpnAprob : dosAprob))}</b>${MI ? 'VPN total aprobado' : 'a dos años en casos aprobados'}${nUSD ? `, ${nUSD} en USD aparte` : ''}</span><span><b>${esc(m(capT))}</b>captado ${Y} de ${esc(m(proyT))}</span><span><b class="${nRev ? 'r' : ''}">${nRev}</b>por aprobar en comité</span></div>
-        <span class="sp"></span><button class="btn ghost sm" data-cn="csv">Exportar a Excel</button>${App.canEdit() ? '<button class="btn primary sm" data-cn="nuevo">+ Nuevo caso</button>' : ''}</div>
+    main.innerHTML = `${App.pfHead('casos', `<button class="btn ghost sm" data-cn="csv">Exportar a Excel</button>${App.canEdit() ? '<button class="btn primary sm" data-cn="nuevo">+ Nuevo caso</button>' : ''}`)}
+        <div class="kl pf-kl"><span><b>${sumables.length}</b>${sumables.length === 1 ? 'caso' : 'casos'}</span><span title="Suma de los casos armados por el equipo; los preliminares (estimados desde el ICE) no cuentan"><b>${esc(m(MI ? vpnTot : dosTot))}</b>${MI ? 'VPN total' : 'a dos años'}, sin preliminares${nUSD ? `, ${nUSD} en USD aparte` : ''}</span><span><b>${esc(m(capT))}</b>captado ${Y} de ${esc(m(proyT))}</span></div>
       <div class="pf-bar"><label class="search"><span>⌕</span><input id="cnq" placeholder="Buscar caso o iniciativa…" value="${esc(CF.q)}"></label>
-        ${sel('estado')}${sel('fase')}${sel('cat')}
+        ${sel('fase')}${sel('cat')}
         <div class="seg"><button class="on" data-vista-cn="casos">Casos</button><button data-vista-cn="cobertura" title="Qué iniciativas tienen caso, cuáles no y a cuáles les aplica">Cobertura</button></div><span class="sp"></span><button class="pf-tg ${App.masInd() ? 'on' : ''}" data-ind-mas title="VPN, TIR y payback: se calculan solos con el flujo de cada caso">${App.masInd() ? 'Menos indicadores' : 'Más indicadores'}</button><div class="seg"><button data-modo="cap" class="${cap ? 'on' : ''}" aria-pressed="${cap}">Captado vs. proyectado</button><button data-modo="proy" class="${cap ? '' : 'on'}" aria-pressed="${!cap}">Proyectado</button></div></div>
       <section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl cn-tbl">
-        <thead><tr><th>Iniciativa <small>fase</small></th><th>Estado del caso</th><th class="n">Inversión</th>${MI ? '<th class="n">VPN</th><th class="n">TIR</th><th class="n">Payback</th>' : ''}
+        <thead><tr><th>Iniciativa <small>fase</small></th><th class="n">Inversión</th>${MI ? '<th class="n">VPN</th><th class="n">TIR</th><th class="n">Payback</th>' : ''}
           <th>${cap ? `Captado ${Y} <small>real / proyectado, ┃ esperado a hoy</small>` : `Beneficio ${Y} <small>proyectado, total del caso</small>`}</th><th class="cn-sup">Supuesto clave</th><th>Actualizado</th><th></th></tr></thead>
         <tbody>${cuerpo || `<tr><td colspan="${COLS}"><div class="t-vacio">${todos.length ? 'Ningún caso cumple estos filtros.' : 'Aún no hay iniciativas.'}</div></td></tr>`}</tbody></table></div>
         <div class="t-pie t-pie-row"><span class="t-tag">Clic en una fila abre el caso con su tabla y flujos</span><span class="t-tag">Cifras en pesos, VPN con la tasa de descuento de cada caso${D.usd ? ', casos en USD aparte' : ''}</span></div></section>`;
@@ -508,8 +497,8 @@
   }
   function csvCasos(lista, Y) {
     const cell = v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const head = ['Iniciativa', 'Estado del caso', 'Moneda', 'Inversión', 'Beneficio total', 'VPN', 'TIR %', 'Payback (años)', 'Proyectado ' + Y, 'Captado ' + Y, 'Esperado a hoy', 'Supuesto clave', 'Sponsor', 'Actualizado'];
-    const lines = [head.map(cell).join(';'), ...lista.map(r => [App.projectName(r.p), r.c.estado || 'Borrador', r.c.moneda || 'COP', Math.round(r.f.totalInversion) || '', Math.round(r.f.totalBeneficio) || '', r.f.vpn != null ? Math.round(r.f.vpn) : '', r.f.tir != null ? Math.round(r.f.tir * 1000) / 10 : '', r.f.payback != null ? Math.round(r.f.payback * 10) / 10 : '', Math.round(r.proy) || '', Math.round(r.cap) || '', Math.round(r.esp) || '', supuestoClave(r.c), r.c.sponsor || '', (r.c.updated_at || '').slice(0, 10)].map(cell).join(';'))];
+    const head = ['Iniciativa', 'Fase', 'Moneda', 'Inversión', 'Beneficio total', 'VPN', 'TIR %', 'Payback (años)', 'Proyectado ' + Y, 'Captado ' + Y, 'Esperado a hoy', 'Supuesto clave', 'Sponsor', 'Actualizado'];
+    const lines = [head.map(cell).join(';'), ...lista.map(r => [App.projectName(r.p), r.est || '', r.c.moneda || 'COP', Math.round(r.f.totalInversion) || '', Math.round(r.f.totalBeneficio) || '', r.f.vpn != null ? Math.round(r.f.vpn) : '', r.f.tir != null ? Math.round(r.f.tir * 1000) / 10 : '', r.f.payback != null ? Math.round(r.f.payback * 10) / 10 : '', Math.round(r.proy) || '', Math.round(r.cap) || '', Math.round(r.esp) || '', supuestoClave(r.c), r.c.sponsor || '', (r.c.updated_at || '').slice(0, 10)].map(cell).join(';'))];
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'casos-de-negocio-' + App.d.today() + '.csv'; a.click(); URL.revokeObjectURL(a.href);
   }
