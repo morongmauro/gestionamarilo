@@ -2,9 +2,11 @@
    RIESGOS DE CADA INICIATIVA
    Identificar (con preguntas guía), evaluar en la matriz de
    probabilidad × impacto (antes y después de mitigar), responder
-   (mitigar, transferir, aceptar, evitar) con un plan de acciones
-   con responsable y fecha, y vigilar: lo vencido y lo crítico
-   aparece en el Tablero, en el Portafolio y en el comité.
+   (mitigar, transferir, aceptar, evitar) con un plan de acciones,
+   y vigilar: lo crítico sin plan aparece en el Tablero, en el
+   Portafolio y en el comité. Cada riesgo se ata a una parte de la
+   iniciativa (en general, una fase, una etapa o una actividad del
+   cronograma) y a un área responsable; no lleva fechas ni personas.
    Se guarda en la iniciativa (campo «riesgos»).
    ============================================================ */
 'use strict';
@@ -30,23 +32,36 @@
   const hoy = () => App.d.today();
   const lista = p => (Array.isArray(p && p.riesgos) ? p.riesgos : []);
   const codigo = (p, r) => 'R' + (lista(p).indexOf(r) + 1);
-  const vencidas = r => (r.acciones || []).filter(a => !a.hecha && a.fecha && a.fecha < hoy());
-  const proxima = r => (r.acciones || []).filter(a => !a.hecha).sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999'))[0] || null;
+  const proxima = r => (r.acciones || []).find(a => !a.hecha && (a.texto || '').trim()) || null;
+  // A qué parte de la iniciativa se ata el riesgo: '' (en general), 'fase:2', 'sec:<id de etapa>' o 'act:<id de actividad>'
+  const secsDe = pid => (App.S.sections || []).filter(x => x.project_id === pid).sort((a, b) => (a.position || 0) - (b.position || 0));
+  function vinculoTxt(p, r) {
+    const v = String(r.vinculo || ''), [k, id] = [v.split(':')[0], v.slice(v.indexOf(':') + 1)];
+    if (k === 'fase') return 'Fase ' + id;
+    if (k === 'sec') { const x = (App.S.sections || []).find(q => q.id === id); return x ? 'Etapa: ' + x.name : 'General'; }
+    if (k === 'act') { const x = App.S.activities.find(q => q.id === id); return x ? 'Actividad: ' + x.name : 'General'; }
+    return 'General';
+  }
+  // Áreas conocidas: las de los riesgos ya escritos, el área de cada iniciativa y las áreas de su equipo (no nombres de personas)
+  function areas() {
+    const s = new Set(), add = x => { x = String(x || '').trim(); if (x && x.length <= 60) s.add(x); };
+    App.S.projects.forEach(p => { lista(p).forEach(r => add(r.area)); add(p.area); (p.miembros || []).forEach(m => add(m && m.area)); });
+    return [...s].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+  const subTxt = (p, r) => [catLabel(r.categoria), vinculoTxt(p, r), (r.area || '').trim() || 'sin área'].join(' · ');
   const badge = v => { if (!v) return '<span class="faint">sin evaluar</span>'; const [c, t] = nivelDe(v); return `<span class="rk-niv ${c}">${t} ${v}</span>`; };
 
   // Señales para el Tablero, el Portafolio y el comité
   function alertas(p) {
     const out = [];
     lista(p).filter(activo).forEach(r => {
-      const v = actual(r), venc = vencidas(r).length;
-      if (v >= 15 && !(r.acciones || []).some(a => !a.hecha)) out.push({ sev: 3, txt: `Riesgo crítico sin plan: ${r.titulo || 'sin título'}`, href: `#/proyectos/${p.id}/riesgos` });
-      else if (venc) out.push({ sev: v >= 15 ? 3 : 2, txt: `${venc} acción${venc === 1 ? '' : 'es'} de riesgo vencida${venc === 1 ? '' : 's'}: ${r.titulo || ''}`.trim(), href: `#/proyectos/${p.id}/riesgos` });
+      if (actual(r) >= 15 && !(r.acciones || []).some(a => !a.hecha)) out.push({ sev: 3, txt: `Riesgo crítico sin plan: ${r.titulo || 'sin título'}`, href: `#/proyectos/${p.id}/riesgos` });
     });
     return out;
   }
   function resumen(p) {
     const l = lista(p).filter(activo);
-    return { n: l.length, criticos: l.filter(r => actual(r) >= 15).length, altos: l.filter(r => actual(r) >= 10 && actual(r) < 15).length, sinEvaluar: l.filter(r => !val(r.p, r.i)).length, vencidas: l.reduce((a, r) => a + vencidas(r).length, 0) };
+    return { n: l.length, criticos: l.filter(r => actual(r) >= 15).length, altos: l.filter(r => actual(r) >= 10 && actual(r) < 15).length, sinEvaluar: l.filter(r => !val(r.p, r.i)).length };
   }
 
   /* ---------- Riesgos sugeridos según la fase y el tema de cada iniciativa ----------
@@ -58,10 +73,11 @@
     return RiesgosReglas.sugerir({ fase: fasePlan(p), texto: [App.projectName(p), p.frase || '', p.area || ''].join(' '), conCaso: !!caso,
       nActs: pl.acts.length, atrasadas: pl.atrasadas, existentes: lista(p).map(r => r.titulo) });
   }
-  // Un riesgo sugerido, listo para guardar (evaluado antes de mitigar, con una acción a 30 días y el responsable de la iniciativa)
+  // Un riesgo sugerido, listo para guardar (evaluado antes de mitigar y con una acción), atado a la fase actual de la iniciativa
   function armar(p, s) {
-    const v = p.props || {}, resp = [].concat(v.habilitadores || [], v.realizadores || []).filter(Boolean)[0] || '';
-    return RiesgosReglas.armar(s, { id: App.uid(), accionId: App.uid(), hoy: hoy(), mas30: App.d.add(hoy(), 30), responsable: resp });
+    const r = RiesgosReglas.armar(s, { id: App.uid(), accionId: App.uid(), hoy: hoy() });
+    const f = fasePlan(p); if ([1, 2, 3].includes(f)) r.vinculo = 'fase:' + f;
+    return r;
   }
   async function agregarSugeridos(pid, cuales) {
     const p = App.byId('projects', pid); if (!p) return 0;
@@ -80,7 +96,7 @@
     const items = ps.map(p => ({ p, l: sugerencias(p) })).filter(z => z.l.length);
     if (!items.length) return App.toast('Todas las iniciativas en planeación y ejecución ya tienen riesgos');
     const bg = document.createElement('div'); bg.className = 'modal-bg';
-    bg.innerHTML = `<div class="login-card rk-prop"><h1>Riesgos sugeridos</h1><p>${items.length} iniciativa${items.length === 1 ? '' : 's'} en planeación o ejecución sin riesgos. Desmarque lo que no aplique y agregue el resto: quedan abiertos, evaluados antes de mitigar y con una acción a 30 días.</p>
+    bg.innerHTML = `<div class="login-card rk-prop"><h1>Riesgos sugeridos</h1><p>${items.length} iniciativa${items.length === 1 ? '' : 's'} en planeación o ejecución sin riesgos. Desmarque lo que no aplique y agregue el resto: quedan abiertos, evaluados antes de mitigar, con una acción y atados a la fase de la iniciativa.</p>
       <div class="rk-prop-l">${items.map((z, a) => `<div class="rk-prop-p"><b>${esc(App.projectName(z.p))}</b> <span class="faint">${fasePlan(z.p) === 1 ? 'Fase 1' : 'Fase 2'}</span>${z.l.map((s, b) => `<label><input type="checkbox" data-rk-pr="${a}:${b}" checked><span class="rk-cat">${esc(catLabel(s.categoria))}</span>${esc(s.titulo)}</label>`).join('')}</div>`).join('')}</div>
       <div class="rk-prop-b"><button class="btn" data-rk-pr-x>Cancelar</button><button class="btn primary" data-rk-pr-ok>Agregar los marcados</button></div></div>`;
     document.body.appendChild(bg);
@@ -98,20 +114,17 @@
 
   /* ---------- pestaña de la iniciativa ----------
      Sigue el ciclo de la buena práctica (ISO 31000 / PMI): 1 qué puede pasar, 2 qué tan grave es,
-     3 qué vamos a hacer, 4 seguimiento. Arriba, lo que hay que mirar hoy; abajo, la lista del más alto al más bajo.
+     3 qué vamos a hacer, 4 a qué parte se ata y qué área lo atiende.
+     Arriba, una línea con las cifras y la barra de filtros (la misma del Portafolio); debajo, la lista del más alto al más bajo.
      La matriz grande queda como «mapa de calor», para analizar o presentar. */
-  const S = { abierto: null, mapa: false, sug: false, pid: null };
-  const REVISION = 30; // días entre revisiones de riesgos
+  const S = { abierto: null, mapa: false, sug: false, pid: null, q: '', nivel: '', vinc: '', area: '', estado: 'activos', grupo: '' };
   const P_W = ['', 'Muy baja', 'Baja', 'Media', 'Alta', 'Casi segura'], I_W = ['', 'Mínimo', 'Menor', 'Moderado', 'Mayor', 'Grave'];
   const RESP_W = [['mitigar', 'Reducirlo'], ['transferir', 'Trasladarlo'], ['aceptar', 'Aceptarlo'], ['evitar', 'Evitarlo']];
   const EST_W = [['Abierto', 'Abierto'], ['En tratamiento', 'En tratamiento'], ['Materializado', 'Pasó'], ['Cerrado', 'Cerrado']];
-  const GUIA = { cr: 'atender ya: plan con fecha y seguimiento semanal', a: 'plan de respuesta y seguimiento cercano', m: 'vigilar y revisar cada mes', b: 'aceptable: solo vigilar' };
+  const GUIA = { cr: 'atender ya: plan de respuesta y seguimiento semanal', a: 'plan de respuesta y seguimiento cercano', m: 'vigilar y revisar cada mes', b: 'aceptable: solo vigilar' };
   const SEM = { cr: 'Crítico', a: 'Alto', m: 'Medio', b: 'Bajo' };
-  const ultRev = r => r.revisado || r.creado || null;
-  const proxRev = r => (ultRev(r) ? App.d.add(ultRev(r), REVISION) : hoy());
-  const duenoDe = r => r.dueno || ((r.acciones || []).find(a => a.responsable) || {}).responsable || '';
-  const hace = f => { if (!f) return 'sin revisar'; const n = App.d.diff(f, hoy()); return n <= 0 ? 'revisado hoy' : n === 1 ? 'revisado ayer' : `revisado hace ${n} días`; };
   const atencion = r => activo(r) && actual(r) >= 10;
+  const estTxt = r => (EST_W.find(e => e[0] === (r.estado || 'Abierto')) || ['', r.estado])[1];
   function semaforo(r) {
     if (!activo(r)) return '<span class="rk-sem ok"><i></i>Cerrado</span>';
     const v = actual(r); if (!v) return '<span class="rk-sem nv"><i></i>Sin evaluar</span>';
@@ -125,65 +138,101 @@
     return a && !(r.acciones || []).length ? 'sin plan de respuesta' : '';
   }
   function accionHTML(r) {
-    const pa = proxima(r);
+    const pa = proxima(r), n = (r.acciones || []).filter(a => !a.hecha && (a.texto || '').trim()).length;
     if (!pa) return r.respuesta === 'aceptar' ? `<span>Sin acción: se acepta y se vigila</span>${r.disparador ? `<small>señal: ${esc(r.disparador)}</small>` : ''}` : activo(r) && actual(r) >= 15 ? '<span>Falta definir qué se va a hacer</span><small class="r">crítico sin acciones</small>' : '<span class="faint">Sin acciones pendientes</span>';
-    const venc = pa.fecha && pa.fecha < hoy(), n = pa.fecha ? App.d.diff(pa.fecha, hoy()) : 0;
-    return `<span>${esc(pa.texto || 'Acción sin texto')}</span>${pa.fecha ? `<small class="${venc ? 'r' : ''}">${venc ? `vencida hace ${n} día${n === 1 ? '' : 's'}` : `vence ${esc(App.d.fmtShort(pa.fecha))}`}${pa.responsable ? ' · ' + esc(pa.responsable) : ''}</small>` : ''}`;
+    return `<span>${esc(pa.texto)}</span>${n > 1 ? `<small>y ${n - 1} acción${n - 1 === 1 ? '' : 'es'} más</small>` : ''}`;
   }
   const ordenar = rs => rs.slice().sort((a, b) => (activo(b) - activo(a)) || (actual(b) - actual(a)) || String(a.titulo || '').localeCompare(String(b.titulo || '')));
+  const NIVELES = [['', 'Todos'], ['at', 'Requieren atención'], ['cr', 'Crítico'], ['a', 'Alto'], ['m', 'Medio'], ['b', 'Bajo'], ['nv', 'Sin evaluar']];
+  const ESTADOS_F = [['activos', 'Activos'], ['todos', 'Todos'], ['cerrados', 'Cerrados']];
+  const GRUPOS_F = [['', 'Sin agrupar'], ['vinc', 'Por parte de la iniciativa'], ['area', 'Por área'], ['cat', 'Por tipo']];
+  const nivelK = r => (actual(r) ? nivelDe(actual(r))[0] : 'nv');
 
   function render(box, pid) {
     const p = App.byId('projects', pid); if (!p) return;
-    if (S.pid !== pid) { S.pid = pid; S.abierto = null; S.mapa = false; S.sug = false; }
+    if (S.pid !== pid) Object.assign(S, { pid, abierto: null, mapa: false, sug: false, q: '', nivel: '', vinc: '', area: '', estado: 'activos', grupo: '' });
     const ro = !App.puedeRegistrar(), rs = lista(p), act = rs.filter(activo);
-    const nAt = act.filter(atencion).length, venc = act.reduce((a, r) => a + vencidas(r).length, 0), ok = rs.filter(r => !activo(r) || (actual(r) && actual(r) < 10)).length;
-    const pr = act.map(proxRev).sort()[0] || null, prVenc = pr && pr < hoy();
-    const sug = ro ? [] : sugerencias(p);
+    const nAt = act.filter(atencion).length, ok = act.filter(r => actual(r) && actual(r) < 10).length, nv = act.filter(r => !actual(r)).length, cer = rs.length - act.length;
+    const sug = ro ? [] : sugerencias(p), ia = App.esAdmin() && App.ArmarIA;
+    // Filtros
+    const nq = App.norm ? App.norm(S.q) : S.q.toLowerCase(), nrm = t => (App.norm ? App.norm(t) : String(t).toLowerCase());
+    const vis = ordenar(rs).filter(r => (S.estado === 'todos' || (S.estado === 'cerrados' ? !activo(r) : activo(r)))
+      && (!S.nivel || (S.nivel === 'at' ? atencion(r) : nivelK(r) === S.nivel))
+      && (!S.vinc || (S.vinc === 'gen' ? !r.vinculo : r.vinculo === S.vinc))
+      && (!S.area || (S.area === '-' ? !(r.area || '').trim() : (r.area || '').trim() === S.area))
+      && (!S.q || nrm([r.titulo, r.causa, r.consecuencia, r.area, vinculoTxt(p, r), ...(r.acciones || []).map(a => a.texto)].join(' ')).includes(nq)));
+    const vincs = [...new Set(rs.map(r => r.vinculo || 'gen'))], ars = [...new Set(rs.map(r => (r.area || '').trim() || '-'))];
+    const vincNom = v => (v === 'gen' ? 'General' : vinculoTxt(p, { vinculo: v }));
+    const FIL = {
+      nivel: ['Nivel', NIVELES], estado: ['Estado', ESTADOS_F], grupo: ['Agrupar', GRUPOS_F],
+      vinc: ['Parte', [['', 'Todas'], ...vincs.map(v => [v, vincNom(v)])]],
+      area: ['Área', [['', 'Todas'], ...ars.map(a => [a, a === '-' ? 'Sin área' : a])]],
+    };
+    const fv = k => (FIL[k][1].find(o => o[0] === S[k]) || FIL[k][1][0])[1];
+    const dflt = { estado: 'activos' };
+    const fdd = (k, extra) => App.fdd(k, FIL[k][0], fv(k), Object.assign({ on: (S[k] || '') !== (dflt[k] || ''), attr: 'data-rkf' }, extra || {}));
     const fila = r => `<div class="rk-row ${S.abierto === r.id ? 'on' : ''} ${activo(r) ? '' : 'off'}" data-rk-abrir="${r.id}"><div class="rk-nv">${semaforo(r)}<small>${esc(tendencia(r))}</small></div>
-        <div class="rk-tx"><b>${esc(r.titulo || 'Sin título')}</b><small>${esc(catLabel(r.categoria))}${duenoDe(r) ? ' · dueño: ' + esc(duenoDe(r)) : ' · sin dueño'}</small></div>
-        <div class="rk-ac">${accionHTML(r)}</div><div class="rk-st">${esc((EST_W.find(e => e[0] === (r.estado || 'Abierto')) || ['', r.estado])[1])}<small class="${activo(r) && proxRev(r) < hoy() ? 'r' : ''}">${activo(r) ? hace(ultRev(r)) : esc(App.d.fmtShort(r.revisado || r.creado || hoy()))}</small></div><span class="rk-chev" aria-hidden="true">${S.abierto === r.id ? '˄' : '˅'}</span></div>`;
-    box.innerHTML = `<div class="rk-k">
-        <div class="${nAt ? 'r' : ''}"><b>${nAt}</b><span>requieren atención<br>(nivel alto o crítico hoy)</span></div>
-        <div class="${venc ? 'r' : ''}"><b>${venc}</b><span>acciones vencidas<br>de los planes de respuesta</span></div>
-        <div class="${prVenc ? 'r' : ''}"><b>${pr ? esc(prVenc ? 'Atrasada' : App.d.fmtShort(pr)) : '—'}</b><span>${pr ? (prVenc ? `revisión de riesgos pendiente<br>(se revisan cada ${REVISION} días)` : `próxima revisión de riesgos<br>(cada ${REVISION} días)`) : 'próxima revisión<br>sin riesgos activos'}</span></div>
-        <div class="ok"><b>${ok}</b><span>bajo control<br>(nivel medio, bajo o cerrado)</span></div></div>
-      ${sug.length ? `<div class="rk-aviso"><span>Hay <b>${sug.length} riesgo${sug.length === 1 ? '' : 's'} sugerido${sug.length === 1 ? '' : 's'}</b> para esta iniciativa según su fase y su tema.</span><span class="sp"></span><button class="btn sm" data-rk-versug>${S.sug ? 'Ocultar' : 'Revisar sugeridos'}</button></div>${S.sug ? sugeridosHTML(p, ro) : ''}` : ''}
-      <div class="rk-bar2"><h3>${rs.length ? 'Riesgos, del más alto al más bajo' : 'Riesgos'}</h3><span class="sp"></span>${act.length ? `<button class="btn sm" data-rk-mapa>${S.mapa ? 'Ocultar mapa de calor' : 'Ver mapa de calor'}</button>` : ''}${ro ? '' : '<button class="btn primary sm" data-rk="nuevo">+ Riesgo</button>'}</div>
+        <div class="rk-tx"><b>${esc(r.titulo || 'Sin título')}</b><small>${esc(subTxt(p, r))}</small></div>
+        <div class="rk-ac">${accionHTML(r)}</div><div class="rk-st">${esc(estTxt(r))}</div><span class="rk-chev" aria-hidden="true">${S.abierto === r.id ? '˄' : '˅'}</span></div>${S.abierto === r.id ? detalleHTML(p, r, ro) : ''}`;
+    const clave = r => (S.grupo === 'vinc' ? vinculoTxt(p, r) : S.grupo === 'area' ? ((r.area || '').trim() || 'Sin área') : catLabel(r.categoria));
+    const cuerpo = !S.grupo ? vis.map(fila).join('') : [...new Set(vis.map(clave))].map(g => { const l = vis.filter(r => clave(r) === g); return `<div class="rk-grp"><b>${esc(g)}</b><small>${l.length}</small></div>${l.map(fila).join('')}`; }).join('');
+    box.innerHTML = `<div class="kl pf-kl rk-kl"><span><b class="${nAt ? 'r' : ''}">${nAt}</b>requieren atención (alto o crítico)</span><span><b>${ok}</b>bajo control</span>${nv ? `<span><b>${nv}</b>sin evaluar</span>` : ''}${cer ? `<span><b>${cer}</b>cerrados</span>` : ''}</div>
+      <div class="pf-bar pf-bar-f rk-barf"><label class="search"><span>⌕</span><input data-rk-q type="search" placeholder="Buscar riesgo, acción o área…" aria-label="Buscar riesgo" value="${esc(S.q)}"></label>
+        ${fdd('nivel')}${vincs.length > 1 ? fdd('vinc') : ''}${ars.length > 1 ? fdd('area') : ''}${fdd('estado')}
+        <span class="sp"></span>${fdd('grupo')}
+        ${act.length ? `<button class="fdd fsw ${S.mapa ? 'on' : ''}" data-rk-mapa aria-pressed="${S.mapa}">Mapa de calor</button>` : ''}
+        ${sug.length ? `<button class="fdd fsw ${S.sug ? 'on' : ''}" data-rk-versug aria-pressed="${S.sug}" title="Riesgos sugeridos según la fase y el tema de la iniciativa">Sugeridos <b class="n">${sug.length}</b></button>` : ''}
+        ${ia ? '<button class="fdd fsw" data-rk-ia title="Proponer riesgos con IA, con lo que el portafolio sabe de esta iniciativa"><span class="tag-ia">IA</span> Proponer</button>' : ''}
+        ${ro ? '' : '<button class="btn primary sm" data-rk="nuevo">+ Riesgo</button>'}</div>
+      ${S.sug && sug.length ? sugeridosHTML(p, ro) : ''}
       ${S.mapa ? mapaHTML(p) : ''}
-      ${rs.length ? `<div class="rk-rows">${ordenar(rs).map(r => fila(r) + (S.abierto === r.id ? detalleHTML(p, r, ro) : '')).join('')}</div>`
-        : `<div class="t-card t-pad"><div class="t-vacio"><b>Esta iniciativa aún no tiene riesgos identificados.</b><br>${sug.length ? 'Revise los sugeridos o empiece' : 'Empiece'} con «+ Riesgo»: le mostramos preguntas guía por categoría.</div></div>`}
-      <datalist id="rkPersonas">${(App.S.people || []).map(u => `<option value="${esc(u.name)}">`).join('')}</datalist>`;
+      ${rs.length ? (vis.length ? `<div class="rk-rows">${cuerpo}</div>` : '<div class="t-vacio rk-vacio">Ningún riesgo cumple estos filtros.</div>')
+        : `<div class="t-vacio rk-vacio"><b>Esta iniciativa aún no tiene riesgos identificados.</b><br>${sug.length ? 'Revise los «Sugeridos» o empiece' : 'Empiece'} con «+ Riesgo»: le mostramos preguntas guía por tipo.</div>`}
+      <datalist id="rkAreas">${areas().map(a => `<option value="${esc(a)}">`).join('')}</datalist>`;
 
     const guardar = (id, fn, repintar = true) => { const l = JSON.parse(JSON.stringify(lista(App.byId('projects', pid)))); const x = l.find(q => q.id === id); if (!x) return; fn(l, x); return App.guard(async () => { await App.patch('projects', pid, { riesgos: l }); if (repintar) render(box, pid); }); };
+    const q = box.querySelector('[data-rk-q]');
+    q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(box, pid); const n = box.querySelector('[data-rk-q]'); n.focus(); n.setSelectionRange(pos, pos); };
     box.onclick = e => {
       const t = e.target;
+      const fb = t.closest('[data-rkf]'); if (fb) { const k = fb.dataset.rkf; return App.fddLista(fb, { titulo: FIL[k][0], ops: FIL[k][1].map(([v, tx]) => ({ v, t: tx })), sel: S[k] || '', buscar: FIL[k][1].length > 10, onPick: v => { S[k] = v; render(box, pid); } }); }
       if (t.closest('[data-rk-mapa]')) { S.mapa = !S.mapa; return render(box, pid); }
       if (t.closest('[data-rk-versug]')) { S.sug = !S.sug; return render(box, pid); }
+      if (t.closest('[data-rk-ia]')) return App.ArmarIA.abrir('riesgos', pid);
       const md = t.closest('[data-rk-mapa-sel]'); if (md) { S.abierto = md.dataset.rkMapaSel; return render(box, pid); }
       const ab = t.closest('[data-rk-abrir]'); if (ab) { S.abierto = S.abierto === ab.dataset.rkAbrir ? null : ab.dataset.rkAbrir; return render(box, pid); }
       if (ro) return;
       const sg = t.closest('[data-rk-sug], [data-rk-sug-todos]');
       if (sg) { const l = sugerencias(App.byId('projects', pid)), cuales = sg.dataset.rkSug != null ? [l[+sg.dataset.rkSug]].filter(Boolean) : l;
         return App.guard(async () => { const n = await agregarSugeridos(pid, cuales); App.toast(n === 1 ? 'Riesgo agregado' : `Se agregaron ${n} riesgos`); if (!sugerencias(App.byId('projects', pid)).length) S.sug = false; render(box, pid); }); }
-      const det = t.closest('[data-rk-det]'); if (!det) { const b0 = t.closest('[data-rk=nuevo]'); if (b0) return nuevo(b0, pid, id => { S.abierto = id; render(box, pid); }); return; }
-      const id = det.dataset.rkDet, r = lista(App.byId('projects', pid)).find(q => q.id === id); if (!r) return;
+      const det = t.closest('[data-rk-det]'); if (!det) { const b0 = t.closest('[data-rk=nuevo]'); if (b0) return nuevo(b0, pid, id => { S.abierto = id; S.estado = 'activos'; render(box, pid); }); return; }
+      const id = det.dataset.rkDet, r = lista(App.byId('projects', pid)).find(x => x.id === id); if (!r) return;
       const ps = t.closest('[data-rk-paso]'); if (ps) { const [k, n] = ps.dataset.rkPaso.split(':'); return guardar(id, (l, x) => { x[k] = Number(n); }); }
       const rp = t.closest('[data-rk-resp]'); if (rp) return guardar(id, (l, x) => { x.respuesta = x.respuesta === rp.dataset.rkResp ? '' : rp.dataset.rkResp; });
       const es = t.closest('[data-rk-est]'); if (es) return guardar(id, (l, x) => { x.estado = es.dataset.rkEst; x.revisado = hoy(); x.revisado_por = (App.S.me || {}).name || ''; });
       const hc = t.closest('[data-rk-hecha]'); if (hc) return guardar(id, (l, x) => { x.acciones[+hc.dataset.rkHecha].hecha = hc.checked; });
       const da = t.closest('[data-rk-del-a]'); if (da) return guardar(id, (l, x) => { x.acciones.splice(+da.dataset.rkDelA, 1); });
       const cr = t.closest('[data-rk-crono]'); if (cr) return pasarCronograma(pid, r, +cr.dataset.rkCrono, () => render(box, pid));
-      if (t.closest('[data-rk-rev]')) return guardar(id, (l, x) => { x.revisado = hoy(); x.revisado_por = (App.S.me || {}).name || ''; }).then(() => App.toast('Riesgo marcado como revisado hoy'));
       const b = t.closest('[data-rk]'); if (!b) return;
-      if (b.dataset.rk === 'accion') return guardar(id, (l, x) => { x.acciones = x.acciones || []; x.acciones.push({ id: App.uid(), texto: '', responsable: duenoDe(x), fecha: App.d.add(hoy(), 30), hecha: false }); });
-      if (b.dataset.rk === 'borrar') { if (!confirm(`¿Eliminar el riesgo «${r.titulo || 'sin título'}»?`)) return; return guardar(id, l => { l.splice(l.findIndex(q => q.id === id), 1); S.abierto = null; }); }
+      if (b.dataset.rk === 'accion') return guardar(id, (l, x) => { x.acciones = x.acciones || []; x.acciones.push({ id: App.uid(), texto: '', hecha: false }); });
+      if (b.dataset.rk === 'borrar') { if (!confirm(`¿Eliminar el riesgo «${r.titulo || 'sin título'}»?`)) return; return guardar(id, l => { l.splice(l.findIndex(x => x.id === id), 1); S.abierto = null; }); }
     };
     box.onchange = e => {
       if (ro) return;
       const t = e.target, det = t.closest('[data-rk-det]'); if (!det) return; const id = det.dataset.rkDet;
-      if (t.dataset.rkF) { let v = t.value; if (t.dataset.rkF === 'costo') { v = App.Hoja.parseQty(v); if (v == null) { App.toast('No entendí el costo: escriba p. ej. 500M o 1.200.000.000', true); return; } } return guardar(id, (l, x) => { x[t.dataset.rkF] = v; }, ['categoria', 'costo', 'titulo', 'dueno'].includes(t.dataset.rkF)); }
-      if (t.dataset.rkA) { const [k, f] = t.dataset.rkA.split(':'); return guardar(id, (l, x) => { x.acciones[+k][f] = t.value; }, f === 'fecha'); }
+      if (t.dataset.rkF) { let v = t.value; if (t.dataset.rkF === 'costo') { v = App.Hoja.parseQty(v); if (v == null) { App.toast('No entendí el costo: escriba p. ej. 500M o 1.200.000.000', true); return; } } if (t.dataset.rkF === 'area') v = v.trim().slice(0, 80); return guardar(id, (l, x) => { x[t.dataset.rkF] = v; }, ['categoria', 'costo', 'titulo', 'area', 'vinculo'].includes(t.dataset.rkF)); }
+      if (t.dataset.rkA) { const [k, f] = t.dataset.rkA.split(':'); return guardar(id, (l, x) => { x.acciones[+k][f] = t.value; }, false); }
     };
+  }
+
+  // Opciones de «A qué parte de la iniciativa aplica»: en general, una fase, una etapa o una actividad del cronograma
+  function vinculoSel(p, r) {
+    const secs = secsDe(p.id), acts = App.actsOf(p.id).slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0)), v = r.vinculo || '';
+    const o = (val, t) => `<option value="${esc(val)}" ${v === val ? 'selected' : ''}>${esc(t)}</option>`;
+    return `<select class="rk-in" data-rk-f="vinculo">${o('', 'La iniciativa en general')}
+      <optgroup label="Una fase">${[1, 2, 3].map(f => o('fase:' + f, window.Fases ? Fases.deId(f).nombre : 'Fase ' + f)).join('')}</optgroup>
+      ${secs.length ? `<optgroup label="Una etapa del cronograma">${secs.map(x => o('sec:' + x.id, x.name || 'Etapa')).join('')}</optgroup>` : ''}
+      ${acts.length ? `<optgroup label="Una actividad del cronograma">${acts.map(x => o('act:' + x.id, x.name || 'Actividad')).join('')}</optgroup>` : ''}</select>`;
   }
 
   // El riesgo abierto, en los 4 pasos del ciclo
@@ -208,16 +257,15 @@
         <div class="rk-opc">${RESP_W.map(([k, l]) => `<button class="${r.respuesta === k ? 'on' : ''}" data-rk-resp="${k}" ${ro ? 'disabled' : ''}>${l}</button>`).join('')}</div>
         <label class="rk-l">Acciones</label>
         ${(r.acciones || []).map((a, k) => `<div class="rk-acc ${a.hecha ? 'ok' : ''}"><input type="checkbox" data-rk-hecha="${k}" ${a.hecha ? 'checked' : ''} ${ro ? 'disabled' : ''} aria-label="Hecha"><div class="rk-acc-c">
-          ${ro ? `<span>${esc(a.texto || '')}</span><small>${esc(a.responsable || '')}${a.fecha ? ' · ' + esc(App.d.fmtShort(a.fecha)) : ''}</small>` : `<input class="rk-in" data-rk-a="${k}:texto" value="${esc(a.texto || '')}" placeholder="Qué se va a hacer"><div class="rk-acc-f"><input class="rk-in" data-rk-a="${k}:responsable" value="${esc(a.responsable || '')}" placeholder="Responsable" list="rkPersonas"><input class="rk-in" type="date" data-rk-a="${k}:fecha" value="${esc(a.fecha || '')}"></div>`}
-          <div class="rk-acc-m">${!a.hecha && a.fecha && a.fecha < hoy() ? '<b class="r">vencida</b>' : ''}${ro ? '' : a.act_id ? '<span class="faint">✓ en el cronograma</span>' : `<button class="t-lnk" data-rk-crono="${k}">Pasar al cronograma</button>`}${ro ? '' : `<button class="t-lnk rk-q" data-rk-del-a="${k}">Quitar</button>`}</div></div></div>`).join('') || '<p class="faint">Sin acciones todavía.</p>'}
+          ${ro ? `<span>${esc(a.texto || '')}</span>` : `<input class="rk-in" data-rk-a="${k}:texto" value="${esc(a.texto || '')}" placeholder="Qué se va a hacer">`}
+          ${ro ? '' : `<div class="rk-acc-m">${a.act_id ? '<span class="faint">✓ en el cronograma</span>' : `<button class="t-lnk" data-rk-crono="${k}">Pasar al cronograma</button>`}<button class="t-lnk rk-q" data-rk-del-a="${k}">Quitar</button></div>`}</div></div>`).join('') || '<p class="faint">Sin acciones todavía.</p>'}
         ${ro ? '' : '<button class="t-lnk" data-rk="accion">+ Acción</button>'}
         ${r.respuesta && r.respuesta !== 'aceptar' ? `<label class="rk-l">Si se cumple el plan, la probabilidad queda</label>${opc('rp', r.rp, P_W)}<label class="rk-l">y el impacto</label>${opc('ri', r.ri, I_W)}${vr ? `<p>Queda en <b>${SEM[nivelDe(vr)[0]]}</b></p>` : ''}` : ''}</div>
-      <div class="rk-paso"><h4><em>4</em>Seguimiento</h4>
+      <div class="rk-paso"><h4><em>4</em>Dónde y quién lo atiende</h4>
+        <label class="rk-l">Aplica a</label>${ro ? `<p>${esc(vinculoTxt(p, r))}</p>` : vinculoSel(p, r)}
+        <label class="rk-l">Área responsable</label>${ro ? `<p>${esc((r.area || '').trim() || '—')}</p>` : `<input class="rk-in" data-rk-f="area" value="${esc(r.area || '')}" placeholder="p. ej. Comercial, TI, Cartera" list="rkAreas">`}
         <label class="rk-l">Estado</label><div class="rk-opc">${EST_W.map(([k, l]) => `<button class="${(r.estado || 'Abierto') === k ? 'on' : ''}" data-rk-est="${k}" ${ro ? 'disabled' : ''}>${l}</button>`).join('')}</div>
-        <label class="rk-l">Dueño del riesgo</label>${ro ? `<p>${esc(duenoDe(r) || '—')}</p>` : `<input class="rk-in" data-rk-f="dueno" value="${esc(r.dueno || '')}" placeholder="${esc(duenoDe(r) || 'Quién lo vigila')}" list="rkPersonas">`}
-        <label class="rk-l">Última revisión</label><p>${ultRev(r) ? esc(App.d.fmtShort(ultRev(r))) + (r.revisado_por ? ', ' + esc(r.revisado_por) : r.revisado ? '' : ' (al crearlo)') : '—'}</p>
-        ${activo(r) ? `<label class="rk-l">Próxima revisión</label><p class="${proxRev(r) < hoy() ? 'r' : ''}">${esc(App.d.fmtShort(proxRev(r)))}${proxRev(r) < hoy() ? ', atrasada' : ''}</p>` : ''}
-        ${ro ? '' : '<button class="btn sm" data-rk-rev>Marcar revisado hoy</button><button class="t-lnk rk-borrar" data-rk="borrar">Eliminar este riesgo</button>'}</div>
+        ${ro ? '' : '<button class="t-lnk rk-borrar" data-rk="borrar">Eliminar este riesgo</button>'}</div>
     </div>`;
   }
   // Mapa de calor de la iniciativa: dónde queda cada riesgo hoy (después de mitigar, si ya se evaluó)
@@ -249,13 +297,15 @@
   function pasarCronograma(pid, r, k, listo) {
     const a = (r.acciones || [])[k]; if (!a || !(a.texto || '').trim()) return App.toast('Escriba primero la acción', true);
     const acts = App.S.activities.filter(x => x.project_id === pid), id = App.uid();
-    const act = { id, name: `Riesgo: ${a.texto}`.slice(0, 500), responsable: a.responsable || null, inicio: a.fecha || null, fin: a.fecha || null, avance: 0, position: acts.reduce((m, x) => Math.max(m, x.position || 0), -1) + 1, notas: `Acción del plan del riesgo «${r.titulo}»` };
+    // Entra en la etapa a la que está atado el riesgo (o en la de su actividad), a cargo de su área; las fechas se ponen en el cronograma
+    const v = String(r.vinculo || ''), sec = v.startsWith('sec:') ? v.slice(4) : v.startsWith('act:') ? ((App.S.activities.find(x => x.id === v.slice(4)) || {}).section_id || null) : null;
+    const act = { id, name: `Riesgo: ${a.texto}`.slice(0, 500), section_id: sec, responsable: (r.area || '').trim() || null, inicio: null, fin: null, avance: 0, position: acts.reduce((m, x) => Math.max(m, x.position || 0), -1) + 1, notas: `Acción del plan del riesgo «${r.titulo}»` };
     App.guard(async () => {
       const res = await App.api('POST', '/api/plan/' + pid, { activities: { upsert: [act], remove: [] }, sections: { upsert: [], remove: [] }, registrar: true });
       if (res && res.activities) App.S.activities = App.S.activities.filter(x => x.project_id !== pid).concat(res.activities);
       const l = JSON.parse(JSON.stringify(lista(App.byId('projects', pid)))); const x = l.find(q => q.id === r.id); x.acciones[k].act_id = id;
       await App.patch('projects', pid, { riesgos: l });
-      App.toast('Acción agregada al cronograma'); listo();
+      App.toast('Acción agregada al cronograma: póngale fechas allá'); listo();
     });
   }
 
@@ -269,8 +319,8 @@
         <div class="rk-mz">${[5, 4, 3, 2, 1].map(pp => `<div class="rk-ax">${pp}</div>` + [1, 2, 3, 4, 5].map(ii => { const c = celda(pp, ii); return `<div class="rk-c ${nivelDe(pp * ii)[0]}" title="${esc(c.map(x => App.projectName(x.p) + ': ' + (x.r.titulo || '')).join('\n'))}">${c.length ? `<span class="rk-n">${c.length}</span>` : ''}</div>`; }).join('')).join('')}
         <div></div>${[1, 2, 3, 4, 5].map(ii => `<div class="rk-ax">${ii}</div>`).join('')}</div><div class="rk-ejes"><span>↑ Probabilidad</span><span>Impacto →</span></div>
         <div class="t-pie" style="padding:10px 0 0"><span class="t-tag">${todos.length} riesgos en ${ps.length - sinRiesgos} iniciativas${sinEval ? `, ${sinEval} sin evaluar` : ''}, ${sinRiesgos} iniciativas sin riesgos identificados</span></div></section>
-      <section class="t-card pf-tbl-card"><div class="rk-tt" style="padding:14px 16px 0">Los 10 riesgos más altos</div><div class="pf-wrap"><table class="pf-tbl"><thead><tr><th>Iniciativa</th><th>Riesgo</th><th>Nivel</th><th>Próxima acción</th><th aria-hidden="true"></th></tr></thead><tbody>
-        ${top.map(x => { const pa = proxima(x.r), venc = pa && pa.fecha && pa.fecha < hoy(); return `<tr data-rk-ir="${x.p.id}"><td class="pf-nm"><b>${esc(App.projectName(x.p))}</b></td><td>${esc(x.r.titulo || '')}</td><td>${badge(x.v)}</td><td class="${venc ? 'rk-venc' : ''}">${pa ? esc(pa.texto || '') + (pa.fecha ? `, ${esc(App.d.fmtShort(pa.fecha))}` : '') : (x.v >= 15 ? '<b class="rk-venc">sin plan</b>' : '<span class="faint">—</span>')}</td><td class="go" aria-hidden="true">›</td></tr>`; }).join('') || '<tr><td colspan="5"><div class="t-vacio">Aún no hay riesgos evaluados. Se identifican en la pestaña «Riesgos» de cada iniciativa.</div></td></tr>'}
+      <section class="t-card pf-tbl-card"><div class="rk-tt" style="padding:14px 16px 0">Los 10 riesgos más altos</div><div class="pf-wrap"><table class="pf-tbl"><thead><tr><th>Iniciativa</th><th>Riesgo</th><th>Nivel</th><th>Acción</th><th aria-hidden="true"></th></tr></thead><tbody>
+        ${top.map(x => { const pa = proxima(x.r); return `<tr data-rk-ir="${x.p.id}"><td class="pf-nm"><b>${esc(App.projectName(x.p))}</b></td><td>${esc(x.r.titulo || '')}<small class="faint" style="display:block">${esc(subTxt(x.p, x.r))}</small></td><td>${badge(x.v)}</td><td>${pa ? esc(pa.texto) : (x.v >= 15 ? '<b class="rk-venc">sin plan</b>' : '<span class="faint">—</span>')}</td><td class="go" aria-hidden="true">›</td></tr>`; }).join('') || '<tr><td colspan="5"><div class="t-vacio">Aún no hay riesgos evaluados. Se identifican en la pestaña «Riesgos» de cada iniciativa.</div></td></tr>'}
       </tbody></table></div></section></div>`;
   }
 
@@ -280,20 +330,15 @@
     const ps = App.projectsSorted().filter(p => App.enAlcance(p) && !App.esEjemplo(p));
     const todos = ps.flatMap(p => lista(p).filter(activo).map(r => ({ p, r, v: actual(r) }))).sort((a, b) => b.v - a.v || App.projectName(a.p).localeCompare(App.projectName(b.p)));
     const at = todos.filter(x => x.v >= 10), resto = todos.filter(x => x.v < 10);
-    const venc = todos.reduce((a, x) => a + vencidas(x.r).length, 0);
-    const sinRev = ps.filter(p => lista(p).filter(activo).some(r => proxRev(r) < hoy())).length;
+    const sinArea = todos.filter(x => !(x.r.area || '').trim()).length;
     const sinR = ps.filter(p => [1, 2].includes(fasePlan(p)) && !lista(p).filter(activo).length);
     const puede = App.puedeRegistrar() && !App.esInvitado(), nSug = puede ? sinR.filter(p => sugerencias(p).length).length : 0;
     const fila = x => `<div class="rk-row rk-prow" data-rk-ir="${x.p.id}" data-rk-r="${x.r.id}"><div class="rk-nv">${semaforo(x.r)}<small>${esc(tendencia(x.r))}</small></div>
       <div class="rk-ini"><b>${esc(App.projectName(x.p))}</b><small>${(f => (f ? 'Fase ' + f : ''))(fasePlan(x.p))}</small></div>
-      <div class="rk-tx"><b>${esc(x.r.titulo || 'Sin título')}</b><small>${esc(catLabel(x.r.categoria))}${duenoDe(x.r) ? ' · dueño: ' + esc(duenoDe(x.r)) : ' · sin dueño'}</small></div>
-      <div class="rk-ac">${accionHTML(x.r)}</div><div class="rk-st">${esc((EST_W.find(e => e[0] === (x.r.estado || 'Abierto')) || ['', x.r.estado])[1])}<small class="${proxRev(x.r) < hoy() ? 'r' : ''}">${hace(ultRev(x.r))}</small></div><span class="rk-chev" aria-hidden="true">›</span></div>`;
+      <div class="rk-tx"><b>${esc(x.r.titulo || 'Sin título')}</b><small>${esc(subTxt(x.p, x.r))}</small></div>
+      <div class="rk-ac">${accionHTML(x.r)}</div><div class="rk-st">${esc(estTxt(x.r))}</div><span class="rk-chev" aria-hidden="true">›</span></div>`;
     main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Riesgos del portafolio</h1><span class="sp"></span></div>
-      <div class="rk-k">
-        <div class="${at.length ? 'r' : ''}"><b>${at.length}</b><span>riesgos requieren atención<br>en ${new Set(at.map(x => x.p.id)).size} iniciativa${new Set(at.map(x => x.p.id)).size === 1 ? '' : 's'}</span></div>
-        <div class="${venc ? 'r' : ''}"><b>${venc}</b><span>acciones vencidas<br>de los planes de respuesta</span></div>
-        <div class="${sinRev ? 'r' : ''}"><b>${sinRev}</b><span>iniciativas con riesgos<br>sin revisar hace más de ${REVISION} días</span></div>
-        <div><b>${sinR.length}</b><span>iniciativas en Fase 1 y 2<br>sin riesgos identificados</span></div></div>
+      <div class="kl pf-kl rk-kl"><span><b class="${at.length ? 'r' : ''}">${at.length}</b>requieren atención, en ${new Set(at.map(x => x.p.id)).size} iniciativa${new Set(at.map(x => x.p.id)).size === 1 ? '' : 's'}</span><span><b>${resto.length}</b>medios, bajos o sin evaluar</span>${sinArea ? `<span><b>${sinArea}</b>sin área responsable</span>` : ''}<span><b>${sinR.length}</b>iniciativas en Fase 1 y 2 sin riesgos</span></div>
       ${nSug ? `<div class="rk-aviso"><span><b>${nSug} iniciativa${nSug === 1 ? '' : 's'}</b> en planeación o ejecución aún no tiene${nSug === 1 ? '' : 'n'} riesgos.</span><span class="sp"></span><button class="btn sm" data-rk-proponer>Sugerir riesgos</button></div>` : ''}
       <div class="rk-bar2"><h3>Lo que requiere atención</h3><span class="sp"></span>${todos.length ? `<button class="btn sm" data-rk-pmapa>${SP.mapa ? 'Ocultar mapa de calor' : 'Ver mapa de calor'}</button>` : ''}</div>
       ${SP.mapa ? portafolioHTML(ps) : ''}

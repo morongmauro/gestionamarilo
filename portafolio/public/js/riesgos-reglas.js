@@ -39,9 +39,10 @@
     return out.filter(o => !ya.has(o.titulo.toLowerCase()) && !(yaAtraso && /actividad(es)? atrasada/.test(o.titulo))).slice(0, 6);
   }
   // Un riesgo sugerido listo para guardar: evaluado antes de mitigar, con una acción a 30 días
-  function armar(s, { id, accionId, hoy, mas30, responsable }) {
-    return { id, titulo: s.titulo, categoria: s.categoria, p: s.p, i: s.i, rp: 0, ri: 0, respuesta: 'mitigar', estado: 'Abierto', creado: hoy, sugerido: true, dueno: responsable || '',
-      acciones: [{ id: accionId, texto: s.accion, responsable: responsable || '', fecha: mas30, hecha: false }] };
+  // Los riesgos no llevan fechas ni personas: se atan a una parte de la iniciativa y a un área (eso se completa después)
+  function armar(s, { id, accionId, hoy }) {
+    return { id, titulo: s.titulo, categoria: s.categoria, p: s.p, i: s.i, rp: 0, ri: 0, respuesta: 'mitigar', estado: 'Abierto', creado: hoy, sugerido: true, vinculo: '', area: '',
+      acciones: [{ id: accionId, texto: s.accion, hecha: false }] };
   }
   const api = { TEMAS, sugerir, armar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RiesgosReglas = api;

@@ -95,7 +95,7 @@
     const rs = (d.riesgos || []).filter(r => r && r.titulo);
     const niv = r => { const x = r.p * r.i; return x >= 15 ? ['alto', 'Alto'] : x >= 8 ? ['medio', 'Medio'] : ['bajo', 'Bajo']; };
     return `<p class="ia-res">${esc(d.resumen || '')}</p>
-      <div class="ia-rs">${rs.map(r => { const [c, t] = niv(r); return `<div class="ia-r"><span class="ia-niv ${c}">${t}</span><div><b>${esc(r.titulo)}</b><p><span class="faint">Causa:</span> ${esc(r.causa)}</p><p><span class="faint">Consecuencia:</span> ${esc(r.consecuencia)}</p><p class="faint">Probabilidad ${esc(NIVEL[r.p] || '')} · impacto ${esc(NIVEL[r.i] || '')} · ${esc(r.respuesta)}</p><p class="ia-acc"><b>Acción:</b> ${esc(r.accion)} <span class="faint">· ${esc(r.dueno || '')} · ${esc(String(r.plazo_dias || 30))} días</span></p></div></div>`; }).join('')}</div>`;
+      <div class="ia-rs">${rs.map(r => { const [c, t] = niv(r); return `<div class="ia-r"><span class="ia-niv ${c}">${t}</span><div><b>${esc(r.titulo)}</b><p><span class="faint">Causa:</span> ${esc(r.causa)}</p><p><span class="faint">Consecuencia:</span> ${esc(r.consecuencia)}</p><p class="faint">Probabilidad ${esc(NIVEL[r.p] || '')} · impacto ${esc(NIVEL[r.i] || '')} · ${esc(r.respuesta)}</p><p class="ia-acc"><b>Acción:</b> ${esc(r.accion)} ${r.area ? `<span class="faint">· ${esc(r.area)}</span>` : ''}</p></div></div>`; }).join('')}</div>`;
   }
   function vistaCaptura(d) {
     const cada = d.frecuencia === 'anual' ? `una vez al año, en ${MESES[(Number(d.mes) || 12) - 1]}` : { mensual: 'cada mes', trimestral: 'cada trimestre', semestral: 'cada semestre' }[d.frecuencia] || d.frecuencia;
@@ -152,8 +152,8 @@
     }
     if (tipo === 'riesgos') {
       const hoy = App.d.today(), nuevos = (d.riesgos || []).filter(r => r && r.titulo).map(r => ({
-        id: App.uid(), titulo: r.titulo, causa: r.causa || '', consecuencia: r.consecuencia || '', categoria: r.categoria, p: r.p, i: r.i, rp: 0, ri: 0, respuesta: r.respuesta || 'mitigar', estado: 'Abierto', creado: hoy, sugerido: true, origen: 'ia', dueno: r.dueno || '',
-        acciones: r.accion ? [{ id: App.uid(), texto: r.accion, responsable: r.dueno || '', fecha: App.d.add(hoy, Math.max(1, Number(r.plazo_dias) || 30)), hecha: false }] : [] }));
+        id: App.uid(), titulo: r.titulo, causa: r.causa || '', consecuencia: r.consecuencia || '', categoria: r.categoria, p: r.p, i: r.i, rp: 0, ri: 0, respuesta: r.respuesta || 'mitigar', estado: 'Abierto', creado: hoy, sugerido: true, origen: 'ia', vinculo: '', area: String(r.area || '').trim().slice(0, 80),
+        acciones: r.accion ? [{ id: App.uid(), texto: r.accion, hecha: false }] : [] }));
       await App.patch('projects', pid, { riesgos: (p.riesgos || []).concat(nuevos) });
       return `${nuevos.length} riesgo${nuevos.length === 1 ? '' : 's'} agregado${nuevos.length === 1 ? '' : 's'}`;
     }

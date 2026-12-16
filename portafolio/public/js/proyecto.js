@@ -37,7 +37,7 @@
     const pendCap = caso && App.Valor ? App.Valor.pendientes(caso).length : 0, nOkr = App.okrsDe ? App.okrsDe(p).length : 0;
     const cuenta = k => { if (k === 'cronograma' && pl.acts.length) return `<span class="n">${pl.acts.length}</span>`; if (k === 'comites' && ses.length) return `<span class="n">${ses.length}</span>`;
       if (k === 'valor' && pendCap) return `<span class="n a" title="Capturas recurrentes por confirmar">${pendCap} por confirmar</span>`;
-      if (k === 'riesgos' && App.Riesgos) { const q = App.Riesgos.resumen(p); return q.criticos ? `<span class="n r">${q.criticos} crítico${q.criticos === 1 ? '' : 's'}</span>` : q.n ? `<span class="n">${q.n}</span>` : ''; } return ''; };
+      if (k === 'riesgos' && App.Riesgos) { const q = App.Riesgos.resumen(p), at = q.criticos + q.altos; return at ? `<span class="n r" title="Requieren atención: nivel alto o crítico">${at}</span>` : q.n ? `<span class="n">${q.n}</span>` : ''; } return ''; };
     main.innerHTML = `<div class="ph-nav"><button class="burger" data-act="burger">☰</button><a class="ph-bc" href="${de.href}">${esc(de.de)}</a>${faseCorta ? `<span class="ph-bc2">› ${esc(faseCorta)}</span>` : ''}<span class="sp"></span>
         ${ant ? `<a class="ph-ar" href="${ir(ant)}" title="Anterior: ${esc(nomb(ant))} (Alt + ←)" aria-label="Iniciativa anterior">‹</a>` : '<span class="ph-ar off">‹</span>'}<span class="ph-pos">${pos + 1} de ${ids.length}</span>${sig ? `<a class="ph-ar" href="${ir(sig)}" title="Siguiente: ${esc(nomb(sig))} (Alt + →)" aria-label="Iniciativa siguiente">›</a>` : '<span class="ph-ar off">›</span>'}
         <button class="ph-ir" data-nav="elegir" title="Ir a otra iniciativa sin cambiar de pestaña"><i class="ico ico-flecha"></i>Ir a otra iniciativa ▾</button>${ro ? '' : '<button class="ph-mas" data-p="menu" title="Opciones de la iniciativa" aria-label="Opciones de la iniciativa">⋯</button>'}</div>
@@ -100,7 +100,7 @@
       const sb = $('#pSub', box);
       if (sub === 'okr') App.Valor.okrProyecto(sb, id); else if (sub === 'ice') iceVista(sb, p, ro); else App.Valor.captura(sb, id);
     } else if (tab === 'riesgos') {
-      if (App.esAdmin()) { box.innerHTML = App.ArmarIA.barra('riesgos', id) + '<div class="ia-sub"></div>'; App.Riesgos.render($('.ia-sub', box), id); } else App.Riesgos.render(box, id);
+      App.Riesgos.render(box, id); // la IA es un botón dentro de la barra de filtros de riesgos
     } else {
       const abiertos = ses.flatMap(s => (s.compromisos || []).filter(k => !k.hecho && (k.texto || '').trim())).length;
       box.innerHTML = `<div class="vl-bar"><div class="vl-res"><span><b>${ses.length}</b>${ses.length === 1 ? 'sesión' : 'sesiones'}</span><span>${prox ? `próximo <b>${esc(App.d.fmtShort(prox.fecha))}</b>` : 'sin comité programado'}</span><span><b>${abiertos}</b>${abiertos === 1 ? 'compromiso abierto' : 'compromisos abiertos'}</span></div><span class="sp"></span>${ro ? '' : '<button class="btn primary sm" data-p="agendar">Agendar en comité</button>'}<a class="btn sm" href="#/agenda">Ver el comité</a></div><div class="card-box">

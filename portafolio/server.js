@@ -989,7 +989,7 @@ const ARMAR = {
     titulo: 'riesgos',
     guia: `Identifique entre 5 y 8 riesgos propios de esta iniciativa (no genéricos), con la lógica de ISO 31000: causa, evento y consecuencia.
 - Probabilidad e impacto de 1 a 5 (1 muy baja / mínimo, 5 casi segura / grave), calibrados con lo que dicen el cronograma, las novedades y el caso.
-- Respuesta: mitigar, transferir, aceptar o evitar, con una acción concreta, su dueño (persona del equipo si está en los datos, si no el rol) y el plazo en días.
+- Respuesta: mitigar, transferir, aceptar o evitar, con una acción concreta y el área responsable (un área, por ejemplo Comercial, TI o Cartera; nunca el nombre de una persona). Sin fechas ni plazos.
 - No repita los riesgos que la iniciativa ya tiene.`,
     schema: OBJ({
       resumen: T('Lo más importante en una o dos frases'),
@@ -997,7 +997,7 @@ const ARMAR = {
         titulo: T('El riesgo, como evento que puede pasar'), causa: T('Por qué podría pasar'), consecuencia: T('Qué le pasa a la iniciativa si pasa'),
         categoria: T('Tipo', { enum: ['financiero', 'regulatorio', 'ejecucion', 'adopcion', 'tecnologia', 'reputacion'] }),
         p: { type: 'integer', enum: [1, 2, 3, 4, 5] }, i: { type: 'integer', enum: [1, 2, 3, 4, 5] },
-        respuesta: T('Respuesta', { enum: ['mitigar', 'transferir', 'aceptar', 'evitar'] }), accion: T('Acción concreta'), dueno: T('Dueño'), plazo_dias: { type: 'integer' },
+        respuesta: T('Respuesta', { enum: ['mitigar', 'transferir', 'aceptar', 'evitar'] }), accion: T('Acción concreta'), area: T('Área responsable (un área, no una persona)'),
       })),
     }),
   },
