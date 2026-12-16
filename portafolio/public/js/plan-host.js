@@ -690,16 +690,22 @@
     const M = cur.M, ed = editable(), p = cur.pid ? App.byId('projects', cur.pid) : null;
     const n = pila.filter(x => x.pid === cur.pid).length;
     const lbF = p && M.lineaBase ? new Date(M.lineaBase).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    // Una fila: el resumen a la izquierda; a la derecha deshacer, la acción principal y «⋯ Más» con lo ocasional
-    return `<div class="plan-head-l">${kpis(M)}${p && M.lineaBase ? `<span class="lb-chip" title="Las fechas de la línea base no se mueven: se compara contra ellas. Se cambia en «⋯ Más».">Línea base del ${esc(lbF)}</span>` : ''}<span id="plan-saving" class="saving-dot" style="opacity:${guardando ? 1 : 0}">guardando…</span></div>
-      <div class="plan-head-r">
+    // Arriba solo la línea de cifras; los botones van al final de la barra de filtros (como en Riesgos y el Portafolio)
+    return `<div class="plan-head-l">${kpis(M)}${p && M.lineaBase ? `<span class="lb-chip" title="Las fechas de la línea base no se mueven: se compara contra ellas. Se cambia en «⋯ Más».">Línea base del ${esc(lbF)}</span>` : ''}<span id="plan-saving" class="saving-dot" style="opacity:${guardando ? 1 : 0}">guardando…</span></div>`;
+  }
+  function acciones() {
+    const ed = editable(), p = cur.pid ? App.byId('projects', cur.pid) : null;
+    const n = pila.filter(x => x.pid === cur.pid).length;
+    const enFicha = !!cur.el.closest('#pTab'); // en la ficha la novedad se escribe arriba, en el encabezado
+    return `<span class="plan-acc" data-plan-acc>
+        ${p && ed && App.ArmarIA ? App.ArmarIA.boton('cronograma', p.id) : ''}
         ${p && ed ? `<button class="btn sm ic" data-ph="undo" ${n ? '' : 'disabled'} title="${n ? 'Deshacer: ' + esc(pila.filter(x => x.pid === cur.pid).slice(-1)[0].desc) + ' (Ctrl+Z)' : 'Nada que deshacer'}" aria-label="Deshacer">↶</button>` : ''}
         ${p && App.Novedades && !App.store.get('nv.panel', true) ? `<button class="btn sm" data-ph="nvver" title="Mostrar el panel de novedades">Novedades${App.Novedades.lista(p.id).length ? ' ' + App.Novedades.lista(p.id).length : ''}</button>` : ''}
-        ${p && ed && App.Novedades ? '<button class="btn amarillo sm" data-ph="novedad" title="Contar qué avanzó, qué está bloqueado o qué se decidió">+ Novedad</button>' : ''}
+        ${p && ed && App.Novedades && !enFicha ? '<button class="btn amarillo sm" data-ph="novedad" title="Contar qué avanzó, qué está bloqueado o qué se decidió">+ Novedad</button>' : ''}
         ${p && ed ? '<button class="btn primary sm" data-ph="nueva">+ Actividad</button>' : ''}
         ${App.zoomCtl('crono')}
         ${mesa ? '<button class="btn sm mesa-btn on" data-ph="mesa" title="Volver a la vista normal (Esc)">✕ Salir de mesa</button>' : `<button class="btn sm" data-ph="mas" aria-haspopup="menu">⋯ Más</button>`}
-      </div>`;
+      </span>`;
   }
 
   /* ---------- Pintar ---------- */
@@ -723,6 +729,7 @@
     body.onclick = null;
     head.innerHTML = cabecera();
     const wrap = $('#pl-wrap', body), keep = wrap ? [wrap.scrollLeft, wrap.scrollTop] : null;
+    o.barraExtra = acciones();
     o.vacioHtml = cur.pid ? (editable() ? 'Escriba el nombre de la primera etapa abajo («＋ Nueva etapa») y Enter. También puede pegar filas copiadas de Excel.' : 'Aún no hay actividades en este plan.') : 'Aún no hay actividades en ninguna iniciativa.';
     const ancho = (body.clientWidth || cur.el.clientWidth || 1100) - (o.panel ? 236 : 0);
     o.anchoTL = P.anchoAjuste(ancho, (o.vista === 'tabla' ? 1300 : 700) + P.extraNombre());
@@ -767,7 +774,7 @@
       if (b.dataset.plf === 'resp') return App.fddLista(b, { titulo: 'Responsable', ops: [{ v: '', t: 'Todos' }, ...F.personas.map(p => ({ v: p, t: p }))], sel: F.personas.find(p => P.norm(p) === P.norm(o.resp)) || '', ancho: 280, onPick: v => window.planSetOpt('resp', v) });
     });
     $('.plan-cerrado', el).addEventListener('click', ev => { const b = ev.target.closest('[data-pc]'); if (!b) return; cur.abrir = b.dataset.pc === 'abrir'; pintar(); });
-    $('.plan-head', el).addEventListener('click', ev => {
+    el.addEventListener('click', ev => {
       const b = ev.target.closest('[data-ph]'); if (!b || b.disabled) return;
       const a = b.dataset.ph;
       if (a === 'undo') deshacer();

@@ -156,7 +156,7 @@
           <button class="cs-chip ic" data-c="atajos" title="Cómo usar el libro: fórmulas, filas y columnas" aria-label="Ayuda">?</button>
           ${App.zoomCtl('libro')}
           <button class="cs-chip ic" data-c="ampliar" title="Ver el libro en pantalla completa (Esc para volver)" aria-label="Pantalla completa">⤢</button></span>
-        <span class="cs-guard" id="cGuard" aria-live="polite"></span>${accion}
+        <span class="cs-guard" id="cGuard" aria-live="polite"></span>${!ro && App.ArmarIA ? App.ArmarIA.boton('caso', pid) : ''}${accion}
         <button class="btn sm no-print" data-c="mas" aria-haspopup="menu">⋯ Más</button>
         <input type="file" accept=".xlsx" data-c="archivo" hidden></div>
       ${c.origen === 'ice' ? `<div class="cs-prelim">⚠️ <span><b>Caso preliminar, construido desde el ICE.</b> Las cifras son una estimación: reemplázalas con las reales y agrega la inversión cuando el equipo las tenga.</span>${ro ? '' : '<button class="btn sm" data-c="prelim-ok">Ya tiene cifras reales</button>'}</div>` : ''}

@@ -20,6 +20,15 @@
     return `<div class="ia-bar"><span class="tag-ia">IA</span><span class="ia-bar-t">${tipo === 'cronograma' && App.actsOf(pid).length ? 'Proponga lo que le falta al cronograma' : tipo === 'riesgos' && (App.byId('projects', pid) || {}).riesgos && (App.byId('projects', pid).riesgos || []).length ? 'Proponga riesgos que aún no están' : 'Arme un primer borrador con lo que el portafolio sabe de esta iniciativa'}</span><button class="btn sm ia-btn" data-armar-ia="${tipo}" data-pid="${esc(pid)}">${TIPOS[tipo].boton}</button></div>`;
   }
 
+  // Botón de la barra de cada pestaña (sin recuadro aparte): mismo formato que los filtros
+  function boton(tipo, pid) {
+    if (!App.esAdmin() || !TIPOS[tipo]) return '';
+    const p = App.byId('projects', pid) || {};
+    const hay = tipo === 'cronograma' ? App.actsOf(pid).length : tipo === 'riesgos' ? (p.riesgos || []).length : tipo === 'caso' ? !!App.caseOf(pid) : false;
+    const tit = hay ? 'Proponer con IA lo que falta, con lo que el portafolio sabe de esta iniciativa' : TIPOS[tipo].boton + ': un primer borrador con lo que el portafolio sabe de esta iniciativa';
+    return `<button class="fdd fsw ia-b" data-armar-ia="${tipo}" data-pid="${esc(pid)}" title="${esc(tit)}"><span class="tag-ia">IA</span> ${hay ? 'Proponer' : 'Armar'}</button>`;
+  }
+
   function abrir(tipo, pid) {
     if (!App.S.agenteActivo) return App.toast('La IA aún no está activa en el sitio. Se enciende cuando se configure la conexión del agente en Vercel.');
     const p = App.byId('projects', pid); if (!p) return;
@@ -180,5 +189,5 @@
     if (ap) { ap.disabled = true; App.guard(async () => { try { const msg = await aplicar(); if (msg) { App.closeDrawer(); App.toast(msg); App.render(); } else ap.disabled = false; } catch (err) { ap.disabled = false; throw err; } }); }
   });
 
-  App.ArmarIA = { barra, abrir };
+  App.ArmarIA = { barra, boton, abrir };
 })();

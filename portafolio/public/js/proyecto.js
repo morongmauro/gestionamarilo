@@ -88,15 +88,15 @@
     } else if (tab === 'cronograma') {
       // El cronograma con sus novedades al lado (en pantallas angostas, debajo)
       const abierto = App.store.get('nv.panel', true);
-      box.innerHTML = App.ArmarIA.barra('cronograma', id) + `<div class="cr-grid ${abierto ? '' : 'sin-nv'}"><div id="crPlan"></div><aside class="nv-panel" id="nvPanel" aria-label="Novedades"></aside></div>`;
+      box.innerHTML = `<div class="cr-grid ${abierto ? '' : 'sin-nv'}"><div id="crPlan"></div><aside class="nv-panel" id="nvPanel" aria-label="Novedades"></aside></div>`;
       App.PlanHost.render($('#crPlan', box), id);
       App.Novedades.panel($('#nvPanel', box), id);
     } else if (tab === 'caso') {
       const at = App.TableroVisual && App.TableroVisual.atipicoDe ? App.TableroVisual.atipicoDe(id) : [];
       if (at.length) setTimeout(() => { const bx = $('#pTab', main); if (bx && !bx.querySelector('.tv-atip')) bx.insertAdjacentHTML('afterbegin', `<div class="tv-atip"><i class="ico ico-alerta"></i><span><b>Revisar las cifras:</b> en ${at.map(z => z.y).join(' y ')} este caso aporta ${at.map(z => App.moneyShort(z.top.v)).join(' y ')}, más de 4 veces lo que suma todo el portafolio en un año normal (${App.moneyShort(at[0].med)}). Confirme que las cifras están en la unidad correcta (pesos o millones).</span></div>`); }, 0);
-      if (App.esAdmin()) { box.innerHTML = App.ArmarIA.barra('caso', id) + '<div class="ia-sub"></div>'; App.Caso.editor($('.ia-sub', box), id); } else App.Caso.editor(box, id);
+      App.Caso.editor(box, id);
     } else if (tab === 'valor') {
-      box.innerHTML = `<nav class="vl-sub ps-sub">${SUBV.map(([k, t]) => `<a href="#/proyectos/${id}/valor/${k}" class="${k === sub ? 'on' : ''}">${t}${k === 'okr' && nOkr ? ` <span class="n">${nOkr}</span>` : ''}${k === 'captura' && pendCap ? ` <span class="n a">${pendCap}</span>` : ''}</a>`).join('')}</nav>${sub === 'captura' ? App.ArmarIA.barra('captura', id) : ''}<div id="pSub"></div>`;
+      box.innerHTML = `<nav class="vl-sub ps-sub">${SUBV.map(([k, t]) => `<a href="#/proyectos/${id}/valor/${k}" class="${k === sub ? 'on' : ''}">${t}${k === 'okr' && nOkr ? ` <span class="n">${nOkr}</span>` : ''}${k === 'captura' && pendCap ? ` <span class="n a">${pendCap}</span>` : ''}</a>`).join('')}</nav><div id="pSub"></div>`;
       const sb = $('#pSub', box);
       if (sub === 'okr') App.Valor.okrProyecto(sb, id); else if (sub === 'ice') iceVista(sb, p, ro); else App.Valor.captura(sb, id);
     } else if (tab === 'riesgos') {

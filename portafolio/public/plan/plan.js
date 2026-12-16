@@ -644,6 +644,7 @@
           <button type="button" class="fdd fsw${solo ? ' on' : ''}" aria-pressed="${solo}" onclick="planSetOpt('soloEtapas',${!solo})" title="${solo ? 'Volver a ver todas las actividades' : 'Ver solo el resumen de cada etapa (vista macro)'}">${solo ? 'Ver actividades' : 'Solo etapas'}</button>
           <button type="button" class="fdd${abierto === 'cols' ? ' abierta' : ''}" onclick="planSetOpt('verOpciones',false);planSetOpt('verCols',${!opts.verCols})" title="Mostrar u ocultar columnas"><span>Columnas</span></button>
           <button type="button" class="fdd${abierto === 'vista' ? ' abierta' : ''}" onclick="planSetOpt('verCols',false);planSetOpt('verOpciones',${!opts.verOpciones})" title="Gantt o tabla, agrupación, escala y qué mostrar"><span>Vista</span><em>${full ? 'Tabla' : 'Gantt'}</em></button>
+          ${opts.barraExtra || ''}
         </div>
         ${abierto ? `<div class="pl-ddp" data-pl-ddp>${abierto === 'cols' ? columnasHtml(opts, cols, base) : `<div class="pl-opts-c">${opciones}</div>`}</div>` : ''}
       </div>`;

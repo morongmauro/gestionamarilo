@@ -133,7 +133,7 @@
     box.innerHTML = `<div class="vl-bar"><div class="vl-res">
         <span><b>${hip ? esc(m(hip.anual)) : '—'}</b>hipótesis al año${hip ? ` (Income ${hip.income})` : ''}</span><span><b>${esc(m(proy))}</b>proyectado ${Y}</span>
         <span><b>${esc(m(cap))}</b>capturado, aprox.</span><span class="ok"><b>${esc(m(ver))}</b>verificado</span></div><span class="sp"></span>
-        ${ro ? '' : '<button class="btn primary sm" data-v="registrar">Registrar captura</button><button class="btn sm" data-v="mas">⋯ Más</button>'}</div>
+        ${ro ? '' : (App.ArmarIA ? App.ArmarIA.boton('captura', pid) : '') + '<button class="btn primary sm" data-v="registrar">Registrar captura</button><button class="btn sm" data-v="mas">⋯ Más</button>'}</div>
       ${pend.length ? `<section class="vl-sec"><h3>Por confirmar <small>lo programado de meses ya cerrados: confirme o ajuste la cifra real</small>${ro ? '' : `<button class="t-lnk" data-v="conf-todo">Confirmar todas (${pend.length})</button>`}</h3>
         <div class="vl-pend">${pend.slice(-6).map((z, i) => `<div class="vl-pi"><i class="ico ico-reloj"></i><span><b>${esc(App.catLabel(z.r.categoria))}, ${esc(mesTxt(z.mes))}</b><small>${z.r.plan ? 'programado en el plan de captura' : `recurrente desde ${esc(mesTxt(z.r.desde))}`}</small></span><b class="v">${esc(m(z.r.valor))}</b>${ro ? '' : `<span><button class="btn primary sm" data-conf="${pend.indexOf(z)}">Confirmar</button><button class="btn sm" data-aj="${pend.indexOf(z)}">Ajustar</button></span>`}</div>`).join('')}
         ${pend.length > 6 ? `<div class="faint">y ${pend.length - 6} más anteriores</div>` : ''}</div></section>` : ''}
