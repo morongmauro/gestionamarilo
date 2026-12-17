@@ -152,7 +152,9 @@
     const enAgenda = !!(prox && (prox.proyectos || []).includes(pid));
     // El caso no tiene estado propio (borrador, aprobado…): la fase de la iniciativa dice en qué va
     const accion = enAgenda && App.AGENDA ? `<a class="btn sm" href="#/agenda">En agenda del comité, ${esc(App.d.fmtShort(prox.fecha))}</a>` : '<button class="btn sm" data-tab-c="captado">Registrar captura</button>';
-    el.innerHTML = `<div class="cs-bar">
+    // Las hojas del caso arriba, con el mismo formato de los filtros: al entrar se ve que hay resumen, modelo y lo demás
+    el.innerHTML = `<nav class="cs-hjt no-print" role="tablist" aria-label="Hojas del caso">${PESTANAS.map(([k, l], i) => `${i && (k === 'consideraciones' || (HOJAS[k] && !HOJAS[PESTANAS[i - 1][0]])) ? '<span class="cs-tsep" aria-hidden="true"></span>' : ''}<button role="tab" data-tab-c="${k}" class="fdd fsw${k === pest ? ' on' : ''}${HOJAS[k] ? ' hj' : ''}" aria-selected="${k === pest}" title="${k === 'resumen' ? 'Lo que hay que saber del caso, en una página' : HOJAS[k] ? 'Hoja del modelo: se edita como en Excel' : ''}">${HOJAS[k] ? '<i class="ico-hj" aria-hidden="true"></i>' : ''}${esc(l)}</button>`).join('')}</nav>
+      <div class="cs-bar">
         <div class="kl" id="cKpi"></div><span class="sp"></span>
         <span class="cs-herr no-print">
           <button class="cs-chip" data-c="param" title="Parámetros del caso: moneda ${esc(mon)}, tasa de descuento, primer año y horizonte">Tasa ${App.num(c.tasa, 2) || 0} %, ${n()} años</button>
@@ -166,14 +168,13 @@
       ${c.origen === 'ice' ? `<div class="cs-prelim">⚠️ <span><b>Caso preliminar, construido desde el ICE.</b> Las cifras son una estimación: reemplázalas con las reales y agrega la inversión cuando el equipo las tenga.</span>${ro ? '' : '<button class="btn sm" data-c="prelim-ok">Ya tiene cifras reales</button>'}</div>` : ''}
       <section class="cs-pane cs-res" data-pane="resumen" ${pest === 'resumen' ? '' : 'hidden'}><div id="cRes"></div></section>
       <section class="t-card t-pad cs-pane" data-pane="tabla" ${HOJAS[pest] ? '' : 'hidden'}>
-        <div class="flujo-wrap hoja-wrap" id="cFlujo"></div><p class="gv-pie lb-ley"><span><i class="k-in"></i>Se escribe: dato o supuesto</span><span><i class="k-fx"></i>Se calcula con fórmula</span><span title="Para cambiar el tipo de valor de un beneficio: clic derecho en el número de la fila → Tipo de valor"><i class="k-z ben"></i>Ingreso o ahorro</span><span><i class="k-z cos"></i>Gasto</span><span><i class="k-z inv"></i>Inversión</span><span><i class="k-z res"></i>Resultado</span><span class="sp"></span><button class="t-lnk" data-guia-valor>¿Qué tipo de valor es y cómo se calcula?</button></p></section>
+        <p class="gv-pie lb-ley"><span><i class="k-in"></i>Se escribe: dato o supuesto</span><span><i class="k-fx"></i>Se calcula con fórmula</span><span title="Para cambiar el tipo de valor de un beneficio: clic derecho en el número de la fila → Tipo de valor"><i class="k-z ben"></i>Ingreso o ahorro</span><span><i class="k-z cos"></i>Gasto</span><span><i class="k-z inv"></i>Inversión</span><span><i class="k-z res"></i>Resultado</span><span class="sp"></span><button class="t-lnk" data-guia-valor>¿Qué tipo de valor es y cómo se calcula?</button></p><div class="flujo-wrap hoja-wrap" id="cFlujo"></div></section>
       <section class="t-card t-pad cs-pane" data-pane="grafico" ${pest === 'grafico' ? '' : 'hidden'}><div class="cs-th"><h3>Flujo a ${n()} años</h3><small>ingresos frente a gastos e inversión, y cuánto se acumula</small></div><div id="cChart" class="cf-chart"></div></section>
       <section class="t-card t-pad cs-pane cs-cons" data-pane="consideraciones" ${pest === 'consideraciones' ? '' : 'hidden'}><div class="cs-th"><h3>Consideraciones</h3><small>alcance, de dónde salen las cifras, riesgos y la decisión que se pide</small></div>
         <textarea class="cs-cons-t" data-f="consideraciones" ${dis} spellcheck="true" placeholder="${esc(PlantillaCaso.CONSIDERACIONES)}">${esc(consid || '')}</textarea>
         <div class="help" style="margin:6px 0 0">Se escribe como un documento: un título por línea (1. Ingresos) y una viñeta (•) por idea. Se guarda al salir del texto.</div></section>
       <section class="t-card t-pad cs-pane" data-pane="captado" id="cCapt" ${pest === 'captado' ? '' : 'hidden'}></section>
       <section class="t-card t-pad cs-pane" data-pane="escenarios" ${pest === 'escenarios' ? '' : 'hidden'}><div class="cs-th"><h3>Escenarios y margen de seguridad</h3><small>cambia los porcentajes y mira cómo se mueve el caso</small></div><div id="cSens"></div></section>
-      <nav class="cs-hojas cs-pie no-print" role="tablist" aria-label="Hojas y vistas del caso">${PESTANAS.map(([k, l]) => `<button role="tab" data-tab-c="${k}" class="${k === pest ? 'on' : ''}${HOJAS[k] ? ' hj' : ''}" aria-selected="${k === pest}">${HOJAS[k] ? '<i class="ico-hj" aria-hidden="true"></i>' : ''}${esc(l)}</button>`).join('')}</nav>
       <div class="meta-line">${c.updated_by_name ? `Última edición: ${esc(c.updated_by_name)}, ${esc(App.d.ago(c.updated_at))}` : ''}</div>`;
 
     // Flujo: se guarda medio segundo después de cada cambio
@@ -191,7 +192,7 @@
     if (pest === 'resumen') requestAnimationFrame(pintarResumen); // tras montar, para que el gráfico mida su ancho
     // Una sola barra de desplazamiento: la hoja toma el alto que queda en la pantalla (la página no se desplaza)
     const ajustarAlto = () => { const box = $('#cFlujo', el); if (!box || !document.body.contains(box)) return window.removeEventListener('resize', ajustarAlto);
-      const top = box.getBoundingClientRect().top + window.scrollY, pie = ($('.cs-pie', el) || {}).offsetHeight || 50;
+      const top = box.getBoundingClientRect().top + window.scrollY, pie = 0;
       el.style.setProperty('--lbh', Math.max(300, window.innerHeight - top - 56 - pie - 14) + 'px'); };
     requestAnimationFrame(ajustarAlto); window.addEventListener('resize', ajustarAlto);
     App.Caso._alto = ajustarAlto;
@@ -299,8 +300,8 @@
     };
     el.onclick = e => {
       const tb = e.target.closest('[data-tab-c]');
-      if (tb) { const k = tb.dataset.tabC; App.store.set('caso.tab', k); el.querySelectorAll('.cs-hojas [data-tab-c]').forEach(x => { const on = x.dataset.tabC === k; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); const pn = HOJAS[k] ? 'tabla' : k; el.querySelectorAll('.cs-pane').forEach(p => { p.hidden = p.dataset.pane !== pn; }); if (k === 'resumen') pintarResumen();
-        el.classList.toggle('en-resumen', k === 'resumen'); if (!tb.closest('.cs-hojas')) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (tb) { const k = tb.dataset.tabC; App.store.set('caso.tab', k); el.querySelectorAll('.cs-hjt [data-tab-c]').forEach(x => { const on = x.dataset.tabC === k; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); const pn = HOJAS[k] ? 'tabla' : k; el.querySelectorAll('.cs-pane').forEach(p => { p.hidden = p.dataset.pane !== pn; }); if (k === 'resumen') pintarResumen();
+        el.classList.toggle('en-resumen', k === 'resumen'); if (!tb.closest('.cs-hjt')) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
         if (HOJAS[k] && grid) grid.hoja(HOJAS[k].i);
         el.classList.toggle('en-hoja', !!HOJAS[k]); if (HOJAS[k]) requestAnimationFrame(ajustarAlto);
         return; }

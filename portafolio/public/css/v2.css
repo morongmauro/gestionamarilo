@@ -1144,3 +1144,10 @@ table.lst td a[data-hq]{white-space:nowrap}
 .lb-ley .k-z.ben{background:#1E8A5A}.lb-ley .k-z.cos{background:#C23B3B}.lb-ley .k-z.inv{background:#6B4BC2}.lb-ley .k-z.res{background:var(--ink)}
 .lb-ley .sp{flex:1}
 .rs-tab.muchos{font-size:11.5px}.rs-tab.muchos th,.rs-tab.muchos td{padding:6px 5px}.rs-tab.muchos td:first-child{white-space:normal;min-width:90px}
+/* Hojas del caso arriba, con el formato de los filtros */
+.cs-hjt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 14px}
+.cs-hjt .fdd.hj{gap:7px}
+.cs-hjt .ico-hj{width:11px;height:11px;border-radius:2px;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/4px 4px,linear-gradient(currentColor 1px,transparent 1px) 0 0/4px 4px;opacity:.5}
+.cs-tsep{width:1px;height:20px;background:var(--line-2);margin:0 4px}
+.cs-pane .lb-ley{margin:0 0 10px}
+.ficha-caso .cs-bar:has(#cKpi:empty){display:none}
