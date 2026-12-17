@@ -138,10 +138,14 @@
     };
     { Object.keys(HOJAS).forEach(k => delete HOJAS[k]); LB.hojas.forEach((h, i) => { HOJAS['h' + i] = { t: h.nombre, sub: LB.flujo && LB.flujo.hoja === i ? 'las filas marcadas a la izquierda alimentan el valor del sitio' : '', i }; }); }
     const tiposDe = k => TIPOS.filter(([x]) => (HOJAS[k].tipos || []).includes(x));
-    const PESTANAS = Object.keys(HOJAS).map(k => [k, HOJAS[k].t]).concat([['consideraciones', 'Consideraciones'], ['grafico', 'Gráfico del flujo'], ['captado', 'Valor captado'], ['escenarios', 'Escenarios']]);
-    const pest0 = App.store.get('caso.tab', '');
+    // Primera hoja: el resumen para leer el caso; después el modelo (las hojas del libro), que es lo que se edita
+    const PESTANAS = [['resumen', 'Resumen']].concat(Object.keys(HOJAS).map(k => [k, HOJAS[k].t])).concat([['consideraciones', 'Consideraciones'], ['captado', 'Valor captado'], ['escenarios', 'Escenarios']]);
+    // Al abrir otro caso se empieza por el resumen; en el mismo caso se vuelve a la última hoja
+    if (App.Caso._pid !== pid) { App.Caso._pid = pid; App.store.set('caso.tab', 'resumen'); }
+    const pest0 = App.store.get('caso.tab', 'resumen');
     const def = LB ? 'h' + (LB.flujo && LB.flujo.hoja != null ? LB.flujo.hoja : 0) : 'flujo';
-    const pest = PESTANAS.some(x => x[0] === pest0) ? pest0 : def, hoja0 = HOJAS[pest] ? pest : def;
+    const pest = PESTANAS.some(x => x[0] === pest0) ? pest0 : 'resumen', hoja0 = HOJAS[pest] ? pest : def;
+    const pintarResumen = () => { if (App.CasoResumen) App.CasoResumen.pintar($('#cRes', el), c, fl, LB, { hojaFlujo: def }); };
     // Pestañas de hoja abajo, como en Excel
     const hojasHTML = () => `<nav class="cs-hojas no-print" aria-label="Hojas del caso">${Object.keys(HOJAS).concat('consideraciones').map(k => `<button data-tab-c="${k}" class="${k === pest ? 'on' : ''}">${k === 'consideraciones' ? 'Consideraciones' : HOJAS[k].t}</button>`).join('')}</nav>`;
     const prox = App.S.sessions.filter(x => x.fecha >= App.d.today() && x.estado !== 'Cancelada').sort((x, y) => (x.fecha + (x.hora_ini || '')).localeCompare(y.fecha + (y.hora_ini || '')))[0] || null;
@@ -160,8 +164,9 @@
         <button class="btn sm no-print" data-c="mas" aria-haspopup="menu">⋯ Más</button>
         <input type="file" accept=".xlsx" data-c="archivo" hidden></div>
       ${c.origen === 'ice' ? `<div class="cs-prelim">⚠️ <span><b>Caso preliminar, construido desde el ICE.</b> Las cifras son una estimación: reemplázalas con las reales y agrega la inversión cuando el equipo las tenga.</span>${ro ? '' : '<button class="btn sm" data-c="prelim-ok">Ya tiene cifras reales</button>'}</div>` : ''}
+      <section class="cs-pane cs-res" data-pane="resumen" ${pest === 'resumen' ? '' : 'hidden'}><div id="cRes"></div></section>
       <section class="t-card t-pad cs-pane" data-pane="tabla" ${HOJAS[pest] ? '' : 'hidden'}>
-        <div class="flujo-wrap hoja-wrap" id="cFlujo"></div><p class="gv-pie">El punto de color al lado del número de cada beneficio es su tipo de valor; para cambiarlo, clic derecho en el número de la fila → Tipo de valor. <button class="t-lnk" data-guia-valor>¿Qué tipo de valor es y cómo se calcula?</button></p></section>
+        <div class="flujo-wrap hoja-wrap" id="cFlujo"></div><p class="gv-pie lb-ley"><span><i class="k-in"></i>Se escribe: dato o supuesto</span><span><i class="k-fx"></i>Se calcula con fórmula</span><span title="Para cambiar el tipo de valor de un beneficio: clic derecho en el número de la fila → Tipo de valor"><i class="k-z ben"></i>Ingreso o ahorro</span><span><i class="k-z cos"></i>Gasto</span><span><i class="k-z inv"></i>Inversión</span><span><i class="k-z res"></i>Resultado</span><span class="sp"></span><button class="t-lnk" data-guia-valor>¿Qué tipo de valor es y cómo se calcula?</button></p></section>
       <section class="t-card t-pad cs-pane" data-pane="grafico" ${pest === 'grafico' ? '' : 'hidden'}><div class="cs-th"><h3>Flujo a ${n()} años</h3><small>ingresos frente a gastos e inversión, y cuánto se acumula</small></div><div id="cChart" class="cf-chart"></div></section>
       <section class="t-card t-pad cs-pane cs-cons" data-pane="consideraciones" ${pest === 'consideraciones' ? '' : 'hidden'}><div class="cs-th"><h3>Consideraciones</h3><small>alcance, de dónde salen las cifras, riesgos y la decisión que se pide</small></div>
         <textarea class="cs-cons-t" data-f="consideraciones" ${dis} spellcheck="true" placeholder="${esc(PlantillaCaso.CONSIDERACIONES)}">${esc(consid || '')}</textarea>
@@ -182,7 +187,8 @@
       grid = { undo: ui.undo, redo: ui.redo, destroy: () => {}, vista: () => {}, hoja: ui.hoja, agregar: ui.agregar };
     }
     refresh(fl);
-    el.classList.toggle('en-hoja', !!HOJAS[pest]);
+    el.classList.toggle('en-hoja', !!HOJAS[pest]); el.classList.toggle('en-resumen', pest === 'resumen');
+    if (pest === 'resumen') requestAnimationFrame(pintarResumen); // tras montar, para que el gráfico mida su ancho
     // Una sola barra de desplazamiento: la hoja toma el alto que queda en la pantalla (la página no se desplaza)
     const ajustarAlto = () => { const box = $('#cFlujo', el); if (!box || !document.body.contains(box)) return window.removeEventListener('resize', ajustarAlto);
       const top = box.getBoundingClientRect().top + window.scrollY, pie = ($('.cs-pie', el) || {}).offsetHeight || 50;
@@ -293,7 +299,8 @@
     };
     el.onclick = e => {
       const tb = e.target.closest('[data-tab-c]');
-      if (tb) { const k = tb.dataset.tabC; App.store.set('caso.tab', k); el.querySelectorAll('[data-tab-c]').forEach(x => { const on = x.dataset.tabC === k; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); const pn = HOJAS[k] ? 'tabla' : k; el.querySelectorAll('.cs-pane').forEach(p => { p.hidden = p.dataset.pane !== pn; }); if (k === 'grafico') refresh(fl);
+      if (tb) { const k = tb.dataset.tabC; App.store.set('caso.tab', k); el.querySelectorAll('.cs-hojas [data-tab-c]').forEach(x => { const on = x.dataset.tabC === k; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); const pn = HOJAS[k] ? 'tabla' : k; el.querySelectorAll('.cs-pane').forEach(p => { p.hidden = p.dataset.pane !== pn; }); if (k === 'resumen') pintarResumen();
+        el.classList.toggle('en-resumen', k === 'resumen'); if (!tb.closest('.cs-hojas')) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
         if (HOJAS[k] && grid) grid.hoja(HOJAS[k].i);
         el.classList.toggle('en-hoja', !!HOJAS[k]); if (HOJAS[k]) requestAnimationFrame(ajustarAlto);
         return; }

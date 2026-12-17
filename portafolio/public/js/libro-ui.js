@@ -56,13 +56,21 @@
       const H = hoja(), nc = nCols(), A = H.anchos || [];
       // ancho: el del Excel, y nunca menos que la cifra más larga de la columna (como el ajuste automático de Excel)
       const largoNum = Array(nc).fill(0);
-      H.filas.forEach((f, r) => (f.c || []).forEach((v, c) => { const x = typeof v === 'string' && v[0] === '=' ? E.val(S.h, r, c) : v; if (typeof x === 'number') largoNum[c] = Math.max(largoNum[c], ver(x, nf(f, c)).length * (f.t === 'total' ? 8.4 : 7.9) + 26); }));
-      const w = c => Math.round(Math.max((A[c] || (c === 0 ? 200 : 120)) * 1.05, largoNum[c] || 0));
+      H.filas.forEach((f, r) => (f.c || []).forEach((v, c) => { const x = typeof v === 'string' && v[0] === '=' ? E.val(S.h, r, c) : v; if (typeof x === 'number') largoNum[c] = Math.max(largoNum[c], ver(x, nf(f, c)).length * (f.t === 'total' ? 9.6 : 8.7) + 32); }));
+      const w = c => Math.round(Math.max((A[c] || (c === 0 ? 200 : 120)) * 1.15, largoNum[c] || 0));
       const ent = S.entera;
       const enc = `<tr class="lb-letras"><th class="lb-n"></th>${Array.from({ length: nc }, (_, c) => `<th data-col="${c}" class="${ent && ent.t === 'col' && ent.i === c ? 'ent' : ''}" ${o.ro ? '' : 'draggable="true"'} title="${o.ro ? '' : 'Clic: elegir la columna (insertar o borrar). Arrastre: moverla'}" style="width:${w(c)}px;min-width:${w(c)}px">${L.colLet(c)}</th>`).join('')}</tr>`;
       let g = 0;
+      // Zona de cada fila, para que se lea qué es qué: supuestos, beneficios, costos, inversión o resultado.
+      // Sale del nombre de la hoja, del título de la sección y de si la fila cuenta en el flujo.
+      const nh = L.norm(H.nombre);
+      const zonaDe = t => { const x = L.norm(t);
+        return /supuesto|parametro|impuesto|ipc|incremento|tarifa/.test(x) ? 'sup' : /inversion|capital|aporte/.test(x) ? 'inv' : /neto|resultado|utilidad|flujo de caja|acumulado|valor/.test(x) ? 'res'
+          : /ingreso|beneficio|venta|ahorro|eficien/.test(x) ? 'ben' : /gasto|costo|egreso/.test(x) ? 'cos' : ''; };
+      let zona = /supuesto/.test(nh) ? 'sup' : '';
       const filas = H.filas.map((f, r) => {
-        if (f.t === 'seccion') g++;
+        if (f.t === 'seccion') { g++; zona = zonaDe((f.c || [])[0]) || (/supuesto/.test(nh) ? 'sup' : ''); }
+        const z = f.rol === 'beneficio' ? 'ben' : f.rol === 'costo' ? 'cos' : f.rol === 'inversion' ? 'inv' : f.t === 'total' && !/supuesto/.test(nh) ? 'res' : zona;
         // Como en Excel: un texto se desborda sobre las celdas vacías de su derecha (títulos, secciones, notas largas)
         const vacia = c => { const x = raw(r, c); return x == null || x === ''; };
         let salta = 0;
@@ -79,7 +87,7 @@
         }).join('');
         const catF = f.rol === 'beneficio' ? (f.cat || App.inferCat((f.c || [])[0])) : '';
         const rol = esFlujo() && f.rol ? `<i class="lb-rol ${f.rol}${catF ? ' cat-' + catF : ''}" title="Cuenta en el flujo del sitio como ${esc((ROLES.find(x => x[0] === f.rol) || [])[1] || '')}${catF ? ` · Tipo de valor: ${esc(App.catLabel(catF))}${f.cat ? '' : ' (deducido del nombre)'}` : ''}"></i>` : '';
-        return `<tr class="lb-${f.t} lb-g${g % 2}" data-fila="${r}"><th class="lb-n${ent && ent.t === 'fila' && ent.i === r ? ' ent' : ''}" data-n="${r}" ${o.ro ? '' : 'draggable="true"'} title="${o.ro ? '' : 'Clic: elegir la fila (insertar, mover o borrar). Arrastre: moverla'}">${rol}${r + 1}${o.ro ? '' : '<button class="lb-mas" data-mas="' + r + '" title="Insertar una fila debajo" tabindex="-1">+</button>'}</th>${celdas}</tr>`;
+        return `<tr class="lb-${f.t} lb-g${g % 2}${z ? ' lb-z-' + z : ''}" data-fila="${r}"><th class="lb-n${ent && ent.t === 'fila' && ent.i === r ? ' ent' : ''}" data-n="${r}" ${o.ro ? '' : 'draggable="true"'} title="${o.ro ? '' : 'Clic: elegir la fila (insertar, mover o borrar). Arrastre: moverla'}">${rol}${r + 1}${o.ro ? '' : '<button class="lb-mas" data-mas="' + r + '" title="Insertar una fila debajo" tabindex="-1">+</button>'}</th>${celdas}</tr>`;
       }).join('');
       const s = S.sel, crudo = raw(s.r, s.c);
       const acc = ent && !o.ro ? (ent.t === 'col'
