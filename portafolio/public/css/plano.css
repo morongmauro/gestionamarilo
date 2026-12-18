@@ -1157,3 +1157,14 @@ a.ag-ir.ag-ini:hover{background:#FFC900}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tv-sep .nro,:root:not([data-theme="light"]) .tv-ind button b{background:#FFC900;color:#160B29}}
 @media (max-width:860px){.tv-sep{flex-wrap:wrap;gap:6px 10px}.tv-sep small{flex-basis:100%;white-space:normal;order:3}.tv-sep i{display:none}}
 @media print{.tv-sep{break-after:avoid}}
+/* OKR al final de «Portafolio y prioridades»: a lo ancho, en dos columnas */
+.tv-okr .tv-ok{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px}
+@media (max-width:860px){.tv-okr .tv-ok{grid-template-columns:1fr}}
+/* Buscador: el fondo se oscurece y se desenfoca, y el panel es sólido, para que resalten las iniciativas */
+.bs-bg{background:rgba(22,11,41,.5)!important;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.bs{background:#fff!important;backdrop-filter:none;-webkit-backdrop-filter:none;border:0!important;box-shadow:0 28px 70px rgba(13,7,24,.45)}
+.bs-i.on,.bs-i:hover{background:#F3F0F8}
+.bs-i.on{box-shadow:inset 3px 0 0 var(--accent)}
+.bs-n{font-weight:500;color:#160B29}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bs-bg{background:rgba(5,2,12,.62)!important}:root:not([data-theme="light"]) .bs{background:#1E1634!important}:root:not([data-theme="light"]) .bs-n{color:var(--ink)}:root:not([data-theme="light"]) .bs-i.on,:root:not([data-theme="light"]) .bs-i:hover{background:rgba(255,255,255,.06)}}
+:root[data-theme="dark"] .bs-bg{background:rgba(5,2,12,.62)!important}:root[data-theme="dark"] .bs{background:#1E1634!important}:root[data-theme="dark"] .bs-n{color:var(--ink)}:root[data-theme="dark"] .bs-i.on,:root[data-theme="dark"] .bs-i:hover{background:rgba(255,255,255,.06)}

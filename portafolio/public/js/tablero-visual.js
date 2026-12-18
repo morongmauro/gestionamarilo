@@ -163,7 +163,7 @@
       return `<g class="tv-hit" tabindex="0" role="button" data-dv="anio:${z.y}"><title>${z.y}: ${esc(m(t))}. Clic para ver las iniciativas</title><rect x="${paso * i}" y="0" width="${paso}" height="${H}" fill="transparent"/>${seg}<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="13" font-weight="800" fill="currentColor">${t ? esc(m(t)) : ''}</text><text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11.5" font-weight="${z.y === Y ? 800 : 500}" class="${z.y === Y ? '' : 'mu'}">${z.y}</text></g>`; }).join('')}<line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" class="ax"/></svg>`;
   }
   function curva(D) {
-    const { capG, Y, d } = D, metaTot = D.ofY, W = 620, H = 220, L = 64, R = 12, T = 14, B = 24;
+    const { capG, Y, d } = D, metaTot = D.ofY, W = ((document.getElementById("main") || {}).clientWidth || 0) > 1000 ? 1080 : 620, H = 220, L = 64, R = 12, T = 14, B = 24;
     const hoyM = d.Y === +d.hoy.slice(0, 4) ? +d.hoy.slice(5, 7) - 1 : (d.Y < +d.hoy.slice(0, 4) ? 12 : 0), n = Math.max(0, Math.min(12, hoyM));
     const acu = a => { let s = 0; return a.map(v => (s += v)); }, AC = Object.fromEntries(App.GRUPO_IDS.map(g => [g, acu(capG[g])]));
     const ORD = ['efi', 'nuevo', 'perd', 'otro'].filter(g => AC[g]), capas = []; ORD.reduce((base, g) => { const top = base.map((v, i) => v + AC[g][i]); capas.push({ g, top, base }); return top; }, Array(12).fill(0));
@@ -264,7 +264,7 @@
     const ritmo = pc == null ? (nSin ? ['nr', 'ico-reloj', `Falta registrar en ${plural(nSin, 'iniciativa', 'iniciativas')}`] : null) : pc >= .9 ? ['ok', 'ico-ok', 'Al ritmo'] : pc >= .6 ? ['o', 'ico-reloj', 'Algo por debajo'] : ['r', 'ico-alerta', 'Por debajo del ritmo'];
     const ec = App.estadoCol(), dgv = App.dgvHay();
     // Bloques del tablero, cada uno con su separador: el valor, dónde está el portafolio y cómo va la ejecución
-    const BLOQ = [['valor', 'Valor', 'cuánto vamos a crear y cuánto se va capturando'], ['portafolio', 'Portafolio y prioridades', 'en qué fase está cada iniciativa y cuáles mover primero'], ['ejecucion', 'Ejecución y riesgos', 'si los cronogramas se cumplen y qué puede salir mal']];
+    const BLOQ = [['valor', 'Valor', 'cuánto vamos a crear y cuánto se va capturando'], ['portafolio', 'Portafolio y prioridades', 'en qué fase está cada iniciativa, cuáles mover primero y cómo van los OKR'], ['ejecucion', 'Ejecución y riesgos', 'si los cronogramas se cumplen y qué puede salir mal']];
     const sep = n => { const [id, t, s] = BLOQ[n - 1]; return `<div class="tv-sep" id="tv-${id}"><span class="nro">${n}</span><h2>${t}</h2><small>${s}</small><i></i></div>`; };
     const indice = `<nav class="tv-ind no-print" aria-label="Secciones del tablero">${BLOQ.map(([id, t], i) => `<button type="button" data-tvir="tv-${id}"><b>${i + 1}</b>${t}</button>`).join('')}</nav>`;
     main.className = 'tv';
@@ -278,11 +278,10 @@
         <div class="tv-big"><div><div class="n">${esc(m(D.ofTot))}</div><div class="s">${D.ofNotion ? `${esc(m(D.ofNotion))} es la cifra de Notion` : 'Aún no hay valor a crear/capturar'}${D.ofCaso ? `; ${esc(m(D.ofCaso))} viene de casos de negocio de iniciativas sin cifra en Notion` : ''}.</div>
           <div class="tv-rows">${App.GRUPO_IDS.filter(g => D.ofGT[g] > 0).map(g => `<div><i style="background:${GC(g)}"></i><span>${esc(App.grupoLabel(g))}</span><b>${esc(m(D.ofGT[g]))}</b></div>`).join('')}</div>
           <div class="tv-tonos"><span class="h">Barra izquierda · ya capturando (Fase 3)</span><span><i class="t1"></i>Capturado, aprox. <b>${esc(m(D.capPer))}</b></span><span><i class="t2"></i>Falta por capturar <b>${esc(m(Math.max(0, D.of3 - D.capPer)))}</b></span><span class="h">Barra derecha · potencial (Fase 1 y 2)</span><span><i class="t3"></i>En planeación y ejecución <b>${esc(m(Math.max(0, D.ofTot - D.of3)))}</b></span></div></div>${D.ofTot ? barrasV(D) : '<p class="tv-vacio">Aún no hay valor a crear/capturar ni casos con beneficios en el periodo.</p>'}</div>
-        <p class="tv-nota">Aparte, los casos de negocio proyectan ${esc(m(D.tot))} a ${d.anios.length} años: <a href="#/casos">ver en Valor</a>.${D.atip.length ? ` Hay un caso con años fuera de rango: <a href="#/proyectos/${D.atip[0].top.x.p.id}/caso">${esc(nom(D.atip[0].top.x.p))}</a> (revisar si sus cifras están en pesos o millones).` : ''}</p></section></div>
-      <div class="tv-g g2">
+        <p class="tv-nota">Aparte, los casos de negocio proyectan ${esc(m(D.tot))} a ${d.anios.length} años: <a href="#/casos">ver casos de negocio</a>.${D.atip.length ? ` Hay un caso con años fuera de rango: <a href="#/proyectos/${D.atip[0].top.x.p.id}/caso">${esc(nom(D.atip[0].top.x.p))}</a> (revisar si sus cifras están en pesos o millones).` : ''}</p></section></div>
+      <div class="tv-g">
         <section class="tv-p"><div class="tv-t"><h2>¿Cuánto se va capturando?</h2><small>aproximado, acumulado en el año, clic en un mes</small><span class="sp"></span><label class="tv-mini">Año <select data-tvf="anio">${d.anios.map(y => `<option ${y === Y ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
           <div class="tv-lg">${App.GRUPO_IDS.filter(g => g !== 'otro').map(g => `<span><i style="background:${GC(g)}"></i>${esc(App.grupoLabel(g))}</span>`).join('')}<span><i class="dash"></i>Por capturar en el año</span></div>${curva(D)}<div class="tv-nota">Valores aproximados: en las iniciativas en escalamiento se toma su valor a crear/capturar (o su caso, si no tiene cifra) repartido por mes desde que escalaron. Si alguien registra la cifra real de un mes, esa reemplaza la aproximada.</div></section>
-        <section class="tv-p"><div class="tv-t"><h2>¿Cómo vamos en cada OKR?</h2><small>capturado frente a lo proyectado ${Y}</small></div>${okrs(D)}</section>
       </div>
       ${potencialHTML(D)}
       ${sep(2)}
@@ -291,6 +290,9 @@
         <section class="tv-p"><div class="tv-t"><h2>¿Qué priorizar?</h2><small>valor frente a esfuerzo</small></div><div class="tv-lg">${[1, 2, 3].map(k => `<span><i style="background:${FC[k]};border-radius:50%"></i>Fase ${k}</span>`).join('')}</div>${mapa(D)}</section>
       </div>
       ${iceHTML(D)}
+      <div class="tv-g">
+        <section class="tv-p tv-okr"><div class="tv-t"><h2>¿Cómo vamos en cada OKR?</h2><small>capturado frente a lo proyectado ${Y}</small></div>${okrs(D)}</section>
+      </div>
       ${sep(3)}
       <div class="tv-g g2b">
         <section class="tv-p"><div class="tv-t"><h2>¿Cumplen los cronogramas?</h2><small>avance real, │ lo que debería llevar hoy</small></div>${cronos(D)}</section>
