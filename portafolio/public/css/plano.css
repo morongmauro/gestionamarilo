@@ -411,7 +411,7 @@ button.tv-p:hover{background:color-mix(in srgb,var(--tv-p) 85%,var(--ink) 6%)}
 /* ============================================================
    VALOR · captura de valor y OKR
    ============================================================ */
-#main.vl{max-width:1380px}
+#main.vl{max-width:none}
 .vl-sub{display:flex;gap:26px;border-bottom:1px solid var(--line);margin:0 0 16px;font-size:14px;font-weight:700}
 .vl-sub a{padding:10px 0;color:var(--muted);text-decoration:none}.vl-sub a.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
 .vl-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0 12px}
