@@ -1151,3 +1151,11 @@ table.lst td a[data-hq]{white-space:nowrap}
 .cs-tsep{width:1px;height:20px;background:var(--line-2);margin:0 4px}
 .cs-pane .lb-ley{margin:0 0 10px}
 .ficha-caso .cs-bar:has(#cKpi:empty){display:none}
+/* Cronogramas: título claro de lo que se ve; en la vista de todas, cada iniciativa es una fila que abre su cronograma */
+.cr-volver{font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;align-self:flex-start}
+.cr-volver:hover{color:var(--ink)}
+.cr-sub{display:block;margin-top:2px;font-size:13.5px;color:var(--muted)}
+.cr-tit h1 .cr-cambiar{vertical-align:4px;margin-left:6px;font-size:12.5px;letter-spacing:0;gap:6px}
+.cr-cambiar .cr-chev{flex:none;opacity:.7}
+.pf-plan.port tr:has(.pl-fold[data-plan-click*="'p:"]) .pl-an{cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}
+.pf-plan.port tr:has(.pl-fold[data-plan-click*="'p:"]) .pl-an:hover{text-decoration-color:currentColor}

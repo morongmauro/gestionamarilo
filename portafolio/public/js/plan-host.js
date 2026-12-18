@@ -280,7 +280,9 @@
 
   /* ---------- Lo que la hoja le pide a la página (mismos nombres que en la app de gestión) ---------- */
   window.toast = (m, ok) => toast(m, ok);
-  window.planSetOpt = (k, v) => { const o = optsDe(); P.cambiar(o, k, v); P.guardar(cur && cur.pid ? LS : LS_PORT, o); pintar(); };
+  window.planSetOpt = (k, v) => {
+    if (!(cur && cur.pid) && k === 'plegar' && /^p:/.test(v)) { const id = v.slice(2), ab = optsPort.abiertas || (optsPort.abiertas = []), i = ab.indexOf(id); if (i < 0) ab.push(id); else ab.splice(i, 1); }
+    const o = optsDe(); P.cambiar(o, k, v); P.guardar(cur && cur.pid ? LS : LS_PORT, o); pintar(); };
   window.planOnAncho = forzar => { if (forzar || optsDe().zoom === 'ajustar') pintar(); };
   window.planOnPatch = (id, cambios) => {
     if (!editable()) return;
@@ -833,7 +835,12 @@
   }
   const FASE_TXT = { 1: 'F1', 2: 'F2', 3: 'F3', cerrada: 'Cerrada', pausa: 'En pausa', cancelada: 'Cancelada' };
   const faseTxt = p => { const t = FASE_TXT[App.faseK(p)]; return t ? `${t} · ` : ''; };
-  function renderPortafolio(el, pids) { montar(el, null, modeloPortafolio(pids)); }
+  // Vista de todas: cada iniciativa es una sola fila (plegada); con ▸ se ven sus etapas
+  function renderPortafolio(el, pids) {
+    const ab = Array.isArray(optsPort.abiertas) ? optsPort.abiertas : (optsPort.abiertas = []);
+    if (optsPort.plegadas !== '*') optsPort.plegadas = (Array.isArray(optsPort.plegadas) ? optsPort.plegadas : []).filter(k => !/^p:/.test(k)).concat(pids.filter(id => !ab.includes(id)).map(id => 'p:' + id));
+    montar(el, null, modeloPortafolio(pids));
+  }
 
   // Mientras se arrastra, se elige en una lista o se guarda, la sincronización no repinta encima
   function ocupado() {
@@ -856,25 +863,27 @@
     const acts = App.S.activities.filter(a => conPlan.some(p => p.id === a.project_id));
     const late = acts.filter(a => a.fin && a.fin < hoy() && (a.avance || 0) < 100 && !a.real_fin).length;
     const actual = pid ? App.byId('projects', pid) : null;
+    const nCon = conPlan.length, chev = '<svg class="cr-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
     main.innerHTML = `<div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><div class="cr-tit">${actual
-          ? `<span class="cr-kick">Cronograma de la iniciativa · <a href="#/cronograma/todos">ver todas</a></span><h1>${esc(App.projectName(actual))}${ec && (actual.props || {})[ec.id] ? ` <span class="pill cl-${App.optColor(ec, actual.props[ec.id])}">${esc(actual.props[ec.id])}</span>` : ''}</h1>`
-          : `<span class="cr-kick">Cronogramas</span><h1>Todas las iniciativas${conPlan.length ? ` <span class="cr-n">${conPlan.length}</span>` : ''}</h1>`}</div>
+          ? `<a class="cr-volver" href="#/cronograma/todos">‹ Cronogramas</a><h1>${esc(App.projectName(actual))}${ec && (actual.props || {})[ec.id] ? ` <span class="pill cl-${App.optColor(ec, actual.props[ec.id])}">${esc(actual.props[ec.id])}</span>` : ''} <button type="button" class="fdd fsw cr-cambiar" data-cr="elegir" aria-haspopup="listbox"><span>Cambiar de iniciativa</span>${chev}</button></h1>`
+          : `<h1>Cronogramas${filtro ? ` · ${esc(filtro)}` : ''}</h1><span class="cr-sub">${nCon ? `${nCon} iniciativa${nCon === 1 ? '' : 's'} con cronograma · haga clic en una para ver o editar el suyo` : 'Aún no hay iniciativas con cronograma'}</span>`}</div>
         <span class="sp"></span>${pid ? `<a class="btn ghost sm" href="#/proyectos/${pid}">Abrir la ficha de la iniciativa</a>` : ''}</div>
-      <div class="pf-bar cr-bar">
-        ${App.fdd('elegir', 'Iniciativa', actual ? App.projectName(actual) : `Todas (${conPlan.length})`, { on: !!actual, attr: 'data-cr', title: 'Ver todas las iniciativas o el cronograma de una' })}
-        ${!pid && ec ? App.fdd('fase', 'Fase', filtro || 'Todas', { on: !!filtro, attr: 'data-cr' }) : ''}
-</div>
-      ${actual ? ''
-        : conPlan.length ? `<div class="cr-ve"><span>Vista general${filtro ? ` de ${esc(filtro)}` : ''}, solo consulta: cada iniciativa aparece como un grupo y antes de su nombre va su fase (F1 planeación, F2 ejecución y piloto, F3 escalamiento). Para ver o editar una, elíjala en «Iniciativa».</span><span class="t-lgd cr-lgd" title="El color de cada barra dice cómo va la actividad"><span><i style="background:var(--good)"></i>Completada</span><span><i style="background:#7C6BB0"></i>Pendiente o en curso</span><span><i style="background:var(--crit)"></i>Atrasada</span></span></div>`
+      ${actual ? '' : `<div class="pf-bar cr-bar">
+        ${App.fdd('elegir', 'Iniciativa', 'Todas', { attr: 'data-cr', title: 'Abrir el cronograma de una iniciativa' })}
+        ${ec ? App.fdd('fase', 'Fase', filtro || 'Todas', { on: !!filtro, attr: 'data-cr' }) : ''}
+      </div>`}
+      ${actual || nCon ? ''
         : `<section class="t-card"><div class="t-vacio"><b>Aún no hay cronogramas${filtro ? ' en esta fase' : ''}.</b><br>Abra una iniciativa para armar el suyo, pegarlo desde Excel o traerlo de la app de gestión.<br><button class="btn primary sm" data-cr="elegir" style="margin-top:10px">Elegir iniciativa</button></div></section>`}
       <div id="gBox"></div>
       ${!pid && sinPlan.length ? `<details class="cr-sin"><summary>${sinPlan.length} iniciativa${sinPlan.length === 1 ? '' : 's'} sin cronograma</summary><div>${sinPlan.map(p => `<a href="#/cronograma/${p.id}">${esc(App.projectName(p))}</a>`).join('')}</div></details>` : ''}`;
     main.onclick = e => {
+      const an = !pid && e.target.closest('.pf-plan.port .pl-an');
+      if (an) { const fo = an.closest('tr') && an.closest('tr').querySelector('.pl-fold'), mm = fo && (fo.dataset.planClick || fo.getAttribute('onclick') || '').match(/'p:([^']+)'/); if (mm) return App.go('#/cronograma/' + mm[1]); }
       const f = e.target.closest('[data-cr=fase]'); if (f) return App.fddLista(f, { titulo: 'Fase', ops: [{ v: '', t: 'Todas' }, ...(ec.options || []).map(o => ({ v: o.name, t: o.name }))], sel: filtro, ancho: 300, onPick: v => { App.store.set('cron.estado', v); App.render(); } });
       const b = e.target.closest('[data-cr=elegir]'); if (!b) return;
       const otras = ps.filter(p => !visibles.includes(p) && !App.esEjemplo(p)), sin = sinPlan.concat(otras.filter(p => !App.S.activities.some(a => a.project_id === p.id))), con2 = conPlan.concat(otras.filter(p => App.S.activities.some(a => a.project_id === p.id)));
       App.fddLista(b, { titulo: 'Iniciativa', buscar: true, ancho: 340, sel: pid || 'todos',
-        ops: [{ v: 'todos', t: 'Todas las iniciativas', sub: 'Vista general, solo consulta', n: conPlan.length },
+        ops: [{ v: 'todos', t: 'Todas las iniciativas', sub: 'Una fila por iniciativa', n: conPlan.length },
           ...con2.map((p, i) => ({ v: p.id, t: App.projectName(p), sub: `${App.planOf(p.id).avance} % de avance`, sep: i === 0 })),
           ...sin.map((p, i) => ({ v: p.id, t: App.projectName(p), sub: 'Sin cronograma: ábralo para armarlo', sep: i === 0 }))],
         onPick: v => App.go('#/cronograma/' + v) });
