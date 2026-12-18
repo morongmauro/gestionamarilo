@@ -3,7 +3,7 @@
 // - leer(buffer): devuelve los valores de cada hoja (sin fórmulas, con su
 //   resultado), para que el navegador arme la vista previa de importación.
 // - exportar(caso, nombre): arma un .xlsx con el flujo año a año, totales e
-//   indicadores con fórmulas de Excel (SUMA, VNA, TIR) y la narrativa.
+//   totales con fórmulas de Excel (SUMA) y la narrativa.
 //   El mismo archivo se puede editar en Excel y volver a subir.
 // ============================================================
 const ExcelJS = require('exceljs');
@@ -64,15 +64,12 @@ async function exportar(caso, nombreProyecto, plantilla) {
     : ['supuesto', 'beneficio', 'costo', 'inversion', 'calculo'].flatMap(t => (Array.isArray(caso.flujos) ? caso.flujos : []).filter(f => f && typeof f === 'object' && f.tipo === t));
   const f = Finanzas.calc(plantilla ? { anios, flujos } : caso);
   const fmt = '#,##0;[Red]-#,##0';
-  // La misma tasa que usa la app: sin tasa, 0 % (la plantilla sugiere 12 %)
-  const tasaCaso = plantilla ? 12 : Number(caso.tasa) || 0;
   const ws = wb.addWorksheet('Flujo', { views: [{ state: 'frozen', xSplit: 2, ySplit: 5 }] });
   ws.columns = [{ width: 13 }, { width: 34 }, ...Array.from({ length: N + 1 }, () => ({ width: 15 }))];
 
   ws.getCell('A1').value = plantilla ? 'Caso de negocio · plantilla' : `Caso de negocio · ${nombreProyecto}`;
   ws.getCell('A1').font = { bold: true, size: 14 };
-  ws.getCell('A2').value = 'Tasa de descuento'; ws.getCell('C2').value = tasaCaso / 100; ws.getCell('C2').numFmt = '0.0%';
-  ws.getCell('D2').value = `Moneda: ${caso.moneda || 'COP'} · cifras en unidades (no en miles ni millones)`;
+  ws.getCell('A2').value = `Moneda: ${caso.moneda || 'COP'} · cifras en unidades (no en miles ni millones)`;
   ws.getCell('A3').value = plantilla ? 'Llena una fila por concepto. En «Tipo» escribe Inversión, Costo o Beneficio. Puedes agregar filas y años; luego súbelo en la app con «Subir Excel».' : 'Puedes editar este archivo en Excel y volver a subirlo en la app con «Subir Excel».';
   ws.getCell('A3').font = { italic: true, color: { argb: 'FF6E6858' } };
 
@@ -114,15 +111,13 @@ async function exportar(caso, nombreProyecto, plantilla) {
   const rAcu = r++; const rowA = ws.getRow(rAcu); rowA.getCell(2).value = 'Flujo de caja acumulado';
   for (let t = 0; t < N; t++) { rowA.getCell(3 + t).value = { formula: t === 0 ? `${yc(0)}${rNet}` : `${yc(t - 1)}${rAcu}+${yc(t)}${rNet}`, result: plantilla ? 0 : f.acumulado[t] }; rowA.getCell(3 + t).numFmt = fmt; }
   r++;
-  const kpi = (lbl, formula, result, numFmt) => { const row = ws.getRow(r++); row.getCell(2).value = lbl; row.getCell(2).font = { bold: true }; row.getCell(3).value = { formula, result: plantilla ? 0 : result }; row.getCell(3).numFmt = numFmt; row.getCell(3).font = { bold: true }; };
-  kpi('VPN', `NPV($C$2,${yc(1)}${rNet}:${last}${rNet})+${yc(0)}${rNet}`, f.vpn ?? 0, fmt);
-  kpi('TIR', `IFERROR(IRR(${yc(0)}${rNet}:${last}${rNet}),"")`, f.tir ?? '', '0.0%');
+  // Sin VPN ni TIR: la Oficina no los usa; el valor se mide con el flujo y lo capturado
 
   // Hoja con la narrativa y los datos generales
   const ws2 = wb.addWorksheet('Caso');
   ws2.columns = [{ width: 34 }, { width: 100 }];
-  const datos = [['Proyecto', plantilla ? '' : nombreProyecto], ['Estado', caso.estado || 'Borrador'], ['Sponsor', caso.sponsor || ''], ['Fecha de comité', caso.fecha_comite || ''],
-    ['Moneda', caso.moneda || 'COP'], ['Tasa de descuento (%)', tasaCaso], ['Horizonte (años)', anios + 1], ['Primer año', ini || ''],
+  const datos = [['Proyecto', plantilla ? '' : nombreProyecto], ['Sponsor', caso.sponsor || ''], ['Fecha de comité', caso.fecha_comite || ''],
+    ['Moneda', caso.moneda || 'COP'], ['Horizonte (años)', anios + 1], ['Primer año', ini || ''],
     ...SECCIONES.map(([k, l]) => [l, plantilla ? '' : caso[k] || ''])];
   datos.forEach(([k, v], i) => { const row = ws2.getRow(i + 1); row.getCell(1).value = k; row.getCell(1).font = { bold: true }; row.getCell(2).value = v; row.getCell(2).alignment = { wrapText: true, vertical: 'top' }; });
   // Consideraciones: una línea por renglón, como en el caso

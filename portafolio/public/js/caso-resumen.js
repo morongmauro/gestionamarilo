@@ -117,8 +117,8 @@
       + tile('inv', tInv ? m(tInv) : '—', 'Inversión', tInv ? `${inv.length} concepto${inv.length === 1 ? '' : 's'}` : 'no requiere');
     const ind = [];
     if (dos != null) ind.push(`<span><b>${m(dos)}</b>a dos años${inc ? ` → Income ${inc}` : ''}</span>`);
-    if (r0.vpn != null && tInv > 0) ind.push(`<span title="Tasa de descuento ${esc(App.num(c.tasa || 0, 2))} %"><b class="${r0.vpn >= 0 ? 'good' : 'bad'}">${m(r0.vpn)}</b>VPN al ${esc(App.num(c.tasa || 0, 1))} %</span>`);
-    if (r0.tir != null && tInv > 0) ind.push(`<span><b>${esc(App.pct(r0.tir))}</b>TIR</span>`);
+    if (App.masInd() && r0.vpn != null && tInv > 0) ind.push(`<span title="Tasa de descuento ${esc(App.num(c.tasa || 0, 2))} %"><b class="${r0.vpn >= 0 ? 'good' : 'bad'}">${m(r0.vpn)}</b>VPN al ${esc(App.num(c.tasa || 0, 1))} %</span>`);
+    if (App.masInd() && r0.tir != null && tInv > 0) ind.push(`<span><b>${esc(App.pct(r0.tir))}</b>TIR</span>`);
     if (r0.roi != null) ind.push(`<span><b>${esc(App.pct(r0.roi))}</b>retorno sobre lo gastado</span>`);
 
     // ---- barras: de dónde sale el valor y en qué se gasta ----

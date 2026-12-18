@@ -95,7 +95,7 @@
       const sinInv = !(f.totalInversion > 0);
       const pr = App.byId('projects', pid);
       return k(esc(App.moneyShort(dos, mon)), `valor a dos años${inc ? ` → Income ${inc}` : ''}`, '', 'Cifra oficial de la iniciativa: beneficios de los dos primeros años con beneficios. Es la base del Income del ICE') +
-        (!App.masInd() ? `<button class="t-lnk ind-mas" data-ind-mas title="VPN, TIR, payback y ROI: se calculan solos con el flujo del caso y la tasa de descuento">Más indicadores</button>` : sinInv ? k('—', 'VPN y TIR: aparecen al poner la inversión', '', 'Sin inversión el VPN y la TIR saldrían inflados') + '<button class="t-lnk ind-mas" data-ind-mas>Menos indicadores</button>' :
+        (!App.masInd() ? '' : sinInv ? k('—', 'VPN y TIR: aparecen al poner la inversión', '', 'Sin inversión el VPN y la TIR saldrían inflados') + '<button class="t-lnk ind-mas" data-ind-mas>Menos indicadores</button>' :
         k(esc(App.moneyShort(f.vpn, mon)), 'VPN', f.vpn == null ? '' : f.vpn >= 0 ? 'good' : 'bad', `Tasa de descuento ${App.num(c.tasa, 2) || 0} %`) +
         k(esc(App.pct(f.tir)), 'TIR', f.tir == null ? '' : f.tir * 100 >= (c.tasa || 0) ? 'good' : 'bad', f.tirMultiple ? 'El flujo cambia de signo varias veces: puede haber otra TIR' : '') +
         k(esc(pbTxt(f)), 'payback', '', 'Años para recuperar la inversión') +
@@ -109,17 +109,18 @@
       const inp = (k, f) => `<input class="pct" data-e="${k}.${f}" value="${esc(String(esc0[k][f] ?? 0))}" ${dis} inputmode="decimal">%`;
       const m = Finanzas.margen(base), tarde = Finanzas.calc(Finanzas.ajustar(base, { retraso: 1 }));
       const margenTxt = m == null ? 'Agrega beneficios para calcular el margen de seguridad.'
-        : m >= 0 ? `Los beneficios pueden caer hasta <b>${esc(App.pct(m))}</b> antes de que el VPN sea negativo.`
-        : `Los beneficios tendrían que subir <b>${esc(App.pct(-m))}</b> para que el VPN llegue a cero.`;
+        : m >= 0 ? `Los beneficios pueden caer hasta <b>${esc(App.pct(m))}</b> antes de que el caso deje de dar ganancia.`
+        : `Los beneficios tendrían que subir <b>${esc(App.pct(-m))}</b> para que el caso dé ganancia.`;
+      const MI = App.masInd();
       return `<table class="esc"><thead><tr><th></th><th>Pesimista</th><th>Base</th><th>Optimista</th></tr></thead><tbody>
         <tr><td>Beneficios</td><td>${inp('pes', 'b')}</td><td class="faint">tal cual</td><td>${inp('opt', 'b')}</td></tr>
         <tr><td>Costos</td><td>${inp('pes', 'c')}</td><td class="faint">tal cual</td><td>${inp('opt', 'c')}</td></tr>
         <tr><td>Inversión</td><td>${inp('pes', 'i')}</td><td class="faint">tal cual</td><td>${inp('opt', 'i')}</td></tr>
-        <tr class="res"><td>VPN</td>${['pes', 'base', 'opt'].map(k => `<td class="${vcls(r[k].vpn)}">${esc(App.moneyShort(r[k].vpn, mon))}</td>`).join('')}</tr>
-        <tr class="res"><td>TIR</td>${['pes', 'base', 'opt'].map(k => `<td>${esc(App.pct(r[k].tir))}</td>`).join('')}</tr>
+        ${MI ? `<tr class="res"><td>VPN</td>${['pes', 'base', 'opt'].map(k => `<td class="${vcls(r[k].vpn)}">${esc(App.moneyShort(r[k].vpn, mon))}</td>`).join('')}</tr>
+        <tr class="res"><td>TIR</td>${['pes', 'base', 'opt'].map(k => `<td>${esc(App.pct(r[k].tir))}</td>`).join('')}</tr>` : ''}
         <tr class="res"><td>Payback</td>${['pes', 'base', 'opt'].map(k => `<td>${esc(pbTxt(r[k]))}</td>`).join('')}</tr>
       </tbody></table>
-      <div class="sens-notes"><div>${margenTxt}</div>${r.base.vpn != null ? `<div>Si los beneficios llegan un año tarde, el VPN pasa de ${esc(App.moneyShort(r.base.vpn, mon))} a <b class="${vcls(tarde.vpn)}">${esc(App.moneyShort(tarde.vpn, mon))}</b>.</div>` : ''}</div>`;
+      <div class="sens-notes"><div>${margenTxt}</div>${MI && r.base.vpn != null ? `<div>Si los beneficios llegan un año tarde, el VPN pasa de ${esc(App.moneyShort(r.base.vpn, mon))} a <b class="${vcls(tarde.vpn)}">${esc(App.moneyShort(tarde.vpn, mon))}</b>.</div>` : ''}</div>`;
     };
     const refresh = rows => {
       $('#cKpi', el).innerHTML = kpiHTML(rows);
@@ -157,7 +158,7 @@
     el.innerHTML = `${App.seg('Hoja', segItems, pest, 'data-tab-c', 'cs-hjt')}
       <div class="cs-kl"><div class="kl" id="cKpi"></div>${c.origen === 'ice' ? `<span class="cs-prel-t">Caso preliminar, armado desde el ICE: las cifras son una estimación${ro ? '' : ' · <button class="t-lnk" data-c="prelim-ok">Ya tiene cifras reales</button>'}</span>` : ''}</div>
       <div class="cs-bar f3-bar">
-        <button class="fdd" data-c="param" title="Parámetros del caso: moneda ${esc(mon)}, tasa de descuento, primer año y horizonte"><span>Tasa</span><em>${App.num(c.tasa, 2) || 0} %, ${n()} años</em></button><span class="sp"></span>
+        <button class="fdd" data-c="param" title="Moneda, primer año y cuántos años mira el caso"><span>Parámetros</span><em>${esc(mon)} · desde ${esc(String(c.anio_inicio || new Date().getFullYear()))} · ${n()} años</em></button><span class="sp"></span>
         <span class="cs-herr no-print">
           ${ro ? '' : '<button class="cs-chip ic" data-c="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button class="cs-chip ic" data-c="redo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>'}
           <button class="cs-chip ic" data-c="atajos" title="Cómo usar el libro: fórmulas, filas y columnas" aria-label="Ayuda">?</button>
@@ -273,7 +274,7 @@
     function parametros(anchor) {
       const p = App.openPop(anchor, `<div class="lbl">Parámetros del caso</div><div class="cs-params">
         <label>Moneda <select class="fld" data-pp="moneda" ${dis}>${['COP', 'USD'].map(m => `<option ${m === mon ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
-        <label>Tasa de descuento (%) <input class="fld" type="number" step="0.1" data-pp="tasa" value="${esc(c.tasa ?? '')}" ${dis}></label>
+        ${App.masInd() ? `<label>Tasa de descuento (%) <input class="fld" type="number" step="0.1" data-pp="tasa" value="${esc(c.tasa ?? '')}" ${dis}></label>` : ''}
         <label>Primer año <input class="fld" type="number" data-pp="anio_inicio" value="${esc(c.anio_inicio ?? '')}" placeholder="${new Date().getFullYear()}" ${dis}></label>
         <label>Horizonte <select class="fld" data-pp="anios" ${dis}>${Array.from({ length: App.Hoja.MAXY }, (_, i) => i + 1).map(y => `<option value="${y}" ${y === n() - 1 ? 'selected' : ''}>${y + 1} años</option>`).join('')}</select></label></div>`, { width: 300 });
       p.onchange = e => { const t = e.target, k = t.dataset.pp; if (!k || ro) return; let v = t.value; if (k === 'tasa' || k === 'anio_inicio') v = v === '' ? null : Number(v); if (k === 'anios') v = Number(v);
@@ -473,7 +474,7 @@
         <div class="kl pf-kl"><span><b>${sumables.length}</b>${sumables.length === 1 ? 'caso' : 'casos'}</span><span title="Suma de los casos armados por el equipo; los preliminares (estimados desde el ICE) no cuentan"><b>${esc(m(MI ? vpnTot : dosTot))}</b>${MI ? 'VPN total' : 'a dos años'}, sin preliminares${nUSD ? `, ${nUSD} en USD aparte` : ''}</span><span><b>${esc(m(capT))}</b>captado ${Y} de ${esc(m(proyT))}</span></div>
       <div class="pf-bar"><label class="search"><span>⌕</span><input id="cnq" placeholder="Buscar caso o iniciativa…" value="${esc(CF.q)}"></label>
         ${sel('fase')}${sel('cat')}
-        <div class="seg"><button class="on" data-vista-cn="casos">Casos</button><button data-vista-cn="cobertura" title="Qué iniciativas tienen caso, cuáles no y a cuáles les aplica">Cobertura</button></div><span class="sp"></span><button class="pf-tg ${App.masInd() ? 'on' : ''}" data-ind-mas title="VPN, TIR y payback: se calculan solos con el flujo de cada caso">${App.masInd() ? 'Menos indicadores' : 'Más indicadores'}</button><div class="seg"><button data-modo="cap" class="${cap ? 'on' : ''}" aria-pressed="${cap}">Captado vs. proyectado</button><button data-modo="proy" class="${cap ? '' : 'on'}" aria-pressed="${!cap}">Proyectado</button></div></div>
+        <div class="seg"><button class="on" data-vista-cn="casos">Casos</button><button data-vista-cn="cobertura" title="Qué iniciativas tienen caso, cuáles no y a cuáles les aplica">Cobertura</button></div><span class="sp"></span>${App.masInd() ? '<button class="pf-tg on" data-ind-mas title="Ocultar VPN, TIR y payback">Menos indicadores</button>' : ''}<div class="seg"><button data-modo="cap" class="${cap ? 'on' : ''}" aria-pressed="${cap}">Captado vs. proyectado</button><button data-modo="proy" class="${cap ? '' : 'on'}" aria-pressed="${!cap}">Proyectado</button></div></div>
       <section class="t-card pf-tbl-card"><div class="pf-wrap"><table class="pf-tbl cn-tbl">
         <thead><tr><th>Iniciativa <small>fase</small></th><th class="n">Inversión</th>${MI ? '<th class="n">VPN</th><th class="n">TIR</th><th class="n">Payback</th>' : ''}
           <th>${cap ? `Captado ${Y} <small>real / proyectado, ┃ esperado a hoy</small>` : `Beneficio ${Y} <small>proyectado, total del caso</small>`}</th><th class="cn-sup">Supuesto clave</th><th>Actualizado</th><th></th></tr></thead>
