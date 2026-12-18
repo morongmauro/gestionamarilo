@@ -219,6 +219,12 @@
       const secs = (App.S.sections || []).filter(x => x.project_id === abierta.id).sort((a, b) => (a.position || 0) - (b.position || 0));
       const acts = App.actsOf(abierta.id).slice().sort((a, b) => (a.position || 0) - (b.position || 0));
       if (det.sec !== 'caso' && (secs.length || acts.length)) L.push('## Cronograma (con ids para cambiarlo)\nEtapas: ' + secs.map(x => `${x.id}=${x.name}`).join(' | ') + '\nActividades (id | etapa | nombre | inicio | fin | avance | responsable):\n' + acts.map(a => [a.id, a.section_id || '', a.name || '', a.inicio || '', a.fin || '', (a.avance || 0) + '%', a.responsable || ''].join(' | ')).join('\n'));
+      // Riesgos con su id (para editarlos) y la captura registrada por mes y categoría
+      const rk = App.Riesgos ? App.Riesgos.lista(abierta) : [];
+      L.push('## Riesgos (id | título | categoría | estado | probabilidad×impacto | área | vínculo)\n' + (rk.length ? rk.map(r => [r.id, r.titulo || '', r.categoria || '', r.estado || 'Abierto', `${r.p || 0}×${r.i || 0}`, r.area || '', r.vinculo || 'general'].join(' | ')).join('\n') : 'sin riesgos'));
+      if (caso) { const cats = [...new Set((caso.flujos || []).filter(x => x.tipo === 'beneficio').map(x => App.catOf ? App.catOf(x) : x.categoria).filter(Boolean))];
+        L.push(`## Captura de valor: categorías del caso: ${cats.join(', ') || 'ahorro'}. Registrado (mes | categoría | valor): ` + ((caso.captado || []).slice().sort((a, b) => String(a.mes).localeCompare(b.mes)).map(x => `${x.mes} | ${x.categoria} | ${x.valor}`).join('; ') || 'nada')); }
+      L.push('Hojas del libro del caso (para [[ver:id/caso/h:…]]): Resumen' + (caso && caso.libro && Array.isArray(caso.libro.hojas) ? ', ' + caso.libro.hojas.map(h => h.nombre).join(', ') : ''));
     } else L.push('Consulta sobre todo el portafolio: aquí no están los ids de las actividades ni el libro de ningún caso. Para cambiar un cronograma o un caso, ofrezca abrir su página o hacerlo desde aquí.');
     return L.join('\n\n').slice(0, 340000);
   }
@@ -241,17 +247,22 @@
     .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status); return j; });
   const nomP = id => { const p = App.byId('projects', id); return p ? App.projectName(p) : 'iniciativa desconocida'; };
   const CAMPOS_ACT = ['name', 'inicio', 'fin', 'avance', 'responsable', 'section_id', 'hito', 'entregable', 'notas'];
+  const copia = x => x == null ? x : JSON.parse(JSON.stringify(x));
+  const CAMPOS_RK = ['titulo', 'categoria', 'vinculo', 'area', 'respuesta', 'estado', 'p', 'i'];
+  // Aplica los cambios elegidos. Antes guarda cómo estaba todo (prop.undo) para que «Deshacer» lo devuelva tal cual.
   async function aplicarCambios(prop) {
     const sel = prop.cambios.map((c, k) => ({ c, k })).filter(x => prop.sel[x.k] !== false);
-    const libros = new Map(), plan = new Map(), props = new Map(), res = prop.res = {};
+    const libros = new Map(), plan = new Map(), props = new Map(), riesgos = new Map(), capt = new Map(), res = prop.res = {};
+    const U = { casos: {}, plan: {}, props: {}, riesgos: {} };
     const fallo = (k, e) => { res[k] = e.message || String(e); };
+    const snapCaso = (caso, campo) => { const u = U.casos[caso.id] || (U.casos[caso.id] = {}); if (!(campo in u)) u[campo] = copia(caso[campo] == null ? null : caso[campo]); };
     for (const { c, k } of sel) {
       try {
         const p = App.byId('projects', c.project_id); if (!p) throw new Error('No encontré la iniciativa');
         if (c.tipo === 'celda' || c.tipo === 'insertar_fila' || c.tipo === 'borrar_fila') {
           const caso = App.caseOf(p.id); if (!caso) throw new Error('La iniciativa no tiene caso de negocio');
           let G = libros.get(caso.id);
-          if (!G) { G = { caso, lb: JSON.parse(JSON.stringify(caso.libro && Array.isArray(caso.libro.hojas) && caso.libro.hojas.length ? caso.libro : App.LibroUI.desdeFlujos(caso))), ks: [] }; libros.set(caso.id, G); }
+          if (!G) { snapCaso(caso, 'libro'); snapCaso(caso, 'flujos'); G = { caso, lb: copia(caso.libro && Array.isArray(caso.libro.hojas) && caso.libro.hojas.length ? caso.libro : App.LibroUI.desdeFlujos(caso)), ks: [] }; libros.set(caso.id, G); }
           const h = G.lb.hojas.findIndex(x => App.Libro.norm(x.nombre) === App.Libro.norm(c.hoja || '')); if (h < 0) throw new Error(`No existe la hoja «${c.hoja}»`);
           const F = G.lb.hojas[h].filas;
           if (c.tipo === 'celda') {
@@ -276,46 +287,93 @@
           const d = {}; Object.entries(c.campos || {}).forEach(([x, v]) => { if (CAMPOS_ACT.includes(x)) d[x] = v; });
           if (d.avance != null) d.avance = Math.max(0, Math.min(100, Math.round(Number(d.avance) || 0)));
           let lst = plan.get(p.id); if (!lst) { lst = { up: [], ks: [] }; plan.set(p.id, lst); }
+          const up = U.plan[p.id] || (U.plan[p.id] = { up: [], rem: [] });
           if (c.tipo === 'actividad_editar') {
             const a = App.byId('activities', c.activity_id); if (!a || a.project_id !== p.id) throw new Error('Esa actividad no es de esta iniciativa');
+            if (!up.up.some(x => x.id === a.id)) { const o = { id: a.id }; Object.keys(d).forEach(x => { o[x] = a[x] === undefined ? null : copia(a[x]); }); up.up.push(o); }
+            else { const o = up.up.find(x => x.id === a.id); Object.keys(d).forEach(x => { if (!(x in o)) o[x] = a[x] === undefined ? null : copia(a[x]); }); }
             lst.up.push({ id: a.id, ...d });
           } else {
             const secs = (App.S.sections || []).filter(x => x.project_id === p.id).sort((a, b) => (a.position || 0) - (b.position || 0));
             if (!d.section_id) { if (!secs.length) throw new Error('El cronograma no tiene etapas: cree una primero'); d.section_id = secs[secs.length - 1].id; }
             if (!d.name) throw new Error('Falta el nombre de la actividad');
             const pos = App.actsOf(p.id).reduce((mx, a) => Math.max(mx, a.position || 0), 0) + 1 + lst.up.length;
-            lst.up.push({ id: App.uid(), position: pos, ...d });
+            const nid = App.uid(); lst.up.push({ id: nid, position: pos, ...d }); up.rem.push(nid);
           }
           lst.ks.push(k);
         } else if (c.tipo === 'iniciativa_campo') {
+          let o = props.get(p.id); if (!o) { o = { props: {}, top: {}, ks: [] }; props.set(p.id, o); }
+          const u = U.props[p.id] || (U.props[p.id] = { props: {}, top: {} });
+          if (c.columna === 'frase') { if (!('frase' in u.top)) u.top.frase = p.frase || ''; o.top.frase = String(c.valor || '').slice(0, 500); o.ks.push(k); continue; }
           const col = App.S.columns.find(x => x.id === c.columna); if (!col) throw new Error('No existe la columna ' + c.columna);
           let v = c.valor;
           if (col.type === 'number') v = v === '' || v == null ? null : App.parseNum(String(v));
           else if (col.type === 'multi' || col.type === 'people') v = Array.isArray(v) ? v : String(v || '').split(',').map(x => x.trim()).filter(Boolean);
           else if (col.type === 'check') v = v === true || /^(s[ií]|true|1|x)$/i.test(String(v));
           else v = v == null ? '' : String(v);
-          let o = props.get(p.id); if (!o) { o = { props: {}, ks: [] }; props.set(p.id, o); }
+          if (!(col.id in u.props)) { const a = (p.props || {})[col.id]; u.props[col.id] = a === undefined ? null : copia(a); }
           o.props[col.id] = v; o.ks.push(k);
+        } else if (c.tipo === 'riesgo_crear' || c.tipo === 'riesgo_editar') {
+          let o = riesgos.get(p.id); if (!o) { if (!U.riesgos[p.id]) U.riesgos[p.id] = copia(p.riesgos || []); o = { l: copia(App.Riesgos ? App.Riesgos.lista(p) : p.riesgos || []), ks: [] }; riesgos.set(p.id, o); }
+          const d = {}; Object.entries(c.campos || {}).forEach(([x, v]) => { if (CAMPOS_RK.includes(x)) d[x] = v; });
+          ['p', 'i'].forEach(x => { if (d[x] != null) d[x] = Math.max(1, Math.min(5, Math.round(Number(d[x]) || 1))); });
+          ['titulo', 'area', 'respuesta', 'vinculo', 'categoria', 'estado'].forEach(x => { if (d[x] != null) d[x] = String(d[x]).slice(0, x === 'respuesta' ? 2000 : 300); });
+          if (d.estado && !['Abierto', 'Mitigado', 'Cerrado'].includes(d.estado)) delete d.estado;
+          if (c.tipo === 'riesgo_crear') { if (!d.titulo) throw new Error('Falta el título del riesgo');
+            o.l.push({ id: App.uid(), titulo: d.titulo, categoria: d.categoria || 'ejecucion', p: d.p || 0, i: d.i || 0, rp: 0, ri: 0, respuesta: d.respuesta || '', acciones: [], estado: 'Abierto', creado: App.d.today(), area: d.area || '', vinculo: d.vinculo || 'general' }); }
+          else { const r = o.l.find(x => x.id === c.riesgo_id); if (!r) throw new Error('No encontré ese riesgo'); Object.assign(r, d); }
+          o.ks.push(k);
+        } else if (c.tipo === 'captura_mes') {
+          const caso = App.caseOf(p.id); if (!caso) throw new Error('La iniciativa no tiene caso de negocio');
+          const ym = String(c.mes || ''); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error('Mes inválido: ' + ym);
+          if (ym > App.d.today().slice(0, 7)) throw new Error('Ese mes aún no llega');
+          const cat = String(c.categoria || '').trim(); if (!cat) throw new Error('Falta la categoría');
+          const v = Number(c.valor); if (!isFinite(v) || v < 0) throw new Error('Valor inválido');
+          let o = capt.get(caso.id); if (!o) { snapCaso(caso, 'captado'); o = { caso, l: copia(caso.captado || []), ks: [] }; capt.set(caso.id, o); }
+          o.l = o.l.filter(x => !(x.mes === ym && x.categoria === cat)); if (v > 0) o.l.push({ mes: ym, categoria: cat, valor: v });
+          o.ks.push(k);
         } else throw new Error('Tipo de cambio desconocido');
       } catch (e) { fallo(k, e); }
     }
     const lote = async (ks, fn) => { const vivos = ks.filter(k => res[k] == null); if (!vivos.length) return; try { await fn(); vivos.forEach(k => { res[k] = 'ok'; }); } catch (e) { vivos.forEach(k => fallo(k, e)); } };
     for (const [id, G] of libros) await lote(G.ks, () => apiAg('PATCH', '/api/cases/' + id, { libro: G.lb, flujos: App.Libro.flujos(G.lb) }));
+    for (const [id, o] of capt) await lote(o.ks, () => apiAg('PATCH', '/api/cases/' + id, { captado: o.l }));
     for (const [pid, x] of plan) await lote(x.ks, () => apiAg('POST', '/api/plan/' + pid, { activities: { upsert: x.up } }));
-    for (const [pid, x] of props) await lote(x.ks, () => apiAg('PATCH', '/api/projects/' + pid, { props: x.props }));
+    for (const [pid, x] of props) await lote(x.ks, () => apiAg('PATCH', '/api/projects/' + pid, Object.assign({}, x.top, Object.keys(x.props).length ? { props: x.props } : {})));
+    for (const [pid, x] of riesgos) await lote(x.ks, () => apiAg('PATCH', '/api/projects/' + pid, { riesgos: x.l }));
     prop.estado = 'aplicado';
+    const n = Object.values(res).filter(v => v === 'ok').length;
+    if (n) prop.undo = U;
+    // Queda como novedad en cada iniciativa tocada, para que el equipo sepa qué cambió y quién lo pidió
+    if (n && App.Novedades) { const pids = [...new Set(sel.filter(x => res[x.k] === 'ok').map(x => x.c.project_id))];
+      for (const pid of pids) { const nk = sel.filter(x => res[x.k] === 'ok' && x.c.project_id === pid).length;
+        try { await App.Novedades.crear(pid, `Cambios con el agente (${nk}): ${prop.resumen || 'ajustes propuestos y aplicados desde «Pregúntele al portafolio»'}`.slice(0, 1900), 'avance'); } catch (e) {} } }
     try { await App.reload(); } catch (e) {}
-    return Object.values(res).filter(v => v === 'ok').length;
+    return n;
+  }
+  // Devuelve todo a como estaba antes de «Aplicar»
+  async function deshacerCambios(prop) {
+    const U = prop.undo; if (!U) return false;
+    const err = [];
+    const t = async fn => { try { await fn(); } catch (e) { err.push(e.message || String(e)); } };
+    for (const [id, u] of Object.entries(U.casos)) await t(() => apiAg('PATCH', '/api/cases/' + id, u));
+    for (const [pid, u] of Object.entries(U.plan)) await t(() => apiAg('POST', '/api/plan/' + pid, { activities: { upsert: u.up, remove: u.rem } }));
+    for (const [pid, u] of Object.entries(U.props)) await t(() => apiAg('PATCH', '/api/projects/' + pid, Object.assign({}, u.top, Object.keys(u.props).length ? { props: u.props } : {})));
+    for (const [pid, l] of Object.entries(U.riesgos)) await t(() => apiAg('PATCH', '/api/projects/' + pid, { riesgos: l }));
+    try { await App.reload(); } catch (e) {}
+    if (err.length) throw new Error(err[0]);
+    prop.estado = 'deshecho'; delete prop.undo; return true;
   }
   function propHTML(x, i) {
     const pr = x.prop; if (!pr) return '';
     const n = pr.cambios.length, nSel = pr.cambios.filter((c, k) => pr.sel[k] !== false).length, ok = pr.res ? Object.values(pr.res).filter(v => v === 'ok').length : 0;
-    const TIPO = { celda: 'Caso', insertar_fila: 'Caso', borrar_fila: 'Caso', actividad_editar: 'Cronograma', actividad_crear: 'Cronograma', iniciativa_campo: 'Portafolio' };
-    return `<div class="ag-prop"><div class="ag-pt"><b>${n} cambio${n === 1 ? '' : 's'} propuesto${n === 1 ? '' : 's'}</b>${pr.resumen ? `<span>${esc(pr.resumen)}</span>` : ''}</div><ul>${pr.cambios.map((c, k) => {
+    const TIPO = { celda: 'Caso', insertar_fila: 'Caso', borrar_fila: 'Caso', actividad_editar: 'Cronograma', actividad_crear: 'Cronograma', iniciativa_campo: 'Ficha', riesgo_crear: 'Riesgos', riesgo_editar: 'Riesgos', captura_mes: 'Captura' };
+    return `<div class="ag-prop"><div class="ag-pt"><b>Propuesta de cambio${n === 1 ? '' : 's'} · ${n}</b>${pr.resumen ? `<span>${esc(pr.resumen)}</span>` : ''}</div><ul>${pr.cambios.map((c, k) => {
       const r = pr.res && pr.res[k];
       return `<li class="${r === 'ok' ? 'ok' : r ? 'mal' : ''}"><label><input type="checkbox" data-pk="${i}:${k}" ${pr.sel[k] !== false ? 'checked' : ''} ${pr.estado !== 'pendiente' ? 'disabled' : ''}><span><em>${TIPO[c.tipo] || ''} · ${esc(nomP(c.project_id))}</em>${esc(c.descripcion || '')}${r && r !== 'ok' ? `<small>No se aplicó: ${esc(r)}</small>` : ''}</span></label></li>`; }).join('')}</ul>
-      ${pr.estado === 'pendiente' ? `<div class="ag-pb"><button class="btn primary sm" data-ap="${i}" ${nSel ? '' : 'disabled'}>Aplicar ${nSel === n ? (n === 1 ? 'el cambio' : 'todo') : nSel + ' de ' + n}</button><button class="btn sm" data-dp="${i}">Descartar</button></div>`
-        : pr.estado === 'aplicando' ? '<div class="ag-pe">Aplicando…</div>' : `<div class="ag-pe">${pr.estado === 'aplicado' ? `✓ Aplicado${ok === nSel ? '' : `: ${ok} de ${nSel}`}. Queda en el Historial como cambio suyo con el agente; Ctrl+Z en la hoja o el cronograma lo deshace.` : 'Descartado: no se cambió nada.'}</div>`}</div>`;
+      ${pr.estado === 'pendiente' ? `<p class="ag-pv">Lo que está a la vista en la página y cambiaría se ve rayado en amarillo.</p><div class="ag-pb"><button class="btn primary sm" data-ap="${i}" ${nSel ? '' : 'disabled'}>Aplicar ${nSel === n ? (n === 1 ? 'el cambio' : 'todo') : nSel + ' de ' + n}</button><button class="btn sm" data-dp="${i}">Descartar</button></div>`
+        : pr.estado === 'aplicando' ? '<div class="ag-pe">Aplicando…</div>' : pr.estado === 'deshaciendo' ? '<div class="ag-pe">Deshaciendo…</div>'
+        : `<div class="ag-pe">${pr.estado === 'aplicado' ? `✓ Aplicado${ok === nSel ? '' : `: ${ok} de ${nSel}`}. Quedó como novedad de la iniciativa.${pr.undo ? ` <button class="btn sm" data-ag-undo="${i}">Deshacer</button>` : ''}` : pr.estado === 'deshecho' ? 'Deshecho: todo volvió a como estaba.' : 'Descartado: no se cambió nada.'}</div>`}</div>`;
   }
 
   // Texto de la respuesta: negritas, listas y nombres de iniciativa que se abren
@@ -329,8 +387,64 @@
     };
     setTimeout(paso, 200);
   }
+  /* ---------- Llevar a la respuesta: abrir la página y señalar el dato ---------- */
+  const llevarOn = () => App.store.get('ag.llevar', true) !== false;
+  function quitarMarcas(cls = 'ag-marca') { document.querySelectorAll('.' + cls).forEach(x => x.classList.remove(cls)); }
+  // Espera a que la página pinte lo que se busca (hasta ~4 s) y lo señala
+  function esperar(buscar, hecho) { let n = 0; const paso = () => { const r = buscar(); if (r && (!Array.isArray(r) || r.length)) return hecho(Array.isArray(r) ? r : [r]); if (n++ < 28) setTimeout(paso, 150); }; setTimeout(paso, 120); }
+  function marcar(els) { quitarMarcas(); els.forEach(x => x.classList.add('ag-marca')); els[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); pintarNav(); }
+  // DESTINO → { hash, buscar, antes }
+  function destino(d) {
+    d = String(d || '').trim();
+    if (d === 'tablero') return { hash: '#/tablero' };
+    let m = /^portafolio:(.+)$/.exec(d);
+    if (m) { const ids = m[1].split(',').map(x => x.trim()).filter(x => App.byId('projects', x)).slice(0, 12); return { hash: '#/proyectos', buscar: () => ids.map(id => document.querySelector(`tr[data-pid="${CSS.escape(id)}"]`)).filter(Boolean) }; }
+    m = /^([A-Za-z0-9_-]{6,64})\/(cronograma|caso|riesgos|valor|info)(?:\/([ahr]):(.+))?$/.exec(d);
+    if (!m || !App.byId('projects', m[1])) return null;
+    const [, id, tab, k, ref] = m, hash = `#/proyectos/${id}/${tab === 'valor' ? 'valor/captura' : tab}`;
+    if (k === 'a') return { hash, buscar: () => document.querySelector(`tr[data-a^="${CSS.escape(ref.slice(0, 8))}"]`) };
+    if (k === 'r') return { hash, buscar: () => document.querySelector(`[data-rk-abrir="${CSS.escape(ref)}"]`) };
+    if (k === 'h') { const nh = App.Libro ? App.Libro.norm(ref) : ref.toLowerCase();
+      return { hash, buscar: () => { const b = [...document.querySelectorAll('[data-tab-c]')].find(x => (App.Libro ? App.Libro.norm(x.textContent.trim()) : x.textContent.trim().toLowerCase()) === nh); if (b && !b.classList.contains('on')) { b.click(); return null; } return b; } }; }
+    return { hash };
+  }
+  const mismoLugar = h => { const a = location.hash.split('?')[0].replace(/\/$/, ''), b = h.replace(/\/$/, ''); return a === b || (/\/cronograma$/.test(b) && a === b.replace(/\/cronograma$/, '')) || (/\/valor\/captura$/.test(b) && a === b.replace(/\/captura$/, '')); };
+  function llevar(i) {
+    const x = hist[i]; if (!x || !x.ver) return;
+    const D = destino(x.ver.d); if (!D) return;
+    const aqui = mismoLugar(D.hash);
+    x.nav = { aqui, volver: aqui ? null : location.hash || '#/tablero', t: x.ver.t };
+    if (!aqui) App.go(D.hash);
+    if (D.buscar) esperar(D.buscar, marcar);
+    guardar(); pintar(true);
+  }
+  function navHTML(x, i) {
+    if (!x.ver || x.err) return '';
+    if (!x.nav) return `<div class="ag-nav"><button class="ag-ir" data-ag-llevar-i="${i}">Ver en la página: ${esc(x.ver.t)}</button></div>`;
+    const marca = !!document.querySelector('.ag-marca');
+    return `<div class="ag-nav">${x.nav.aqui ? 'Le señalé en esta página' : 'Le abrí'} <b>${esc(x.nav.t)}</b>${x.nav.volver ? ` · <button class="t-lnk" data-ag-volver="${i}">‹ Volver a donde estaba</button>` : ''}${marca ? ' · <button class="t-lnk" data-ag-quitar>Quitar resaltado</button>' : ''}</div>`;
+  }
+  function pintarNav() { if (win) pintar(true); }
+  // Vista previa en la página de lo que cambiaría una propuesta pendiente (rayado amarillo)
+  let prevT = 0;
+  function previsualizar() {
+    clearTimeout(prevT); prevT = setTimeout(() => {
+      quitarMarcas('ag-prev');
+      const x = hist.slice().reverse().find(h => h.prop && h.prop.estado === 'pendiente'); if (!x || !win) return;
+      x.prop.cambios.forEach((c, k) => { if (x.prop.sel[k] === false) return; let q = [];
+        if (c.tipo === 'actividad_editar' && c.activity_id) q = [`tr[data-a^="${CSS.escape(String(c.activity_id).slice(0, 8))}"]`];
+        else if (c.tipo === 'riesgo_editar' && c.riesgo_id) q = [`[data-rk-abrir="${CSS.escape(c.riesgo_id)}"]`];
+        else if (c.tipo === 'iniciativa_campo' && c.columna) q = [`[data-ig-col="${CSS.escape(c.columna)}"]`, `td[data-id="${CSS.escape(c.project_id || '')}"][data-col="${CSS.escape(c.columna)}"]`, c.columna === 'frase' ? '[data-h=frase]' : ''];
+        else if (c.tipo === 'captura_mes' && c.mes) q = [`.vl-cm[data-mes="${CSS.escape(c.mes)}"]`];
+        q.filter(Boolean).forEach(sel => document.querySelectorAll(sel).forEach(el => el.classList.add('ag-prev')));
+      });
+    }, 250);
+  }
+  let obs = null;
+  function vigilar(on) { if (obs) { obs.disconnect(); obs = null; } if (!on) return quitarMarcas('ag-prev'); const m = document.getElementById('main'); if (!m) return; obs = new MutationObserver(() => { if (hist.some(h => h.prop && h.prop.estado === 'pendiente')) previsualizar(); }); obs.observe(m, { childList: true, subtree: true }); }
+
   function formato(t) {
-    let h = esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    let h = esc(String(t || '').replace(/\n?\[\[ver:[^\]\n]*\]\]?/g, '').replace(/\n?\[\[ver:[^\n]*$/, '')).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
       .replace(/\[\[([A-Za-z0-9_-]{6,64})\/(cronograma|caso|riesgos|valor|info)(?:\/a:([A-Za-z0-9_-]{4,64}))?\|([^\]\n]{1,200})\]\]/g, (_, id, tab, act, n) => App.byId('projects', id)
         ? `<a class="ag-ini ag-src" href="#/proyectos/${id}/${tab === 'valor' ? 'valor/captura' : tab}"${act ? ` data-foco="${act}"` : ''} title="Abrir de dónde sale el dato">${n}</a>` : n)
       .replace(/\[\[aqui:([A-Za-z0-9_-]{6,64})\|([^\]\n]{1,160})\]\]/g, (_, id, n) => App.byId('projects', id) ? `<button class="ag-ir" data-ag-aqui="${id}">${n}</button>` : n)
@@ -361,13 +475,14 @@
     return `<span class="ag-alc-t">Consulta sobre <b>todo el portafolio</b></span>${a.enPag ? '<button class="t-lnk" data-ag-alc="pagina" title="Preguntar solo sobre la iniciativa abierta">Solo esta página</button>' : ''}`;
   }
   function pintarAlc() { const x = win && win.querySelector('.ag-alc'); if (x) x.innerHTML = alcHTML(); }
-  function pintar() {
+  function pintar(sinBajar) {
     pintarAlc();
     if (!win) return;
-    const b = win.querySelector('.ag-b');
-    b.innerHTML = hist.length ? hist.map(x => x.rol === 'usuario' ? `<div class="ag-q">${esc(x.texto)}</div>` : `<div class="ag-r ${x.err ? 'err' : ''}">${formato(x.texto) || (x.prop ? '' : '<span class="ag-pen"><canvas class="ag-mente mini" aria-hidden="true"></canvas><span>${esc(leyendo())}</span></span>')}</div>${propHTML(x, hist.indexOf(x))}`).join('')
+    const b = win.querySelector('.ag-b'), top = b.scrollTop;
+    b.innerHTML = hist.length ? hist.map(x => x.rol === 'usuario' ? `<div class="ag-q">${esc(x.texto)}</div>` : `<div class="ag-r ${x.err ? 'err' : ''}">${formato(x.texto) || (x.prop ? '' : '<span class="ag-pen"><canvas class="ag-mente mini" aria-hidden="true"></canvas><span>${esc(leyendo())}</span></span>')}</div>${propHTML(x, hist.indexOf(x))}${navHTML(x, hist.indexOf(x))}`).join('')
       : `<div class="ag-hola"><canvas class="ag-mente" aria-hidden="true"></canvas><b>Pregúntele al portafolio</b><p>${App.S.agenteActivo ? 'Consulto el portafolio y propongo cambios en los casos de negocio, los cronogramas y el Portafolio. Nada cambia hasta que usted lo aplique.' : 'Estoy en desarrollo y pronto estaré listo. Podré consultar el portafolio y proponer cambios en los casos de negocio, los cronogramas y el Portafolio.'}</p><div class="ag-sug">${SUG().map(s => `<button data-ag-sug>${esc(s)}</button>`).join('')}</div></div>`;
-    b.scrollTop = b.scrollHeight;
+    b.scrollTop = sinBajar ? top : b.scrollHeight;
+    previsualizar();
     Mente.andar();
     win.querySelector('[data-ag-nueva]').hidden = !hist.length;
   }
@@ -384,9 +499,13 @@
       r.texto += dec.decode();
       const iP = r.texto.indexOf('\u0000PROPUESTA');
       if (iP >= 0) { try { const pr = JSON.parse(r.texto.slice(iP + 10)); if (pr && Array.isArray(pr.cambios) && pr.cambios.length) r.prop = { resumen: pr.resumen || '', cambios: pr.cambios.slice(0, 60), sel: pr.cambios.map(() => true), estado: 'pendiente' }; } catch (e) {} r.texto = r.texto.slice(0, iP).trim(); }
+      const mv = /\[\[ver:([^|\]\n]{2,400})\|([^\]\n]{1,160})\]\]/.exec(r.texto);
+      if (mv) r.ver = { d: mv[1].trim(), t: mv[2].trim() };
+      r.texto = r.texto.replace(/\n?\[\[ver:[^\]\n]*\]\]/g, '').trim();
       if (!r.texto.trim() && !r.prop) throw new Error('El agente no devolvió respuesta. Intente de nuevo.');
     } catch (e) { r.texto = e.message; r.err = true; }
     ocupado = false; win.classList.remove('ocupado'); Mente.modo('espera'); guardar(); pintar();
+    if (r.ver && !r.err && llevarOn() && window.innerWidth >= 760) llevar(hist.indexOf(r));
     const ta = win.querySelector('textarea'); if (ta) ta.focus();
   }
   function abrir() {
@@ -397,9 +516,11 @@
       <div class="ag-b" aria-live="polite"></div>
       <div class="ag-alc"></div>
       <form class="ag-f"><textarea rows="1" maxlength="2000" placeholder="Escriba su pregunta…" aria-label="Pregunta"></textarea><button class="btn primary sm" type="submit" aria-label="Enviar">Enviar</button></form>
-      <div class="ag-nota">Las cifras son aproximadas. Los cambios solo se hacen cuando usted los aplica.</div>`;
+      <div class="ag-nota"><label class="ag-llevar" title="Al responder, abre la página donde está el dato y lo señala"><input type="checkbox" data-ag-llevar ${llevarOn() ? 'checked' : ''}> Llevarme a la respuesta</label><span>Los cambios solo se hacen cuando usted los aplica.</span></div>`;
     document.getElementById('app').appendChild(win);
     document.getElementById('agBtn').classList.add('on');
+    document.body.classList.add('ag-dock'); vigilar(true);
+    win.onchange = e => { const t = e.target.closest('[data-ag-llevar]'); if (t) App.store.set('ag.llevar', !!t.checked); };
     const ta = win.querySelector('textarea');
     ta.oninput = () => { Mente.excitar(); ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; };
     ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); win.querySelector('form').requestSubmit(); } if (e.key === 'Escape') cerrar(); };
@@ -414,6 +535,11 @@
       const aq = e.target.closest('[data-ag-aqui]'); if (aq) { fijo = { pid: aq.dataset.agAqui }; pintar(); const q = ult(); if (q) preguntar(q); return; }
       const td = e.target.closest('[data-ag-todo]'); if (td) { fijo = 'todo'; pintar(); const q = ult(); if (q) preguntar(q); return; }
       const pk = e.target.closest('[data-pk]'); if (pk) { const [i, k] = pk.dataset.pk.split(':').map(Number); const pr = hist[i] && hist[i].prop; if (pr && pr.estado === 'pendiente') { pr.sel[k] = pk.checked; guardar(); pintar(); } return; }
+      const li = e.target.closest('[data-ag-llevar-i]'); if (li) { if (window.innerWidth < 760) cerrar(); return llevar(+li.dataset.agLlevarI); }
+      const vv = e.target.closest('[data-ag-volver]'); if (vv) { const x = hist[+vv.dataset.agVolver]; if (x && x.nav && x.nav.volver) { App.go(x.nav.volver); quitarMarcas(); x.nav.volver = null; guardar(); pintar(true); } return; }
+      if (e.target.closest('[data-ag-quitar]')) { quitarMarcas(); return pintar(true); }
+      const un = e.target.closest('[data-ag-undo]'); if (un) { const pr = hist[+un.dataset.agUndo].prop; if (!pr || !pr.undo) return; pr.estado = 'deshaciendo'; pintar(true);
+        return deshacerCambios(pr).then(() => { App.toast('Cambios deshechos'); }, err => { pr.estado = 'aplicado'; App.toast('No se pudo deshacer: ' + err.message, true); }).then(() => { guardar(); pintar(true); App.render(); }); }
       const dp = e.target.closest('[data-dp]'); if (dp) { const pr = hist[+dp.dataset.dp].prop; pr.estado = 'descartado'; guardar(); return pintar(); }
       const ap = e.target.closest('[data-ap]'); if (ap) { const pr = hist[+ap.dataset.ap].prop; if (pr.estado !== 'pendiente') return; pr.estado = 'aplicando'; pintar();
         return aplicarCambios(pr).then(n => { guardar(); pintar(); App.toast(n ? `Aplicado${n === 1 ? '' : 's'} ${n} cambio${n === 1 ? '' : 's'}` : 'No se pudo aplicar ningún cambio', !n); if (n) App.render(); }); }
@@ -422,7 +548,7 @@
     };
     pintar(); ta.focus();
   }
-  function cerrar() { if (!win) return; Mente.parar(); win.remove(); win = null; const b = document.getElementById('agBtn'); if (b) { b.classList.remove('on'); b.focus(); } }
+  function cerrar() { if (!win) return; Mente.parar(); win.remove(); win = null; document.body.classList.remove('ag-dock'); vigilar(false); quitarMarcas(); const b = document.getElementById('agBtn'); if (b) { b.classList.remove('on'); b.focus(); } }
 
   // Ícono: el cuadro de Amarilo hecho de puntos (una escuadra amarilla, otra clara) que titilan
   function icono() {

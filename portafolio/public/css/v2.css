@@ -1285,3 +1285,25 @@ table.lst td a[data-hq]{white-space:nowrap}
 .ig-viejas .props{margin-top:8px}
 @media (max-width:900px){.ig{grid-template-columns:1fr;gap:8px}.ig-kp{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:18px;position:static;grid-row:1;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ig-kp details{grid-column:1/-1}}
 @media (max-width:600px){.ig-fr{grid-template-columns:1fr;gap:4px 0}.ig-k{margin-top:8px}.ig-kp{grid-template-columns:1fr}.ig-kp b{font-size:20px}}
+/* Agente: el chat queda fijo a la derecha y la página sigue a la vista */
+@media (min-width:1280px){
+  body.ag-dock .ag-win{top:14px;bottom:88px;right:16px;height:auto;width:400px;border-radius:18px}
+  body.ag-dock #main{margin-right:416px}
+}
+.ag-nota{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ag-nota span{margin-left:auto}
+.ag-llevar{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;color:var(--ink)}
+.ag-llevar input{margin:0;accent-color:#160B29}
+.ag-nav{margin:2px 0 12px;font-size:12px;color:var(--muted);line-height:1.6}
+.ag-nav b{color:var(--ink)}
+.ag-nav .t-lnk{font-size:12px}
+/* Lo que el agente señala en la página */
+.ag-marca{outline:2px solid #FFC900!important;outline-offset:2px;border-radius:6px;background:rgba(255,201,0,.14)!important;scroll-margin:120px}
+tr.ag-marca{outline-offset:-2px}
+tr.ag-marca>td{background:rgba(255,201,0,.16)!important}
+/* Vista previa de una propuesta pendiente: rayado amarillo */
+.ag-prev{background-image:repeating-linear-gradient(135deg,rgba(255,201,0,.30) 0 6px,rgba(255,201,0,.08) 6px 12px)!important;outline:1px dashed #C9A000;outline-offset:1px}
+tr.ag-prev>td{background-image:repeating-linear-gradient(135deg,rgba(255,201,0,.30) 0 6px,rgba(255,201,0,.08) 6px 12px)!important}
+[data-theme=dark] .ag-marca{background:rgba(255,201,0,.12)!important}
+.ag-pv{font-size:11.5px;color:var(--muted);margin:6px 0 8px}
+[data-theme=dark] .ig-t.r{background:#FFC900;border-color:#FFC900;color:#160B29}[data-theme=dark] .ig-t.r small{color:#160B29}
