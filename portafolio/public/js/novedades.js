@@ -41,7 +41,7 @@
   function rapidaHTML(pid) {
     if (!puede()) return '';
     const acts = App.actsOf(pid).slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-    return `<form class="nv-rap" data-nv-rap autocomplete="off"><input class="fld" data-nv-rt maxlength="2000" placeholder="Escriba la última novedad: qué avanzó, qué se bloqueó o qué se decidió" aria-label="Nueva novedad">
+    return `<form class="nv-rap" data-nv-rap autocomplete="off"><input class="fld" data-nv-rt maxlength="2000" placeholder="Escriba una novedad: qué avanzó, qué se bloqueó o qué se decidió" aria-label="Nueva novedad">
       <select class="fld" data-nv-rk aria-label="Tipo">${Object.keys(TIPOS).filter(k => k !== 'auto').map(k => `<option value="${k}">${TIPOS[k]}</option>`).join('')}</select>
       <select class="fld" data-nv-ra aria-label="De qué"><option value="">De la iniciativa en general</option>${acts.length ? `<optgroup label="De una actividad del cronograma">${acts.map(a => `<option value="${esc(a.id)}">${esc(a.name || 'Actividad')}</option>`).join('')}</optgroup>` : ''}</select>
       <button class="btn primary sm" type="submit">Guardar</button></form>`;
@@ -64,10 +64,12 @@
     const p = App.byId('projects', pid), l = lista(pid, estado.act), viejas = estado.act ? [] : bitacora(p);
     const MAX = 12, ver = estado.todas ? l : l.slice(0, MAX);
     el.innerHTML = `<div class="nv-h"><h3>Novedades</h3>${l.length ? `<span class="nv-n">${l.length}</span>` : ''}<span class="sp"></span><button class="t-lnk nv-ocu" data-nv-ocultar title="Ocultar el panel (vuelve con el botón «Novedades» del cronograma)">Ocultar</button></div>
+      ${estado.act ? '' : rapidaHTML(pid)}
       ${estado.act ? `<div class="nv-fil">De la actividad <b>${esc(actNombre(estado.act))}</b> <button class="t-lnk" data-nv-fil>ver todas</button></div>` : ''}
       ${l.length ? `<ul class="nv-l">${ver.map(itemHTML).join('')}</ul>${l.length > MAX && !estado.todas ? `<button class="t-lnk nv-mas" data-nv-todas>Ver las ${l.length}</button>` : ''}`
         : `<p class="nv-vacio">${estado.act ? 'Esta actividad aún no tiene novedades.' : 'Aún no hay novedades.'}${puede() ? ' Cuente aquí qué avanzó, qué está bloqueado o qué se decidió: queda con fecha y su nombre.' : ''}</p>`}
       ${viejas.length ? `<details class="nv-old"><summary>Bitácora anterior (${viejas.length})</summary><ul>${viejas.map(v => `<li>${v.f ? `<span class="f">${esc(v.f)}</span>` : ''}${esc(v.t)}</li>`).join('')}</ul></details>` : ''}`;
+    rapidaBind(el, pid);
     el.onclick = e => {
       if (e.target.closest('[data-nv-nueva]')) return editor(e.target.closest('[data-nv-nueva]'), pid, estado.act);
       if (e.target.closest('[data-nv-ocultar]')) { App.store.set('nv.panel', false); return App.render(); }

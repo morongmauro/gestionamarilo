@@ -401,5 +401,20 @@
   // Misma cabecera que el Portafolio en las tres pestañas: título, pestañas y cifras siempre en el mismo lugar
   const cabecera = act => `<div class="pf-head vl-head"><div class="pg-top"><button class="burger" data-act="burger" aria-label="Menú">☰</button><h1>Valor</h1><span class="sp"></span></div>${subnav(act)}</div>`;
   App.views.valor = { render: (main, params) => { main.className = 'vl'; if ((params || [])[0] === 'okr') return okrPortafolio(main); return capturaPortafolio(main); } };
-  App.Valor = { capHasta, captura, okrProyecto, avanceObj, objetivos, iniciativasDe, pendientes, planDe, programado, esperadoHasta, escalaDesde, capMes, capAnio };
+  // Captura de valor y OKR de la iniciativa en Excel
+  function excel(pid) {
+    const p = App.byId('projects', pid), c = App.caseOf(pid), Y = +mesHoy().slice(0, 4), hojas = [];
+    if (c) {
+      const meses = []; for (let y = Y - 1; y <= Y; y++) for (let i = 1; i <= 12; i++) meses.push(`${y}-${String(i).padStart(2, '0')}`);
+      const cats = [...new Set((catsDe(c).length ? catsDe(c) : ['ahorro']).concat((c.captado || []).map(x => x.categoria)))];
+      const filas = [];
+      meses.forEach(ym => cats.forEach(k => { const v = capMes(c, ym, k); if (v) filas.push([ym + '-01', App.catLabel(k), v, esAuto(c, ym, k) ? 'Aproximado (lo que proyecta el caso)' : 'Registrado', esVer(c, ym) ? 'Sí' : 'No']); }));
+      hojas.push({ nombre: 'Captura de valor', columnas: [{ t: 'Mes', tipo: 'fecha', ancho: 13 }, { t: 'Tipo de valor', ancho: 26 }, { t: 'Valor', tipo: 'cop', ancho: 18 }, { t: 'Origen', ancho: 34 }, { t: 'Verificado por Finanzas', ancho: 22 }], filas });
+    }
+    const okrs = App.okrsDe ? App.okrsDe(p) : [], objs = objetivos();
+    if (okrs.length) hojas.push({ nombre: 'OKR', columnas: [{ t: 'Objetivo', ancho: 60 }, { t: 'Avance', tipo: 'pct', ancho: 10 }], filas: okrs.map(n => { const o = objs.find(x => normO(x.nombre) === normO(n)), a = o ? avanceObj(o) : null; return [n, a == null ? '' : a / 100]; }) });
+    if (!hojas.length) return App.toast('Esta iniciativa aún no tiene captura de valor ni OKR', true);
+    App.Exportar.xlsx('valor-' + App.projectName(p), hojas);
+  }
+  App.Valor = { excel, capHasta, captura, okrProyecto, avanceObj, objetivos, iniciativasDe, pendientes, planDe, programado, esperadoHasta, escalaDesde, capMes, capAnio };
 })();

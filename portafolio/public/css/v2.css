@@ -1159,3 +1159,23 @@ table.lst td a[data-hq]{white-space:nowrap}
 .cr-cambiar .cr-chev{flex:none;opacity:.7}
 .pf-plan.port tr:has(.pl-fold[data-plan-click*="'p:"]) .pl-an{cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}
 .pf-plan.port tr:has(.pl-fold[data-plan-click*="'p:"]) .pl-an:hover{text-decoration-color:currentColor}
+/* Ficha de la iniciativa: volver claro, pestañas que se leen como pestañas, Compartir por sección y Novedades con su propio acento */
+.ph-volver{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--ink);text-decoration:none;padding:6px 12px 6px 8px;border-radius:999px;border:1px solid var(--line-2,var(--line))}
+.ph-volver:hover{background:var(--sunk)}
+.ptabs{align-items:flex-end;gap:2px!important;border-bottom:1px solid var(--line-2,var(--line))!important}
+.ptabs a{padding:10px 16px!important;border-radius:10px 10px 0 0;border-bottom:3px solid transparent!important;transition:background .15s,color .15s}
+.ptabs a:hover{background:var(--sunk);color:var(--ink)}
+.ptabs a.on{border-bottom-color:var(--accent)!important;color:var(--ink);background:color-mix(in srgb,#FFC900 9%,transparent)}
+.ptabs .sp{flex:1}
+.ptabs .ph-comp{align-self:center;margin:0 2px 6px;gap:6px;flex:none}
+.ph-comp svg{flex:none}
+.cr-grid .nv-panel{border-left:2px solid color-mix(in srgb,#FFC900 70%,transparent)!important}
+.cr-grid .nv-panel .nv-h h3{display:inline-flex;align-items:center;gap:7px}
+.cr-grid .nv-panel .nv-h h3::before{content:"";width:7px;height:7px;border-radius:50%;background:#FFC900}
+.nv-panel .nv-rap{flex-direction:column;align-items:stretch;gap:6px;margin:4px 0 12px}
+.nv-panel .nv-rap [data-nv-rt]{flex:none;width:100%;min-width:0}
+.nv-panel .nv-rap select{max-width:none}
+.nv-panel .nv-rap button{align-self:flex-end}
+.nv-panel .nv-rap:not(:focus-within):not(:has([data-nv-rt]:not(:placeholder-shown))) select,
+.nv-panel .nv-rap:not(:focus-within):not(:has([data-nv-rt]:not(:placeholder-shown))) button{display:none}
+@media(max-width:640px){.ptabs .sp{display:none}.ptabs a{padding:9px 12px!important}}

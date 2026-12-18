@@ -9,6 +9,7 @@
   // La hoja de cada iniciativa: Valor reúne la captura de valor, los OKR y el ICE
   const TABS = [['cronograma', 'Cronograma'], ['caso', 'Caso de negocio'], ['riesgos', 'Riesgos'], ['valor', 'Valor'], ['info', 'Información general']].concat(App.AGENDA ? [['comites', 'Comités']] : []);
   const SUBV = [['captura', 'Captura de valor'], ['okr', 'OKR'], ['ice', 'ICE']];
+  const VOLVER = { Portafolio: 'al portafolio', Tablero: 'al tablero', Riesgos: 'a Riesgos' };
 
   document.addEventListener('keydown', ev => { if (App.Proyecto && App.Proyecto._teclas) App.Proyecto._teclas(ev); });
   function render(main, params) {
@@ -38,22 +39,20 @@
     const cuenta = k => { if (k === 'cronograma' && pl.acts.length) return `<span class="n">${pl.acts.length}</span>`; if (k === 'comites' && ses.length) return `<span class="n">${ses.length}</span>`;
       if (k === 'valor' && pendCap) return `<span class="n a" title="Capturas recurrentes por confirmar">${pendCap} por confirmar</span>`;
       if (k === 'riesgos' && App.Riesgos) { const q = App.Riesgos.resumen(p), at = q.criticos + q.altos; return at ? `<span class="n r" title="Requieren atención: nivel alto o crítico">${at}</span>` : q.n ? `<span class="n">${q.n}</span>` : ''; } return ''; };
-    main.innerHTML = `<div class="ph-nav"><button class="burger" data-act="burger">☰</button><a class="ph-bc" href="${de.href}">${esc(de.de)}</a>${faseCorta ? `<span class="ph-bc2">› ${esc(faseCorta)}</span>` : ''}<span class="sp"></span>
+    main.innerHTML = `<div class="ph-nav"><button class="burger" data-act="burger">☰</button><a class="ph-volver" href="${de.href}"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Volver ${esc(VOLVER[de.de] || 'a ' + de.de)}</a><span class="sp"></span>
         ${ant ? `<a class="ph-ar" href="${ir(ant)}" title="Anterior: ${esc(nomb(ant))} (Alt + ←)" aria-label="Iniciativa anterior">‹</a>` : '<span class="ph-ar off">‹</span>'}<span class="ph-pos">${pos + 1} de ${ids.length}</span>${sig ? `<a class="ph-ar" href="${ir(sig)}" title="Siguiente: ${esc(nomb(sig))} (Alt + →)" aria-label="Iniciativa siguiente">›</a>` : '<span class="ph-ar off">›</span>'}
-        <button class="ph-ir" data-nav="elegir" title="Ir a otra iniciativa sin cambiar de pestaña"><i class="ico ico-flecha"></i>Ir a otra iniciativa ▾</button>${ro ? '' : '<button class="ph-mas" data-p="menu" title="Opciones de la iniciativa" aria-label="Opciones de la iniciativa">⋯</button>'}</div>
+        <button class="ph-ir" data-nav="elegir" title="Ir a otra iniciativa sin cambiar de pestaña"><i class="ico ico-flecha"></i>Ir a otra iniciativa ▾</button></div>
       <div class="p-head">
         <div class="ph-tit"><h1 class="p-title" data-p="titulo">${esc(App.projectName(p))}</h1>
           ${ec ? `<button class="f-fase" data-p="estado" ${ro ? 'disabled' : ''} title="${ro ? '' : 'Cambiar la fase'}"><span class="pill cl-${App.optColor(ec, estado) || 'gris'}">${esc(estado || 'Sin ' + ec.name.toLowerCase())}</span></button>` : ''}
           ${App.esIA(p) ? `<button class="tag-ia grande" data-p="ia" ${ro ? 'disabled' : ''} title="Iniciativa de inteligencia artificial${ro ? '' : '. Clic para quitar la marca'}">IA</button>` : ''}
           ${App.esEjemplo(p) ? '<span class="ej-txt" title="Iniciativa de ejemplo: muestra cómo se ve una iniciativa completa. No suma en los totales ni en el tablero.">ejemplo, no suma en los totales</span>' : ''}</div>
         <!-- los datos de cada parte (avance, caso, ICE, comités) van en su propia pestaña -->
-        ${App.Novedades ? App.Novedades.ultimaHTML(id) + App.Novedades.rapidaHTML(id) : ''}
-        ${App.Avance ? App.Avance.html(p, ro) : ''}
+        ${App.Novedades ? App.Novedades.ultimaHTML(id) : ''}
       </div>
-      <nav class="ptabs">${TABS.map(([k, l]) => `<a href="#/proyectos/${id}/${k}" class="${k === tab ? 'on' : ''}">${k === 'valor' && App.aud() ? 'Captura y OKR' : l}${cuenta(k)}</a>`).join('')}</nav>
+      <nav class="ptabs">${TABS.map(([k, l]) => `<a href="#/proyectos/${id}/${k}" class="${k === tab ? 'on' : ''}">${k === 'valor' && App.aud() ? 'Captura y OKR' : l}${cuenta(k)}</a>`).join('')}${tab === 'comites' ? '' : `<span class="sp"></span><button type="button" class="fdd fsw ph-comp" data-comp aria-haspopup="menu" title="Descargar esta sección en PDF o Excel, o compartirla con un enlace"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 5.2L8 2.3l3 2.9M3.5 8.5v4.2c0 .5.4.8.8.8h7.4c.4 0 .8-.3.8-.8V8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Compartir</span></button>`}</nav>
       <div id="pTab"></div>`;
     const box = $('#pTab', main);
-    if (App.Novedades) App.Novedades.rapidaBind(main, id);
     main.classList.toggle('ficha-caso', tab === 'caso');
 
     if (tab === 'info') {
@@ -115,6 +114,7 @@
       const ne = e.target.closest('[data-nav=elegir]');
       if (ne) return App.pickList(ne, { multi: false, placeholder: 'Buscar iniciativa…', empty: 'No hay iniciativas', selected: [id],
         items: ids.map(x => ({ id: x, label: nomb(x), color: App.projectColor(App.byId('projects', x)) })), onSave: x => { if (x && x !== id) App.go(ir(x)); } });
+      const cp = e.target.closest('[data-comp]'); if (cp) return compartirMenu(cp, tab, sub, id);
       const s = e.target.closest('[data-ses]'); if (s) return App.Agenda.openSession(s.dataset.ses);
       const fr = e.target.closest('[data-h=frase]'); if (fr && !roE) return App.editText(fr, p.frase || '', { placeholder: 'En una frase: qué cambia con esta iniciativa', width: 420, onSave: v => App.guard(async () => { await App.patch('projects', id, { frase: String(v || '').slice(0, 500) }); App.render(); }) });
       if (tab === 'info' && !roE) { const v = e.target.closest('.props .v'); if (v && !e.target.closest('a') && (!ro || (v.dataset.col !== (ec && ec.id) && v.dataset.col !== tc.id))) return App.Tabla.openEditor(v, id, v.dataset.col); }
@@ -128,7 +128,7 @@
       if (a === 'editar') { const d = $('.fi-campos', main); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       if (a === 'agendar') App.Agenda.openNewSession(App.d.add(App.d.today(), 7), { proyectos: [id] });
       if (a === 'ia') return App.guard(async () => { await App.patch('projects', id, { ia: 'no' }); App.toast('Ya no se marca como iniciativa de IA'); App.render(); });
-      if (a === 'menu') App.menu(b, [{ id: 'ia', label: App.esIA(p) ? 'Quitar la marca de IA' : 'Marcar como iniciativa de IA' }, '-', { id: 'tabla', label: 'Ver en la tabla completa' }, { id: 'agenda', label: 'Agendar en comité' }, '-', { id: 'pdf', label: 'Ficha completa en PDF' }, { id: 'enlace', label: 'Compartir enlace de solo lectura' }, '-', { id: 'del', label: 'Eliminar iniciativa', danger: true }], m => {
+      if (a === 'menu') App.menu(b, [{ id: 'ia', label: App.esIA(p) ? 'Quitar la marca de IA' : 'Marcar como iniciativa de IA' }, { id: 'agenda', label: 'Agendar en comité' }, '-', { id: 'del', label: 'Eliminar iniciativa', danger: true }], m => {
         if (m === 'ia') return App.guard(async () => { const si = !App.esIA(p); await App.patch('projects', id, { ia: si ? 'si' : 'no' }); App.toast(si ? 'Marcada como iniciativa de IA' : 'Ya no se marca como iniciativa de IA'); App.render(); });
         if (m === 'pdf') return App.Exportar.pdf('ficha', id);
         if (m === 'enlace') return App.Exportar.compartir(b, id, 'ficha');
@@ -137,6 +137,38 @@
         if (m === 'del') confirmDelete(id);
       });
     };
+  }
+
+  // «Compartir» de cada sección: PDF, Excel y enlace de solo lectura de lo que se está viendo
+  const SEC_TXT = { cronograma: 'el cronograma', caso: 'el caso de negocio', riesgos: 'los riesgos', valor: 'la captura de valor y los OKR', info: 'la ficha completa' };
+  function compartirMenu(b, tab, sub, id) {
+    const E = App.Exportar, p = App.byId('projects', id), c = App.caseOf(id), nom = App.projectName(p);
+    const enlaceTipo = tab === 'cronograma' ? 'cronograma' : tab === 'caso' ? 'caso' : 'ficha';
+    const items = [{ head: 'Compartir ' + (SEC_TXT[tab] || 'esta sección') }, { id: 'pdf', label: 'Descargar PDF', sub: 'listo para imprimir o enviar' }, { id: 'xlsx', label: 'Descargar Excel', sub: 'con las cifras para trabajar' }]
+      .concat(App.esAdmin() ? ['-', { id: 'enlace', label: 'Enlace de solo lectura', sub: enlaceTipo === 'ficha' && tab !== 'info' ? 'muestra la ficha completa' : 'para quien no tiene usuario' }] : []);
+    App.menu(b, items, m => {
+      if (m === 'enlace') return E.compartir(b, id, enlaceTipo);
+      if (tab === 'caso' && !c) return App.toast('Esta iniciativa aún no tiene caso de negocio', true);
+      if (m === 'pdf') {
+        if (tab === 'cronograma' || tab === 'caso') return E.pdf(tab, id);
+        if (tab === 'riesgos') return E.pdf('riesgos', id);
+        if (tab === 'valor') { const t = (SUBV.find(x => x[0] === sub) || SUBV[0])[1]; return E.pdfVista(nom, t, [document.getElementById('pSub')], `${t}-${nom}`); }
+        return E.pdf('ficha', id);
+      }
+      if (m === 'xlsx') {
+        if (tab === 'cronograma') return E.cronogramaXlsx(id);
+        if (tab === 'caso') { const l = document.createElement('a'); l.href = `/api/cases/${c.id}/excel`; l.download = ''; document.body.appendChild(l); l.click(); l.remove(); return; }
+        if (tab === 'riesgos') return App.Riesgos.excel(id);
+        if (tab === 'valor') return App.Valor.excel(id);
+        return camposXlsx(p);
+      }
+    }, 260);
+  }
+  // Información general en Excel: cada campo de la iniciativa con su valor
+  function camposXlsx(p) {
+    const tc = App.titleCol(), txt = v => v == null ? '' : Array.isArray(v) ? v.map(x => x && typeof x === 'object' ? x.name || x.nombre || '' : x).join(', ') : typeof v === 'boolean' ? (v ? 'Sí' : 'No') : typeof v === 'object' ? (v.name || v.nombre || '') : String(v);
+    const filas = [['Iniciativa', App.projectName(p)], ['Qué es', p.frase || '']].concat(App.S.columns.filter(c => c.id !== tc.id).map(c => [c.name, txt((p.props || {})[c.id])]));
+    App.Exportar.xlsx('ficha-' + App.projectName(p), [{ nombre: 'Información general', columnas: [{ t: 'Campo', ancho: 34 }, { t: 'Valor', ancho: 70 }], filas }]);
   }
 
   // Proyectado y captado del año para la ficha (misma regla que el tablero)

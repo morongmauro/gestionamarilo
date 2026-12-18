@@ -100,10 +100,16 @@
   }
 
   /* ---------- Riesgos y novedades ---------- */
-  function riesgosHTML(lista) {
+  function riesgosHTML(lista, d) {
     const l = (lista || []).filter(r => r.estado !== 'Cerrado'); if (!l.length) return '<p class="ve-vacio">Sin riesgos abiertos.</p>';
     const val = r => (r.rp > 0 && r.ri > 0 ? r.rp * r.ri : (r.p || 0) * (r.i || 0)), niv = v => (v >= 15 ? 'Crítico' : v >= 10 ? 'Alto' : v >= 5 ? 'Medio' : v ? 'Bajo' : 'Sin evaluar');
-    return `<table class="ve-lista"><thead><tr><th>Riesgo</th><th>Nivel</th><th>Estado</th><th>Respuesta</th></tr></thead><tbody>${l.sort((a, b) => val(b) - val(a)).map(r => `<tr><td>${esc(r.titulo || '')}</td><td>${niv(val(r))}${val(r) ? ' (' + val(r) + ')' : ''}</td><td>${esc(r.estado || 'Abierto')}</td><td>${esc(r.respuesta || '')}</td></tr>`).join('')}</tbody></table>`;
+    const vinc = r => { const v = String(r.vinculo || ''), k = v.split(':')[0], id = v.slice(v.indexOf(':') + 1), dd = d || {};
+      if (k === 'fase') return 'Fase ' + id;
+      if (k === 'sec') { const x = (dd.secciones || []).find(q => q.id === id); return x ? 'Etapa: ' + x.name : 'General'; }
+      if (k === 'act') { const x = (dd.actividades || []).find(q => q.id === id); return x ? 'Actividad: ' + x.name : 'General'; }
+      return 'General'; };
+    const acc = r => (r.acciones || []).filter(a => (a.texto || '').trim()).map(a => (a.hecha ? '✓ ' : '· ') + esc(a.texto)).join('<br>');
+    return `<table class="ve-lista"><thead><tr><th>Riesgo</th><th>Nivel</th><th>Aplica a</th><th>Área</th><th>Respuesta y acciones</th></tr></thead><tbody>${l.sort((a, b) => val(b) - val(a)).map(r => `<tr><td>${esc(r.titulo || '')}</td><td>${niv(val(r))}${val(r) ? ' (' + val(r) + ')' : ''}</td><td>${esc(vinc(r))}</td><td>${esc((r.area || '').trim() || '—')}</td><td>${esc(r.respuesta || '')}${acc(r) ? `<div style="margin-top:3px">${acc(r)}</div>` : ''}</td></tr>`).join('')}</tbody></table>`;
   }
   function novedadesHTML(lista) {
     const T = { avance: 'Avance', bloqueo: 'Bloqueo', decision: 'Decisión', riesgo: 'Riesgo', auto: 'Automática' };
@@ -120,8 +126,9 @@
     const p = d.proyecto || {}, partes = [];
     if (o.tipo === 'cronograma' || o.tipo === 'ficha') partes.push(`<section class="ve-sec"><h2>Cronograma</h2>${cronogramaHTML(d, o)}</section>`);
     if (o.tipo === 'caso' || o.tipo === 'ficha') partes.push(`<section class="ve-sec ${o.tipo === 'ficha' ? 've-salto' : ''}"><h2>Caso de negocio</h2>${casoHTML(d.caso, o)}</section>`);
-    if (o.tipo === 'ficha') { partes.push(`<section class="ve-sec"><h2>Riesgos</h2>${riesgosHTML(d.riesgos)}</section>`); partes.push(`<section class="ve-sec"><h2>Novedades</h2>${novedadesHTML(d.novedades)}</section>`); }
-    const titulo = { cronograma: 'Cronograma', caso: 'Caso de negocio', ficha: 'Ficha de la iniciativa' }[o.tipo] || '';
+    if (o.tipo === 'ficha') { partes.push(`<section class="ve-sec"><h2>Riesgos</h2>${riesgosHTML(d.riesgos, d)}</section>`); partes.push(`<section class="ve-sec"><h2>Novedades</h2>${novedadesHTML(d.novedades)}</section>`); }
+    if (o.tipo === 'riesgos') partes.push(`<section class="ve-sec"><h2>Riesgos abiertos</h2>${riesgosHTML(d.riesgos, d)}</section>`);
+    const titulo = { cronograma: 'Cronograma', caso: 'Caso de negocio', ficha: 'Ficha de la iniciativa', riesgos: 'Riesgos' }[o.tipo] || '';
     return `<div class="ve">${encabezado({ titulo: p.nombre || 'Iniciativa', sub: [titulo, p.fase, p.frase].filter(Boolean).join(' · '), meta: o.meta })}${partes.join('')}</div>`;
   }
 

@@ -353,5 +353,12 @@
     };
   }
   App.views.riesgos = { render: seccion };
-  App.Riesgos = { render, alertas, resumen, actual, nivelDe, portafolioHTML, lista, sugerencias, agregarSugeridos, proponerTodos };
+  // Los riesgos de la iniciativa en Excel: uno por fila, con su nivel, a qué parte aplica, el área y el plan
+  function excel(pid) {
+    const p = App.byId('projects', pid), l = lista(p).slice().sort((a, b) => (actual(b) || 0) - (actual(a) || 0));
+    if (!l.length) return App.toast('Esta iniciativa aún no tiene riesgos', true);
+    App.Exportar.xlsx('riesgos-' + App.projectName(p), [{ nombre: 'Riesgos', columnas: [{ t: 'Riesgo', ancho: 46 }, { t: 'Tipo', ancho: 22 }, { t: 'Aplica a', ancho: 30 }, { t: 'Área responsable', ancho: 22 }, { t: 'Probabilidad', tipo: 'num', ancho: 12 }, { t: 'Impacto', tipo: 'num', ancho: 10 }, { t: 'Nivel', ancho: 14 }, { t: 'Estado', ancho: 12 }, { t: 'Respuesta', ancho: 14 }, { t: 'Acciones', ancho: 60 }],
+      filas: l.map(r => { const v = actual(r); return [r.titulo || '', catLabel(r.categoria), vinculoTxt(p, r), (r.area || '').trim(), r.p || '', r.i || '', v ? `${nivelDe(v)[1]} (${v})` : 'Sin evaluar', r.estado || 'Abierto', r.respuesta || '', (r.acciones || []).filter(a => (a.texto || '').trim()).map(a => (a.hecha ? '[hecha] ' : '') + a.texto).join(' | ')]; }) }]);
+  }
+  App.Riesgos = { excel, render, alertas, resumen, actual, nivelDe, portafolioHTML, lista, sugerencias, agregarSugeridos, proponerTodos };
 })();
