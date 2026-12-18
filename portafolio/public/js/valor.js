@@ -113,7 +113,9 @@
     lista.forEach(({ r, mes, valor }) => { if (!cap.some(x => x.mes === mes && x.categoria === r.categoria)) cap.push({ mes, categoria: r.categoria, valor: valor != null ? valor : Number(r.valor) || 0, rec: r.id }); });
     await guardarCaso(c, { captado: cap });
   }
-  const leerCifra = t => { const v = App.Hoja.parseQty(String(t || '').replace(/\s/g, '')); return v == null ? null : v; };
+  /* Una cifra sin letras y menor a 100.000 se lee en millones (las tablas hablan en millones): «12» = $12 M. */
+  const leerCifra = t => { const s = String(t || '').replace(/\s/g, ''), v = App.Hoja.parseQty(s); if (v == null) return null;
+    return /[a-z]/i.test(s) || Math.abs(v) >= 1e5 ? v : v * 1e6; };
 
   /* ---------- captura: por iniciativa ---------- */
   function captura(box, pid) {
@@ -130,31 +132,81 @@
     const meses = Array.from({ length: 12 }, (_, i) => `${Y}-${String(i + 1).padStart(2, '0')}`);
     const celda = (ym, k) => { const v = capMes(c, ym, k), fut = ym >= mesHoy(), au = v && esAuto(c, ym, k), pg = !v && fut && escalaDesde(p, c) ? (planDe(c) ? programado(c, ym, k) : proyAnio(c, +ym.slice(0, 4), k) / 12) : 0;
       return `<td class="${esVer(c, ym) && v && !au ? 'ver' : ''} ${fut ? 'fut' : ''} ${au ? 'au' : ''} ${ro || fut ? '' : 'ed'}" data-cel="${ym}|${k}" title="${au ? 'Aproximado: lo que proyecta el caso. Clic para registrar la cifra real' : pg ? 'Lo que proyecta el caso para este mes' : esVer(c, ym) && v ? 'Verificado' : ''}">${v ? (au ? `<span class="pg">${esc(App.num(v / 1e6, 1))}</span>` : `<b>${esc(App.num(v / 1e6, 1))}</b>`) : pg ? `<span class="pg">${esc(App.num(pg / 1e6, 1))}</span>` : fut ? '' : '·'}</td>`; };
-    box.innerHTML = `<div class="vl-bar"><div class="vl-res">
-        <span><b>${hip ? esc(m(hip.anual)) : '—'}</b>hipótesis al año${hip ? ` (Income ${hip.income})` : ''}</span><span><b>${esc(m(proy))}</b>proyectado ${Y}</span>
-        <span><b>${esc(m(cap))}</b>capturado, aprox.</span><span class="ok"><b>${esc(m(ver))}</b>verificado</span></div><span class="sp"></span>
-        ${ro ? '' : (App.ArmarIA ? App.ArmarIA.boton('captura', pid) : '') + '<button class="btn sm" data-v="mas">⋯ Más</button><button class="btn primary sm" data-v="registrar">Registrar captura</button>'}</div>
-      ${pend.length ? `<section class="vl-sec"><h3>Por confirmar <small>lo programado de meses ya cerrados: confirme o ajuste la cifra real</small>${ro ? '' : `<button class="t-lnk" data-v="conf-todo">Confirmar todas (${pend.length})</button>`}</h3>
-        <div class="vl-pend">${pend.slice(-6).map((z, i) => `<div class="vl-pi"><i class="ico ico-reloj"></i><span><b>${esc(App.catLabel(z.r.categoria))}, ${esc(mesTxt(z.mes))}</b><small>${z.r.plan ? 'programado en el plan de captura' : `recurrente desde ${esc(mesTxt(z.r.desde))}`}</small></span><b class="v">${esc(m(z.r.valor))}</b>${ro ? '' : `<span><button class="btn primary sm" data-conf="${pend.indexOf(z)}">Confirmar</button><button class="btn sm" data-aj="${pend.indexOf(z)}">Ajustar</button></span>`}</div>`).join('')}
-        ${pend.length > 6 ? `<div class="faint">y ${pend.length - 6} más anteriores</div>` : ''}</div></section>` : ''}
-      <section class="vl-sec"><h3>Mes a mes <small>en millones, aproximado (en cursiva, lo que proyecta el caso desde que la iniciativa escaló); en negrita lo registrado a mano; verde: verificado${vh ? ` hasta ${esc(mesTxt(vh))}` : ''}</small><span class="sp"></span><span class="vl-anio"><button data-anio="-1" aria-label="Año anterior">‹</button><b>${Y}</b><button data-anio="1" aria-label="Año siguiente">›</button></span></h3>
-        <div class="vl-tw"><table class="vl-t"><thead><tr><th>Tipo de valor</th>${meses.map(ym => `<th>${App.d.MES3[+ym.slice(5) - 1]}</th>`).join('')}<th>Total</th><th>Proyectado</th></tr></thead><tbody>
-        ${cats.map(k => `<tr><td><span class="cat-dot cat-${k}"></span>${esc(App.catLabel(k))}</td>${meses.map(ym => celda(ym, k)).join('')}<td class="tot">${esc(App.num(meses.reduce((a, ym) => a + capMes(c, ym, k), 0) / 1e6, 1))}</td><td class="tot mu">${esc(App.num(proyAnio(c, Y, k) / 1e6, 1))}</td></tr>`).join('')}
-        </tbody></table></div>${ro ? '' : '<div class="faint vl-nota">Clic en un mes para registrar o corregir lo capturado.</div>'}</section>
+    // Lo que importa primero: cuánto lleva, contra cuánto, cuánto verificó Finanzas y si va bien.
+    const Yh = +hoy().slice(0, 4), cerrados = Y < Yh ? 12 : Y > Yh ? 0 : +mesHoy().slice(5) - 1;
+    const proyMes = ym => (planDe(c) ? programado(c, ym) : proy / 12);
+    const esp = planDe(c) ? esperadoHasta(c, Y, cerrados) : proy * cerrados / 12;
+    const pct = v => (proy > 0 ? Math.round(v / proy * 100) : null);
+    const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const frase = !(proy > 0) ? `El caso no proyecta beneficios para ${Y}.`
+      : Y > Yh ? `${Y} aún no empieza.`
+      : Y < Yh ? `En ${Y} se capturó el ${pct(cap)} % de lo proyectado.`
+      : !cerrados ? 'Aún no cierra ningún mes del año.'
+      : (() => { const r = esp > 0 ? cap / esp : 1, est = r > 1.1 ? ['bien', 'por encima de lo proyectado'] : r >= .9 ? ['bien', 'en línea con lo proyectado'] : ['mal', 'por debajo de lo proyectado'];
+        return `Va <b class="${est[0]}">${est[1]}</b>: a ${MESL[cerrados - 1]} debería llevar el ${pct(esp)} % del año y lleva el ${pct(cap)} %.`; })();
+    const base = Math.max(proy, cap) || 1, wVer = Math.min(100, ver / base * 100), wCap = Math.min(100 - wVer, Math.max(0, cap - ver) / base * 100);
+    // Mes a mes: barra de lo capturado (verificado, registrado o aproximado) y la línea punteada de lo que proyecta el caso
+    const datos = meses.map(ym => { const tot = capMes(c, ym), au = cats.reduce((a, k) => a + (esAuto(c, ym, k) ? autoMes(c, ym, k) : 0), 0), pr = proyMes(ym);
+      return { ym, tot, au, man: Math.max(0, tot - au), pr, ver: esVer(c, ym), fut: ym >= mesHoy() }; });
+    const tope = Math.max(1, ...datos.map(d => Math.max(d.tot, d.pr)));
+    const h = v => Math.max(0, v / tope * 100);
+    const barra = d => `<div class="vl-cm${d.fut ? ' fut' : ''}${ro || d.fut ? '' : ' ed'}" data-mes="${d.ym}" title="${esc(mesTxt(d.ym))}: ${d.tot ? 'capturado ' + esc(m(d.tot)) + (d.au ? (d.man ? `, de eso aproximado ${esc(m(d.au))}` : ' (aproximado)') : '') + (d.ver ? ', verificado' : '') : d.fut ? 'aún no cierra' : 'sin captura'} · proyectado ${esc(m(d.pr))}">
+        ${d.pr ? `<i class="pr" style="bottom:${h(d.pr)}%"></i>` : ''}<span class="st">${d.au ? `<i class="au" style="height:${h(d.au)}%"></i>` : ''}${d.man ? `<i class="${d.ver ? 'vf' : 'mn'}" style="height:${h(d.man)}%"></i>` : ''}</span></div>`;
+    // Por confirmar: meses cerrados que hoy tienen una cifra aproximada (sale del caso), para confirmarla o corregirla
+    const porConf = []; meses.filter(ym => ym < mesHoy()).forEach(ym => cats.forEach(k => { if (esAuto(c, ym, k)) porConf.push({ ym, k, v: autoMes(c, ym, k) }); }));
+    const quick = ro ? '' : `<div class="vl-quick" data-q hidden><b>Registrar</b>
+        <select class="fld" data-r="mes">${selMes(13, mesAnt(mesHoy(), 1))}</select>
+        <select class="fld" data-r="cat">${selCat(cats)}</select>
+        <input class="fld" data-r="valor" placeholder="Millones, p. ej. 32,5">
+        <label class="vl-ck"><input type="checkbox" data-r="rec"> se repite cada mes</label><span class="sp"></span>
+        <button class="btn primary sm" data-r="ok">Guardar</button><button class="t-lnk" data-r="x" aria-label="Cerrar">Cerrar</button></div>`;
+    box.innerHTML = `<div class="f3-bar vl-bar"><div class="kl pf-kl"><span class="vl-anio"><button data-anio="-1" aria-label="Año anterior">‹</button><b>${Y}</b><button data-anio="1" aria-label="Año siguiente">›</button></span>
+        <span>Hipótesis del ICE: ${hip ? `<b>${esc(m(hip.anual))}</b> al año (Income ${hip.income})` : '<b>sin Income registrado</b>'}</span>${vh ? `<span>Finanzas verificó hasta <b>${esc(mesTxt(vh))}</b></span>` : ''}</div><span class="sp"></span>
+        ${ro ? '' : (App.ArmarIA ? App.ArmarIA.boton('captura', pid) : '') + '<button class="btn sm" data-v="mas">⋯ Más</button><button class="btn primary sm" data-v="registrar">+ Registrar captura</button>'}</div>
+      ${quick}
+      <div class="vl-hero"><div class="big"><b>${esc(m(cap))}</b><span>capturados en ${Y}${datos.some(d => d.au) ? ', aprox.' : ''}</span></div>
+        <div><b>${esc(m(proy))}</b><span>proyectado por el caso</span></div><div><b>${pct(cap) == null ? '—' : pct(cap) + ' %'}</b><span>de lo proyectado</span></div>
+        <div class="ok"><b>${esc(m(ver))}</b><span>verificado por Finanzas</span></div></div>
+      <div class="vl-prog" role="img" aria-label="Verificado ${esc(m(ver))}, capturado ${esc(m(cap))} de ${esc(m(proy))} proyectados"><i class="vf" style="width:${wVer}%"></i><i class="mn" style="width:${wCap}%"></i></div>
+      <div class="vl-leg"><span><i class="vf"></i>Verificado por Finanzas</span><span><i class="mn"></i>Capturado, sin verificar</span><span><i class="au"></i>Aproximado: lo que proyecta el caso</span><span><i class="pr"></i>Proyectado por mes</span></div>
+      <p class="vl-verd">${frase}</p>
+      <div class="vl-cols"><section class="vl-sec"><h3>Mes a mes <small>${ro ? 'pase el mouse por una barra para ver la cifra' : 'clic en una barra o en una cifra para registrar o corregir ese mes'}</small></h3>
+        ${datos.some(d => d.tot || d.pr) ? `<div class="vl-ch">${datos.map(barra).join('')}</div>` : `<div class="vl-ch vacio"><span>Sin captura ni proyección en ${Y}</span></div>`}<div class="vl-chx">${meses.map(ym => `<span>${App.d.MES3[+ym.slice(5) - 1]}</span>`).join('')}</div>
+        <div class="vl-tw"><table class="vl-t"><thead><tr><th>Millones</th>${meses.map(ym => `<th>${App.d.MES3[+ym.slice(5) - 1]}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+        ${cats.map(k => `<tr><td><span class="cat-dot cat-${k}"></span>${esc(App.catLabel(k))}</td>${meses.map(ym => celda(ym, k)).join('')}<td class="tot">${esc(App.num(meses.reduce((a, ym) => a + capMes(c, ym, k), 0) / 1e6, 1))}</td></tr>`).join('')}
+        </tbody></table></div><p class="faint vl-nota">En cursiva, lo aproximado; en negrita, lo registrado; en verde, lo verificado.</p></section>
+      <section class="vl-sec vl-pc"><h3>Por confirmar <small>${porConf.length ? `${plural(porConf.length, 'mes cerrado', 'meses cerrados')} con cifra aproximada` : 'nada pendiente'}</small>${!ro && porConf.length > 1 ? `<button class="t-lnk" data-pc-todo>Confirmar todos</button>` : ''}</h3>
+        ${porConf.length ? porConf.slice(-6).reverse().map(z => `<div class="vl-pcr"><b>${esc(MESL[+z.ym.slice(5) - 1].replace(/^./, x => x.toUpperCase()))}</b><span>${esc(App.catLabel(z.k))} · aproximado</span><b class="v">${esc(m(z.v))}</b>${ro ? '' : `<button class="btn primary sm" data-pc="${z.ym}|${z.k}">Confirmar</button><button class="btn sm" data-pcc="${z.ym}|${z.k}">Corregir</button>`}</div>`).join('') + (porConf.length > 6 ? `<p class="faint">y ${porConf.length - 6} más anteriores</p>` : '')
+          : `<p class="faint">${cerrados ? 'Todos los meses cerrados tienen su cifra registrada.' : 'Cuando cierre el primer mes aparecerá aquí.'}</p>`}
+        <h3 class="vl-pc2">Verificación de Finanzas <small>${vh ? `hasta ${esc(mesTxt(vh))}` : `ningún mes de ${Y}`}</small></h3>
+        <p class="faint">Finanzas marca hasta qué mes ve lo capturado en el P&amp;G. Lo verificado se pinta en verde.${ro ? '' : ' <button class="t-lnk" data-v="ver">Marcar verificado</button>'}</p></section></div>
       ${escalaDesde(p, c) ? `<p class="vl-plan-t">Captura aproximada desde <b>${esc(mesTxt(escalaDesde(p, c)))}</b>, mes en que pasó a escalamiento.${ro ? '' : ` <label class="vl-esc">Cambiar <input type="month" data-esc value="${esc(escalaDesde(p, c))}"></label>`}</p>` : ''}
+      <details class="vl-masd"><summary>Plan de captura: ${planDe(c) ? esc(FREC_T[planDe(c).frecuencia] || 'definido') : 'sin plan, se reparte en 12 meses'} · Capturas recurrentes: ${(c.recurrentes || []).length || 'ninguna'} · ¿Se cumple la hipótesis?</summary>
       <section class="vl-sec vl-plan"><h3>Plan de captura</h3>${planTxt(c)}${ro ? '' : `<button class="btn sm" data-v="plan">${planDe(c) ? 'Cambiar el plan' : 'Definir el plan'}</button>`}</section>
       <div class="vl-dos"><section class="vl-sec"><h3>Capturas recurrentes <small>montos fijos</small></h3>
-        ${(c.recurrentes || []).length ? `<div class="vl-rec">${c.recurrentes.map(r => `<div class="vl-ri ${r.activo === false ? 'off' : ''}"><span><b>${esc(App.catLabel(r.categoria))}: ${esc(m(r.valor))} al mes</b><small>desde ${esc(mesTxt(r.desde))}${r.activo === false ? ', detenida' : ''}</small></span>${ro ? '' : `<button class="t-lnk" data-rec-t="${r.id}">${r.activo === false ? 'Reanudar' : 'Detener'}</button><button class="t-lnk x" data-rec-x="${r.id}">Quitar</button>`}</div>`).join('')}</div>` : '<p class="faint">Ninguna. Si un ahorro o ingreso se repite cada mes, márquelo una vez y cada mes aparecerá para confirmar.</p>'}
+        ${(c.recurrentes || []).length ? `<div class="vl-rec">${c.recurrentes.map(r => `<div class="vl-ri ${r.activo === false ? 'off' : ''}"><span><b>${esc(App.catLabel(r.categoria))}: ${esc(m(r.valor))} al mes</b><small>desde ${esc(mesTxt(r.desde))}${r.activo === false ? ', detenida' : ''}</small></span>${ro ? '' : `<button class="t-lnk" data-rec-t="${r.id}">${r.activo === false ? 'Reanudar' : 'Detener'}</button><button class="t-lnk x" data-rec-x="${r.id}">Quitar</button>`}</div>`).join('')}</div>` : '<p class="faint">Ninguna. Si un ahorro o ingreso se repite cada mes, márquelo una vez y cada mes se registra solo.</p>'}
         ${ro ? '' : '<button class="btn sm" data-v="rec">+ Captura recurrente</button>'}</section>
       <section class="vl-sec"><h3>¿Se cumple la hipótesis?</h3>${hip ? `<div class="vl-hip"><div class="tr"><i class="${ult12 >= hip.anual * .9 ? 'g' : ult12 >= hip.anual * .5 ? 'o' : 'r'}" style="width:${Math.min(100, ult12 / hip.anual * 100)}%"></i></div><b>${Math.round(ult12 / hip.anual * 100)} %</b></div>
-        <p class="faint">En los últimos 12 meses se capturaron ${esc(m(ult12))} frente a ${esc(m(hip.anual))} al año que supone el Income ${hip.income} del ICE. Sirve para calibrar la Confianza en las próximas iniciativas.</p>` : '<p class="faint">Sin Income en el ICE no hay hipótesis contra qué comparar.</p>'}
-        <p class="faint">${vh ? `Finanzas verificó hasta ${esc(mesTxt(vh))}${(c.validacion[String(Y)] || {}).por ? ` (${esc(c.validacion[String(Y)].por)})` : ''}.` : `Aún no hay meses verificados en ${Y}.`}</p></section></div>`;
+        <p class="faint">En los últimos 12 meses se capturaron ${esc(m(ult12))} frente a ${esc(m(hip.anual))} al año que supone el Income ${hip.income} del ICE. Sirve para calibrar la Confianza en las próximas iniciativas.</p>` : '<p class="faint">Sin Income en el ICE no hay hipótesis contra qué comparar.</p>'}</section></div></details>`;
 
     const repintar = () => captura(box, pid);
     box.onchange = e => { const i = e.target.closest('[data-esc]'); if (!i || !i.value) return; App.guard(async () => { await App.patch('projects', pid, { escala_desde: i.value }); App.toast('Fecha de escalamiento guardada'); repintar(); }); };
     box.onclick = e => {
       const an = e.target.closest('[data-anio]'); if (an) { App.store.set('captura.anio', Y + Number(an.dataset.anio)); return repintar(); }
       if (ro) return;
+      const guardarMes = (ym, k, v, msg) => App.guard(async () => { const cap = (c.captado || []).filter(x => !(x.mes === ym && x.categoria === k)); if (v) cap.push({ mes: ym, categoria: k, valor: v }); await guardarCaso(c, { captado: cap }); App.toast(msg); repintar(); });
+      const pc = e.target.closest('[data-pc]'); if (pc) { const [ym, k] = pc.dataset.pc.split('|'); return guardarMes(ym, k, Math.round(autoMes(c, ym, k)), 'Cifra confirmada'); }
+      const pcc = e.target.closest('[data-pcc]'); if (pcc) { const [ym, k] = pcc.dataset.pcc.split('|'); return editarMes(pcc, c, ym, k, repintar); }
+      if (e.target.closest('[data-pc-todo]')) { if (!confirm(`¿Confirmar las ${porConf.length} cifras aproximadas tal como están?`)) return; return App.guard(async () => { const cap = (c.captado || []).slice(); porConf.forEach(z => cap.push({ mes: z.ym, categoria: z.k, valor: Math.round(z.v) })); await guardarCaso(c, { captado: cap }); App.toast(plural(porConf.length, 'cifra confirmada', 'cifras confirmadas')); repintar(); }); }
+      const bm = e.target.closest('.vl-cm.ed[data-mes]'); if (bm) { const ym = bm.dataset.mes; return cats.length === 1 ? editarMes(bm, c, ym, cats[0], repintar) : App.menu(bm, cats.map(k => ({ id: k, label: App.catLabel(k) })), k => editarMes(bm, c, ym, k, repintar), 240); }
+      const qk = e.target.closest('[data-r]'); if (qk && qk.closest('[data-q]')) { const qb = box.querySelector('[data-q]'), q = k => qb.querySelector(`[data-r=${k}]`);
+        if (qk.dataset.r === 'x') { qb.hidden = true; return; }
+        if (qk.dataset.r !== 'ok') return;
+        const v = leerCifra(q('valor').value); if (!v) return App.toast('Escriba el valor capturado', true);
+        const mes = q('mes').value, cat = q('cat').value;
+        return App.guard(async () => { const cap = (c.captado || []).filter(x => !(x.mes === mes && x.categoria === cat)); cap.push({ mes, categoria: cat, valor: v });
+          const ch = { captado: cap }; if (q('rec').checked) ch.recurrentes = (c.recurrentes || []).concat({ id: App.uid(), categoria: cat, valor: v, desde: mes, activo: true });
+          await guardarCaso(c, ch); App.toast('Captura registrada'); repintar(); }); }
       const cf = e.target.closest('[data-conf]'); if (cf) return App.guard(async () => { await confirmar(c, [pend[+cf.dataset.conf]]); App.toast('Captura confirmada'); repintar(); });
       const aj = e.target.closest('[data-aj]'); if (aj) { const z = pend[+aj.dataset.aj]; return App.editText(aj, String(Math.round(z.r.valor)), { placeholder: 'Valor real del mes', width: 240, onSave: t => { const v = leerCifra(t); if (v == null) return App.toast('Escriba una cifra, p. ej. 32,5M', true); App.guard(async () => { await confirmar(c, [{ r: z.r, mes: z.mes, valor: v }]); App.toast('Captura registrada'); repintar(); }); } }); }
       if (e.target.closest('[data-v=conf-todo]')) return App.guard(async () => { await confirmar(c, pend); App.toast(`${plural(pend.length, 'captura confirmada', 'capturas confirmadas')}`); repintar(); });
@@ -162,7 +214,8 @@
       const rt = e.target.closest('[data-rec-t]'); if (rt) return App.guard(async () => { await guardarCaso(c, { recurrentes: c.recurrentes.map(r => (r.id === rt.dataset.recT ? { ...r, activo: r.activo === false } : r)) }); repintar(); });
       const rx = e.target.closest('[data-rec-x]'); if (rx) { if (!confirm('¿Quitar esta captura recurrente? Lo ya confirmado se conserva.')) return; return App.guard(async () => { await guardarCaso(c, { recurrentes: c.recurrentes.filter(r => r.id !== rx.dataset.recX) }); repintar(); }); }
       const b = e.target.closest('[data-v]'); if (!b) return;
-      if (b.dataset.v === 'registrar') return registrar(b, c, cats, repintar);
+      if (b.dataset.v === 'registrar') { const qb = box.querySelector('[data-q]'); if (qb) { qb.hidden = !qb.hidden; if (!qb.hidden) qb.querySelector('[data-r=valor]').focus(); } return; }
+      if (b.dataset.v === 'ver') return verificar(b, c, Y, repintar);
       if (b.dataset.v === 'rec') return recurrente(b, c, cats, repintar);
       if (b.dataset.v === 'plan') return editarPlan(b, c, cats, repintar);
       if (b.dataset.v === 'mas') return App.menu(b, [{ id: 'rec', label: 'Captura recurrente' }, { id: 'ver', label: 'Marcar verificado por Finanzas' }, '-', { id: 'caso', label: 'Ver el caso de negocio' }], k => {
@@ -416,5 +469,5 @@
     if (!hojas.length) return App.toast('Esta iniciativa aún no tiene captura de valor ni OKR', true);
     App.Exportar.xlsx('valor-' + App.projectName(p), hojas);
   }
-  App.Valor = { excel, capHasta, captura, okrProyecto, avanceObj, objetivos, iniciativasDe, pendientes, planDe, programado, esperadoHasta, escalaDesde, capMes, capAnio };
+  App.Valor = { excel, capHasta, captura, okrProyecto, avanceObj, objetivos, iniciativasDe, pendientes, planDe, programado, esperadoHasta, escalaDesde, capMes, capAnio, proyAnio };
 })();

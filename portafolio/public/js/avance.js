@@ -30,7 +30,7 @@
         { ok: pl.acts.length > 0, txt: 'Cronograma cargado', corto: 'Cronograma', paso: 'cargar el cronograma', href: `#/proyectos/${id}/cronograma` },
         { ok: !!(f && f.totalBeneficio > 0), txt: 'Caso de negocio con beneficios', corto: 'Caso con beneficios', paso: caso ? 'poner los beneficios en el caso de negocio' : 'crear el caso de negocio', href: `#/proyectos/${id}/caso` },
         { ok: !!(f && f.totalInversion > 0), txt: 'Inversión en el caso de negocio', corto: 'Inversión en el caso', paso: 'registrar la inversión en el caso de negocio', href: `#/proyectos/${id}/caso` },
-        { ok: ice.income != null && ice.income >= App.ICE.UMBRAL_OFICINA, txt: `ICE sobre el umbral (Income 3 o más${ice.income != null ? `; hoy ${ice.income}` : ''})`, corto: `ICE 3 o más${ice.income != null ? ` (hoy ${ice.income})` : ''}`, paso: 'calificar el ICE (Income 3 o más)', ice: true, href: `#/proyectos/${id}/valor/ice` },
+        { ok: ice.income != null && ice.income >= App.ICE.UMBRAL_OFICINA, txt: `ICE sobre el umbral (Income 3 o más${ice.income != null ? `; hoy ${ice.income}` : ''})`, corto: `ICE 3 o más${ice.income != null ? ` (hoy ${ice.income})` : ''}`, paso: 'calificar el ICE (Income 3 o más)', ice: true, href: `#/proyectos/${id}/info/ice` },
       ];
     } else if (fase.id === 2) {
       sig = Fases.deId(3);

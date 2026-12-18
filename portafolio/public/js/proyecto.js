@@ -8,13 +8,14 @@
   // Orden pedido por la Oficina: lo primero al abrir un proyecto es su cronograma; la información general va al final
   // La hoja de cada iniciativa: Valor reúne la captura de valor, los OKR y el ICE
   const TABS = [['cronograma', 'Cronograma'], ['caso', 'Caso de negocio'], ['riesgos', 'Riesgos'], ['valor', 'Valor'], ['info', 'Información general']].concat(App.AGENDA ? [['comites', 'Comités']] : []);
-  const SUBV = [['captura', 'Captura de valor'], ['okr', 'OKR'], ['ice', 'ICE']];
+  const SUBV = [['captura', 'Captura de valor'], ['okr', 'OKR']]; // el ICE vive en Información general › Priorización
   const VOLVER = { Portafolio: 'al portafolio', Tablero: 'al tablero', Riesgos: 'a Riesgos' };
 
   document.addEventListener('keydown', ev => { if (App.Proyecto && App.Proyecto._teclas) App.Proyecto._teclas(ev); });
   function render(main, params) {
     const [id, tab1, sub1] = params;
-    const tab0 = tab1 === 'captura' || tab1 === 'okr' || tab1 === 'ice' ? 'valor' : tab1;
+    const aIce = tab1 === 'ice' || (tab1 === 'valor' && sub1 === 'ice') || (tab1 === 'info' && sub1 === 'ice'); // enlaces viejos al ICE: van a Priorización
+    const tab0 = aIce ? 'info' : tab1 === 'captura' || tab1 === 'okr' ? 'valor' : tab1;
     const sub = SUBV.some(x => x[0] === (tab1 === 'valor' ? sub1 : tab1)) ? (tab1 === 'valor' ? sub1 : tab1) : App.store.get('ficha.valor', 'captura');
     if (tab0 === 'valor') App.store.set('ficha.valor', sub);
     const tab = TABS.some(t => t[0] === tab0) ? tab0 : 'cronograma';
@@ -67,26 +68,69 @@
       const viejas = todas.filter(c => hayIce && VIEJOS.includes(c.id) && (p.props || {})[c.id] != null && (p.props || {})[c.id] !== '');
       const fila = c => { const v = (p.props || {})[c.id]; const vacio = v == null || v === '' || (Array.isArray(v) && !v.length);
         return `<div class="k"><span class="ic">${App.Tabla.TYPES[c.type].icon}</span>${esc(c.name)}</div><div class="v ${vacio && c.type !== 'check' ? 'empty' : ''}" data-col="${c.id}">${vacio && c.type !== 'check' ? `<div class="c-in">${ro ? '—' : 'Vacío'}</div>` : App.Tabla.renderValue(c, v)}</div>`; };
-      const okrs = App.okrsDe ? App.okrsDe(p) : [];
-      const gente = (p.miembros || []).length ? p.miembros : [].concat((p.props || {}).habilitadores || [], (p.props || {}).realizadores || []).filter(Boolean).map(n => ({ nombre: n, area: '', rol: '' }));
-      const Y = +App.d.today().slice(0, 4), capY = caso ? (caso.captado || []).filter(x => String(x.mes || '').startsWith(Y + '-')).reduce((a, x) => a + (Number(x.valor) || 0), 0) : 0;
+      const okrs = App.okrsDe ? App.okrsDe(p) : [], pr = p.props || {};
+      const Y = +App.d.today().slice(0, 4), capY = caso && App.Valor ? App.Valor.capAnio(caso, Y) : 0;
+      const proyY = caso && App.Valor && App.Valor.proyAnio ? App.Valor.proyAnio(caso, Y) : 0;
       const dos = caso && App.Avance ? App.Avance.dosAnios(f) : 0;
-      const fi = `<div class="fi"><div class="fi-a">
-          <h2>Qué es</h2>
-          <p class="fi-frase ${p.frase ? '' : 'vacia'}" data-h="frase" title="${ro ? '' : 'Clic para editar'}">${p.frase ? esc(p.frase) : (ro ? 'Sin descripción.' : 'Escriba en una frase qué cambia con esta iniciativa.')}</p>
-          ${gente.length ? `<h3>Quiénes participan</h3><div class="fi-gente">${gente.map(m => `<div>${esc(m.nombre)}${m.area || m.rol ? `<span>${esc([m.area, (m.rol || '').toLowerCase()].filter(Boolean).join(', '))}</span>` : ''}</div>`).join('')}</div>` : ''}
-          ${okrs.length ? `<h3>A qué objetivos aporta</h3><ul class="fi-okr">${okrs.map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
-        </div><div class="fi-b">
-          <div><b>${dos ? esc(App.moneyShort(dos, caso.moneda)) : '—'}</b><span>${caso ? 'valor en los dos primeros años del caso' : 'sin caso de negocio todavía'}</span></div>
-          <div><b>${esc(App.moneyShort(capY))}</b><span>capturados en ${Y}</span></div>
-          <div><b>${App.iceOf(p) == null ? '—' : esc(App.num(App.iceOf(p), 1))}</b><span>prioridad (ICE)${ro ? '' : ', <button class="t-lnk" data-p="ice">ver y editar sus datos</button>'}</span></div>
-        </div></div>`;
-      // Fila 2: Ficha (lo esencial) o Todos los campos. Fila 3: cifras y una barra.
-      const vi = App.store.get('ficha.info', 'ficha') === 'campos' ? 'campos' : 'ficha';
-      const kl = `<div class="kl pf-kl fi-kl"><span>Creada <b>${esc(App.d.ago(p.created_at))}</b></span>${p.updated_by_name ? `<span>última edición <b>${esc(p.updated_by_name)}</b>, ${esc(App.d.ago(p.updated_at))}</span>` : ''}${vi === 'campos' && !ro ? '<span>Clic en un campo para editarlo · las columnas se administran en Portafolio → Tabla completa</span>' : ''}</div>`;
-      const barra = `<div class="f3-bar">${kl}<span class="sp"></span>${ro ? '' : '<button class="btn sm" data-p="menu">⋯ Más</button>'}${vi === 'ficha' && !ro ? '<button class="btn primary sm" data-isub="campos">Editar datos</button>' : ''}</div>`;
-      const campos = `<div class="props ${roE ? '' : 'editable'}">${cols.map(fila).join('')}</div>${viejas.length ? `<details class="props-viejas"><summary>${viejas.length} campo${viejas.length === 1 ? '' : 's'} del método anterior (guardado${viejas.length === 1 ? '' : 's'}, ya no se usa${viejas.length === 1 ? '' : 'n'} para el ICE)</summary><div class="props">${viejas.map(fila).join('')}</div></details>` : ''}${vacias.length && !ro ? `<details class="props-viejas"><summary>${vacias.length} campo${vacias.length === 1 ? '' : 's'} que ninguna iniciativa tiene diligenciado${vacias.length === 1 ? '' : 's'}</summary><div class="props">${vacias.map(fila).join('')}</div></details>` : ''}`;
-      box.innerHTML = App.seg('Ver', [['ficha', 'Ficha'], ['campos', 'Todos los campos']], vi, 'data-isub') + barra + (vi === 'ficha' ? fi : campos);
+      // Iniciales con un tono fijo por nombre (siempre el mismo para la misma persona)
+      const TONOS = ['#4B3B8F', '#2E6B8A', '#7A5B2E', '#8A3B5B', '#3B7A5B'];
+      const ini = n => String(n || '').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
+      const tono = n => TONOS[[...String(n)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % TONOS.length];
+      const chip = (n, extra) => `<span class="ig-pp"><i style="background:${tono(n)}">${esc(ini(n))}</i>${esc(n)}${extra ? ` <small>· ${esc(extra)}</small>` : ''}</span>`;
+      const add = (t, attr) => ro ? '' : `<button class="ig-add" ${attr}>${t}</button>`;
+      const col = k => App.S.columns.find(c => c.id === k);
+      const lista = v => Array.isArray(v) ? v.filter(Boolean) : v ? [v] : [];
+      const fr = (k, t, html) => col(k) || k === '_' ? `<span class="ig-k">${esc(t)}</span><span class="ig-v" ${k === '_' ? 'data-ig-inv' : `data-ig-col="${k}"`}>${html}</span>` : '';
+      // Bloque «Qué es»
+      const tv = lista(pr.tipo_valor);
+      const qe = `<section class="ig-blk" id="ig-que"><h3>Qué es</h3>
+        <p class="fi-frase ${p.frase ? '' : 'vacia'}" data-h="frase" title="${ro ? '' : 'Clic para editar'}">${p.frase ? esc(p.frase) : (ro ? 'Sin descripción.' : 'Escriba en una frase qué cambia con esta iniciativa…')}</p>
+        <div class="ig-fr">${fr('tipo_valor', 'Tipo de valor', tv.map(x => `<span class="ig-tg">${esc(x)}</span>`).join('') + add(tv.length ? '+ Agregar' : 'Elegir…', 'data-ig-ed="tipo_valor"'))}
+        ${fr('okrs', 'Aporta a los OKR', okrs.map(o => `<span class="ig-tg">${esc(o)}</span>`).join('') + add(okrs.length ? '+ Agregar' : 'Elegir…', 'data-ig-ed="okrs"'))}</div></section>`;
+      // Bloque «Equipo»
+      const hab = lista(pr.habilitadores), rea = lista(pr.realizadores), ms = p.miembros || [];
+      const eq = `<section class="ig-blk" id="ig-equipo"><h3>Equipo</h3><div class="ig-fr">
+        ${fr('habilitadores', 'Habilitadores', hab.map(n => chip(n)).join('') + add(hab.length ? '+ Agregar' : 'Elegir…', 'data-ig-ed="habilitadores"'))}
+        ${fr('realizadores', 'Realizadores', rea.map(n => chip(n)).join('') + add(rea.length ? '+ Agregar' : 'Elegir…', 'data-ig-ed="realizadores"'))}
+        ${fr('_', 'Equipo de trabajo', ms.map(m => chip(m.nombre, [m.area, (m.rol || '').toLowerCase()].filter(Boolean).join(', '))).join('') + add(ms.length ? 'Editar' : '+ Agregar', 'data-ig-inv'))}</div></section>`;
+      // Bloque «Priorización (ICE)»: la cuenta, cada cifra se fija con un clic
+      const d = App.ICE.detalle(p) || {};
+      const T = (k, v, t) => `<button class="ig-t" data-ig-ice="${k}" ${ro ? 'disabled' : ''} title="${ro ? '' : 'Clic para fijarla a mano o dejarla automática'}"><b>${v == null ? '—' : esc(String(v))}</b><small>${t}</small></button>`;
+      // Nota corta: de dónde sale cada cifra («del caso…», «fijada a mano», «sin marcar»)
+      const notasIce = (d.notas || []).filter(x => !/^Income inicial/.test(x)).map(x => { const nom = x.split(/[ :]/)[0];
+        if (/registrado por la Oficina/.test(x)) return `${nom}: fijado a mano`; if (/^OS/.test(x)) return 'OS: sin marcar, se toma 1 (alineado)';
+        const m = x.match(/\((.*)\)$/); return m ? `${nom}: ${m[1].replace(/^beneficios de los dos primeros años del caso: /, 'caso, ').replace(/ \(la iniciativa ya pasó de Fase 1\)/, '')}` : x; }).join(' · ');
+      const ice = `<section class="ig-blk" id="ig-ice"><h3>Priorización (ICE)</h3>
+        <div class="ig-ice">${T('ice_income', d.income, 'Income')}<span class="op">×</span>${T('ice_confianza', d.conf != null ? d.conf + ' %' : null, 'Confianza')}<span class="op">÷</span>${T('ice_esfuerzo', d.esf != null ? d.esf + ' %' : null, 'Esfuerzo')}<span class="op">×</span>${T('ice_os', d.os != null ? String(d.os).replace('.', ',') : null, 'OS')}<span class="op">=</span><div class="ig-t r"><b>${d.ice == null ? '—' : esc(App.num(d.ice, 1))}</b><small>ICE</small></div></div>
+        <p class="ig-nota">${esc(notasIce)}${d.oficina === false ? ' · Income menor a 3: por debajo del umbral de la Oficina' : ''}.${ro ? '' : ' Clic en una cifra para fijarla a mano.'}</p></section>`;
+      // Bloque «Seguimiento»: fase, revisión DGV y la trazabilidad como línea de tiempo
+      const tz = String(pr.trazabilidad || '').split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{4}-\d{2}-\d{2})\s*[:·-]\s*(.*)$/); return m ? { f: m[1], t: m[2] } : { f: '', t: x }; });
+      const dgvCol = col('revision_dgv'), dgv = pr.revision_dgv;
+      const sg = `<section class="ig-blk" id="ig-seg"><h3>Seguimiento</h3><div class="ig-fr">
+        ${ec ? fr(ec.id, 'Fase', `<button class="ig-fase" data-p="estado" ${ro ? 'disabled' : ''}><span class="pill cl-${App.optColor(ec, estado) || 'gris'}">${esc(estado || 'Sin fase')}</span></button>`) : ''}
+        ${dgvCol ? fr('revision_dgv', dgvCol.name, dgv ? `<button class="ig-tg ig-btn" data-ig-ed="revision_dgv" ${ro ? 'disabled' : ''}>${esc(dgv)}</button>` : add('Elegir…', 'data-ig-ed="revision_dgv"')) : ''}</div>
+        ${col('trazabilidad') ? `<div class="ig-tl">${tz.map(z => `<div>${z.f ? `<b>${esc(z.f)}</b>` : '<b></b>'}<span>${esc(z.t)}</span></div>`).join('') || '<div class="vacia"><b></b><span>Sin notas de trazabilidad.</span></div>'}
+          ${ro ? '' : `<div class="ig-tl-a"><button class="ig-add" data-ig-tz>+ Agregar nota de trazabilidad</button>${tz.length ? '<button class="t-lnk" data-ig-ed="trazabilidad">editar todas</button>' : ''}</div>`}</div>` : ''}</section>`;
+      // Otros campos de la tabla (los que agrega la Oficina), con «+ Agregar» en vez de «Vacío»
+      const CONOC = ['estado', 'trazabilidad', 'habilitadores', 'realizadores', 'ice_income', 'ice_confianza', 'ice_esfuerzo', 'ice_os', 'okrs', 'tipo_valor', 'revision_dgv'];
+      const otros = cols.filter(c => !CONOC.includes(c.id));
+      const filaO = c => { const v = pr[c.id]; const vacio = v == null || v === '' || (Array.isArray(v) && !v.length);
+        return `<div class="k"><span class="ic">${App.Tabla.TYPES[c.type].icon}</span>${esc(c.name)}</div><div class="v ${vacio && c.type !== 'check' ? 'empty' : ''}" data-col="${c.id}">${vacio && c.type !== 'check' ? `<div class="c-in">${ro ? '—' : (c.type === 'select' || c.type === 'multi' || c.type === 'people' ? 'Elegir…' : '+ Agregar')}</div>` : App.Tabla.renderValue(c, v)}</div>`; };
+      const ot = otros.length ? `<section class="ig-blk" id="ig-otros"><h3>Otros datos</h3><div class="props ${roE ? '' : 'editable'}">${otros.map(filaO).join('')}</div></section>` : '';
+      // Columna derecha: las cifras que importan
+      const ranking = App.projectsSorted().filter(x => App.enAlcance(x) && !App.esEjemplo(x)).map(x => ({ id: x.id, v: App.iceOf(x) })).filter(x => x.v != null).sort((a, b) => b.v - a.v);
+      const puesto = ranking.findIndex(x => x.id === id);
+      const kp = `<aside class="ig-kp">
+        <div><b>${dos ? esc(App.moneyShort(dos, caso.moneda)) : '—'}</b><span>${caso ? 'valor en los dos primeros años del caso' : 'sin caso de negocio todavía'}</span></div>
+        <div><b>${esc(App.moneyShort(capY))}</b><span>capturados en ${Y}${proyY > 0 ? ` · ${Math.round(capY / proyY * 100)} % de lo proyectado` : ''}</span></div>
+        <div><b>${d.ice == null ? '—' : esc(App.num(d.ice, 1))}</b><span>ICE${puesto >= 0 ? ` · puesto ${puesto + 1} de ${ranking.length} en el portafolio` : ''}</span></div>
+        ${viejas.length ? `<details class="ig-viejas"><summary>${viejas.length} campo${viejas.length === 1 ? '' : 's'} del método anterior</summary><div class="props">${viejas.map(fila).join('')}</div><p class="ig-nota">Quedan guardados; el ICE ya no los usa.</p></details>` : ''}
+      </aside>`;
+      const kl = `<div class="kl pf-kl fi-kl"><span>Creada <b>${esc(App.d.ago(p.created_at))}</b></span>${p.updated_by_name ? `<span>última edición <b>${esc(p.updated_by_name)}</b>, ${esc(App.d.ago(p.updated_at))}</span>` : ''}${ro ? '' : '<span>Todo se edita en su lugar, con un clic</span>'}</div>`;
+      const barra = `<div class="f3-bar">${kl}<span class="sp"></span>${ro ? '' : '<button class="btn sm" data-p="menu">⋯ Más</button>'}</div>`;
+      const IRA = [['ig-que', 'Qué es'], ['ig-equipo', 'Equipo'], ['ig-ice', 'Priorización (ICE)'], ['ig-seg', 'Seguimiento']].concat(otros.length ? [['ig-otros', 'Otros datos']] : []);
+      box.innerHTML = App.seg('Ir a', IRA, aIce ? 'ig-ice' : 'ig-que', 'data-ig-ir') + barra + `<div class="ig"><div class="ig-a">${qe}${eq}${ice}${sg}${ot}</div>${kp}</div>`;
+      if (aIce) requestAnimationFrame(() => { const bl = document.getElementById('ig-ice'); if (bl) bl.scrollIntoView({ block: 'start' }); });
     } else if (tab === 'cronograma') {
       // El cronograma con sus novedades al lado (en pantallas angostas, debajo)
       const abierto = App.store.get('nv.panel', true);
@@ -100,7 +144,7 @@
     } else if (tab === 'valor') {
       box.innerHTML = `${App.seg('Ver', SUBV.map(([k, t]) => [k, t, k === 'okr' && nOkr ? ` <span class="n">${nOkr}</span>` : k === 'captura' && pendCap ? ` <span class="n a">${pendCap} por confirmar</span>` : '']), sub, 'data-vsub')}<div id="pSub"></div>`;
       const sb = $('#pSub', box);
-      if (sub === 'okr') App.Valor.okrProyecto(sb, id); else if (sub === 'ice') iceVista(sb, p, ro); else App.Valor.captura(sb, id);
+      if (sub === 'okr') App.Valor.okrProyecto(sb, id); else App.Valor.captura(sb, id);
     } else if (tab === 'riesgos') {
       App.Riesgos.render(box, id); // la IA es un botón dentro de la barra de filtros de riesgos
     } else {
@@ -123,6 +167,16 @@
       const s = e.target.closest('[data-ses]'); if (s) return App.Agenda.openSession(s.dataset.ses);
       const fr = e.target.closest('[data-h=frase]'); if (fr && !roE) return App.editText(fr, p.frase || '', { placeholder: 'En una frase: qué cambia con esta iniciativa', width: 420, onSave: v => App.guard(async () => { await App.patch('projects', id, { frase: String(v || '').slice(0, 500) }); App.render(); }) });
       if (tab === 'info' && !roE) { const v = e.target.closest('.props .v'); if (v && !e.target.closest('a') && (!ro || (v.dataset.col !== (ec && ec.id) && v.dataset.col !== tc.id))) return App.Tabla.openEditor(v, id, v.dataset.col); }
+      const irB = e.target.closest('[data-ig-ir]'); if (irB) { const bl = document.getElementById(irB.dataset.igIr); box.querySelectorAll('[data-ig-ir]').forEach(x => x.classList.toggle('on', x === irB)); if (bl) bl.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (tab === 'info' && !roE) {
+        if (e.target.closest('[data-ig-inv]') && App.PlanHost) return App.PlanHost.involucrados(id);
+        const tzb = e.target.closest('[data-ig-tz]');
+        if (tzb) return App.editText(tzb, '', { placeholder: 'Qué pasó, p. ej. «Se aprobó el piloto en comité»', width: 420, onSave: v => { v = String(v || '').trim(); if (!v) return; const hoyS = App.d.today(), fch = `${hoyS.slice(8, 10)}/${hoyS.slice(5, 7)}`, prev = String((p.props || {}).trazabilidad || '').trim();
+          App.guard(async () => { await App.patch('projects', id, { props: { trazabilidad: (`${fch}: ${v}` + (prev ? '\n' + prev : '')).slice(0, 4000) } }); App.toast('Nota agregada'); App.render(); }); } });
+        const ik = e.target.closest('[data-ig-ice]'); if (ik && !ro) return iceFactor(ik, p, ik.dataset.igIce);
+        const ed = e.target.closest('[data-ig-ed]') || (!e.target.closest('[data-p]') && e.target.closest('[data-ig-col]'));
+        if (ed) { const k = ed.dataset.igEd || ed.dataset.igCol; if (ro && k === (ec && ec.id)) return; return App.Tabla.openEditor(ed, id, k); }
+      }
       const b = e.target.closest('[data-p]'); if (!b || ro) return;
       const a = b.dataset.p;
       if (a === 'titulo') App.Tabla.openEditor(b, id, tc.id);
@@ -189,6 +243,23 @@
     box.innerHTML = `<div class="vl-bar"><div class="vl-res"><span><b>${d.ice == null ? '—' : esc(App.num(d.ice, 1))}</b>ICE</span><span>${d.oficina ? 'va a la Oficina de Valor (Income 3 o más)' : d.income != null ? 'por debajo del umbral de la Oficina' : ''}</span></div><span class="sp"></span>${ro ? '' : '<button class="btn primary sm" data-p="ice">Editar ICE</button>'}</div>
       <p class="faint vl-nota">ICE = Income × Confianza ÷ Esfuerzo × OS. Con caso de negocio, el Income sale del caso (el registrado antes queda como Income inicial). Confianza y Esfuerzo que no registre la Oficina se calculan con el caso y el cronograma.</p>
       <div class="ice-f">${F.map(([t, v, s, nota]) => `<div><b>${v == null ? '—' : esc(String(v))}</b><span class="t">${t}</span><small>${esc(s)}</small>${nota ? `<small class="nota">${esc(nota)}</small>` : ''}</div>`).join('')}</div>`;
+  }
+  // Cada cifra del ICE se fija a mano o se deja automática, desde la misma cuenta
+  function iceFactor(anchor, p, k) {
+    const I = App.ICE, v = p.props || {};
+    const auto = I.detalle({ ...p, props: { ...v, ice_income: null, ice_confianza: null, ice_esfuerzo: null, ice_os: null } }) || {};
+    const RANGO = ['≤ $50 M', '$51–200 M', '$201–600 M', '$601 M–1.200 M', '$1.201–2.200 M', '$2.201–4.200 M', '$4.201–8.200 M', '$8.201–16.200 M', '> $16.201 M'];
+    const colOS = App.S.columns.find(c => c.id === 'ice_os'), opOS = ((colOS && colOS.options) || []).map(o => o.label || o.name || o);
+    const A = { ice_income: auto.income, ice_confianza: auto.conf != null ? auto.conf + ' %' : null, ice_esfuerzo: auto.esf != null ? auto.esf + ' %' : null, ice_os: 1 }[k];
+    const head = { ice_income: 'Income: dinero captado o ahorrado a dos años', ice_confianza: 'Confianza en que el impacto se materialice', ice_esfuerzo: 'Esfuerzo: tiempo de implementación', ice_os: 'Alineación con los objetivos del semestre' }[k];
+    const ops = k === 'ice_income' ? I.FIB.map((n, i) => ({ id: String(n), label: `${n}`, sub: RANGO[i] }))
+      : k === 'ice_os' ? [[0.75, 'No alineado'], [1, 'Alineado'], [1.25, 'Prioridad del semestre']].map(([n, t]) => ({ id: String(n), label: String(n).replace('.', ','), sub: t }))
+      : (k === 'ice_confianza' ? [[100, 'total'], [75, 'alta'], [50, 'media'], [25, 'baja']] : [[100, '6 meses o más'], [75, '4 a 6 meses'], [50, '2 a 4 meses'], [25, 'menos de 2 meses']]).map(([n, t]) => ({ id: String(n), label: n + ' %', sub: t }));
+    App.menu(anchor, [{ head: App.esc(head) }, { id: '', label: 'Automático', sub: A != null ? `hoy da ${String(A).replace('.', ',')}` : 'sin datos para calcularlo' }, '-', ...ops], val => {
+      let nv = val === '' ? null : Number(val);
+      if (k === 'ice_os' && nv != null) nv = opOS.find(o => I.leeOS(o) === nv) || String(nv).replace('.', ',');
+      App.guard(async () => { await App.patch('projects', p.id, { props: { [k]: nv } }); App.toast('ICE actualizado'); App.render(); });
+    }, 260);
   }
   function iceEditor(anchor, p) {
     const I = App.ICE, v = p.props || {};

@@ -495,10 +495,10 @@
   }
 
   /* ---------- Involucrados del proyecto (nombre, área, rol) ---------- */
-  function involucrados() {
-    if (!cur || !cur.pid) return;
-    const p = App.byId('projects', cur.pid); if (!p) return;
-    const ro = !editable();
+  function involucrados(pidX) {
+    const pid = pidX || (cur && cur.pid); if (!pid) return;
+    const p = App.byId('projects', pid); if (!p) return;
+    const ro = pidX ? !App.canEdit() : !editable();
     let ms = clonar(p.miembros || []);
     const fila = (m, i) => `<tr data-i="${i}"><td><input class="fld" data-k="nombre" value="${esc(m.nombre || '')}" list="pdGente" ${ro ? 'readonly' : ''} placeholder="Nombre"></td><td><input class="fld" data-k="area" value="${esc(m.area || '')}" list="pdAreas" ${ro ? 'readonly' : ''} placeholder="Área"></td><td><input class="fld" data-k="rol" value="${esc(m.rol || '')}" ${ro ? 'readonly' : ''} placeholder="Rol"></td>${ro ? '' : '<td><button class="btn sm" data-q="1" title="Quitar">✕</button></td>'}</tr>`;
     const pintarLista = () => {
@@ -520,7 +520,7 @@
       if (okb && !okb.disabled) {
         okb.disabled = true; leer();
         const limpios = ms.filter(m => m.nombre).map(m => ({ nombre: m.nombre.slice(0, 120), area: (m.area || '').slice(0, 120), rol: (m.rol || '').slice(0, 120) }));
-        App.guard(async () => { await App.patch('projects', p.id, { miembros: limpios }); App.closeDrawer(); toast('✓ Involucrados guardados'); if (cur && cur.pid === p.id) { cur.M = modelo(p.id); pintar(); } }).finally(() => { okb.disabled = false; });
+        App.guard(async () => { await App.patch('projects', p.id, { miembros: limpios }); App.closeDrawer(); toast('✓ Involucrados guardados'); if (pidX) App.render(); else if (cur && cur.pid === p.id) { cur.M = modelo(p.id); pintar(); } }).finally(() => { okb.disabled = false; });
       }
     });
   }
@@ -898,6 +898,6 @@
 
   window.addEventListener('resize', () => { if (cur && document.body.contains(cur.el)) { if (optsDe().zoom === 'ajustar') pintar(); else P.dibujarLineas(); } });
 
-  App.PlanHost = { lineas: () => requestAnimationFrame(() => P.dibujarLineas()), render, renderPortafolio, ocupado, deshacer, modelo, aModelo, aNativo };
+  App.PlanHost = { involucrados, lineas: () => requestAnimationFrame(() => P.dibujarLineas()), render, renderPortafolio, ocupado, deshacer, modelo, aModelo, aNativo };
   App.views.cronograma = { render: seccion };
 })();

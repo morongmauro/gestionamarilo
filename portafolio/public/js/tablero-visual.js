@@ -72,7 +72,7 @@
     return `<section class="tv-p tv-ice">${head}<div class="tv-lg">${[1, 2, 3].map(k => `<span><i style="background:${FC[k]};border-radius:50%"></i>Fase ${k}</span>`).join('')}</div>
       <div class="tv-ic-l">${con.map(z => `<a class="tv-ic" href="${ir(z.p)}" title="${esc(nom(z.p))}: ICE ${esc(App.num(z.v, 1))}"><span class="nm">${esc(nom(z.p))}</span><span class="tr">${marcas.map(v => `<u style="left:${pc(v)}%"></u>`).join('')}<i style="left:${pc(z.v)}%;background:${FC[z.f] || '#B9B3C7'}"></i></span><span class="vl">${esc(App.num(z.v, 1))}</span></a>`).join('')}
       <div class="tv-ic tv-ic-ax"><span></span><span class="tr">${marcas.map(v => `<em style="left:${pc(v)}%">${v}</em>`).join('')}</span><span></span></div></div>
-      ${sin.length ? `<p class="tv-nota">Sin ICE calificado (${sin.length}): ${sin.slice(0, 12).map(z => `<a href="${ir(z.p, 'valor/ice')}">${esc(nom(z.p))}</a>`).join(', ')}${sin.length > 12 ? '…' : ''}.</p>` : ''}</section>`;
+      ${sin.length ? `<p class="tv-nota">Sin ICE calificado (${sin.length}): ${sin.slice(0, 12).map(z => `<a href="${ir(z.p, 'info/ice')}">${esc(nom(z.p))}</a>`).join(', ')}${sin.length > 12 ? '…' : ''}.</p>` : ''}</section>`;
   }
 
   function datos() {
@@ -319,7 +319,7 @@
       const t = e.target.closest('[data-dv]'); if (!t) return;
       if (App.aud() && t.dataset.dv === 'kpi:rev') return App.go('#/agenda');
       const [k, ...rest] = t.dataset.dv.split(':'), v = rest.join(':');
-      if (k === 'pts') return detalle(t, 'Iniciativas en el mismo punto', v.split(',').map(id => App.byId('projects', id)).filter(Boolean).map(p => ({ nombre: nom(p), sub: (d => 'Income ' + (d.income || '—') + ', esfuerzo ' + (d.esf || '—') + ' %')(App.ICE.detalle(p) || {}), href: ir(p, 'valor/ice') })));
+      if (k === 'pts') return detalle(t, 'Iniciativas en el mismo punto', v.split(',').map(id => App.byId('projects', id)).filter(Boolean).map(p => ({ nombre: nom(p), sub: (d => 'Income ' + (d.income || '—') + ', esfuerzo ' + (d.esf || '—') + ' %')(App.ICE.detalle(p) || {}), href: ir(p, 'info/ice') })));
       if (k === 'anio') { const y = +v, G = App.GRUPO_IDS; return detalle(t, `Valor a crear/capturar en ${y}`, D.X.map(x => ({ x, val: G.reduce((a, g) => a + D.ofGx(x, g, y), 0), cap: G.reduce((a, g) => a + D.capGx(x, g, y), 0) })).filter(z => z.val > 0 || z.cap > 0).sort((a, b) => b.val - a.val).map(z => ({ nombre: nom(z.x.p), sub: `${z.x.base === 'caso' ? 'según su caso' : 'cifra de Notion'}${z.cap ? `, capturado ${m(z.cap)}` : ''}`, v: m(z.val), href: ir(z.x.p, 'valor/captura') }))); }
       if (k === 'mes') { const i = +v, l = D.capPor[i].sort((a, b) => b.v - a.v); return detalle(t, `Capturado en ${App.d.MESES ? App.d.MESES[i] : App.d.MES3[i]} de ${Y}`, l.map(z => ({ nombre: nom(z.x.p), v: m(z.v), href: ir(z.x.p, 'caso') }))); }
       if (k === 'fase') {

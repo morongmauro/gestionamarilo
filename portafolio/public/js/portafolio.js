@@ -427,7 +427,7 @@
       <div class="pf-mh"><div class="pf-mf">${chip('', 'Todas')}${chip('1', 'Fase 1')}${chip('2', 'Fase 2')}${chip('3', 'Fase 3')}</div>
         <div class="t-lgd"><span><i style="background:#5B9BEA"></i>Fase 1</span><span><i style="background:#F08A5D"></i>Fase 2</span><span><i style="background:#3FC293"></i>Fase 3</span><span><i style="background:#B9B5C6"></i>Fuera del flujo</span><span>Un número dentro del punto: varias iniciativas en el mismo lugar</span></div></div>
       <div class="pf-mg"><svg id="pfMapa" class="t-viz" height="480" role="img" aria-label="Iniciativas por ICE e Income"></svg>
-        <ol class="pf-rank" aria-label="Iniciativas por ICE, de mayor a menor"><li class="h"><span>Por ICE, de mayor a menor</span><b>ICE</b></li>${pts.map((z, k) => `<li data-pid="${z.r.p.id}"><a href="#/proyectos/${z.r.p.id}/valor/ice"><em>${k + 1}</em><span class="nm" title="${esc(App.projectName(z.r.p))}">${esc(App.projectName(z.r.p))}</span><i style="background:${colorFase(z.r.x.estado)}"></i><b>${esc(App.num(z.d.ice, 1))}</b></a></li>`).join('') || '<li class="faint">Ninguna con ICE en esta fase.</li>'}</ol></div>
+        <ol class="pf-rank" aria-label="Iniciativas por ICE, de mayor a menor"><li class="h"><span>Por ICE, de mayor a menor</span><b>ICE</b></li>${pts.map((z, k) => `<li data-pid="${z.r.p.id}"><a href="#/proyectos/${z.r.p.id}/info/ice"><em>${k + 1}</em><span class="nm" title="${esc(App.projectName(z.r.p))}">${esc(App.projectName(z.r.p))}</span><i style="background:${colorFase(z.r.x.estado)}"></i><b>${esc(App.num(z.d.ice, 1))}</b></a></li>`).join('') || '<li class="faint">Ninguna con ICE en esta fase.</li>'}</ol></div>
       <div class="t-pie"><span class="t-tag">${pts.length} en el mapa${sin ? `, ${sin} sin ICE no aparecen` : ''}. Pase el mouse por un nombre de la lista para ubicarla en el mapa.</span></div></section>`;
   }
   function dibujarMapa(svg, vis, main) {
@@ -461,7 +461,7 @@
     gs.forEach(g => { const nm = g.l.map(z => App.projectName(z.r.p)), tip = `${nm.map(esc).join('\n')}\nICE ${App.num(g.d.ice, 1)}, Income ${g.d.income}`;
       const pids = g.l.map(z => z.r.p.id).join(',');
       h += g.l.length === 1
-        ? `<a href="#/proyectos/${g.l[0].r.p.id}/valor/ice"><circle data-pids="${pids}" cx="${g.x}" cy="${g.y}" r="${g.r}" fill="${fase(g.l)}" stroke="var(--card)" stroke-width="2"><title>${tip}</title></circle></a>`
+        ? `<a href="#/proyectos/${g.l[0].r.p.id}/info/ice"><circle data-pids="${pids}" cx="${g.x}" cy="${g.y}" r="${g.r}" fill="${fase(g.l)}" stroke="var(--card)" stroke-width="2"><title>${tip}</title></circle></a>`
         : `<g class="pf-bur" data-grupo="${pids}"><circle data-pids="${pids}" cx="${g.x}" cy="${g.y}" r="${g.r}" fill="${fase(g.l)}" stroke="var(--card)" stroke-width="2"><title>${tip}\nClic para ver cuáles</title></circle><text x="${g.x}" y="${g.y + 4}" text-anchor="middle" class="pf-n">${g.l.length}</text></g>`; });
     // Nombres: se ponen donde caben, sin taparse entre sí ni tapar puntos; el resto aparece al pasar el mouse
     // los rótulos de los cuadrantes y de las líneas también ocupan su lugar
@@ -482,7 +482,7 @@
     if (lista) { lista.onmouseover = e => { const li = e.target.closest('li[data-pid]'); svg.querySelectorAll('circle.hl').forEach(c => c.classList.remove('hl')); svg.classList.toggle('foco', !!li); if (li) svg.querySelectorAll('circle[data-pids]').forEach(c => { if (c.dataset.pids.split(',').includes(li.dataset.pid)) c.classList.add('hl'); }); };
       lista.onmouseleave = () => { svg.classList.remove('foco'); svg.querySelectorAll('circle.hl').forEach(c => c.classList.remove('hl')); }; }
     svg.onclick = e => { const g = e.target.closest('[data-grupo]'); if (!g) return; const l = g.dataset.grupo.split(',').map(id => App.byId('projects', id)).filter(Boolean);
-      App.openPop(g, `<div class="lbl">${l.length} iniciativas en el mismo punto</div><div class="tv-dl">${l.map(p => `<a class="tv-di" href="#/proyectos/${p.id}/valor/ice"><span class="t">${esc(App.projectName(p))}</span><i class="ico ico-flecha"></i></a>`).join('')}</div>`, { width: 300, nofocus: true }); };
+      App.openPop(g, `<div class="lbl">${l.length} iniciativas en el mismo punto</div><div class="tv-dl">${l.map(p => `<a class="tv-di" href="#/proyectos/${p.id}/info/ice"><span class="t">${esc(App.projectName(p))}</span><i class="ico ico-flecha"></i></a>`).join('')}</div>`, { width: 300, nofocus: true }); };
   }
 
   // Exportar a Excel (.xlsx) lo que se ve en la tabla (con sus filtros)
