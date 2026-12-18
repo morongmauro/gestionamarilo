@@ -1062,7 +1062,7 @@ tr.lb-drop td,tr.lb-drop th{box-shadow:inset 0 2px 0 #FFC900}
 .cf2 .cf-tip{min-width:240px}
 
 /* ---------- Caso de negocio: una barra arriba, hojas abajo, más alto para el libro ---------- */
-#main.ficha-caso .av-next,#main.ficha-caso .nv-ult,#main.ficha-caso .av-line{display:none}
+#main.ficha-caso .av-next,#main.ficha-caso .av-line{display:none}
 .cs-herr{display:none;align-items:center;gap:6px}
 .en-hoja .cs-herr{display:inline-flex}
 .cs-pie{position:sticky;bottom:0;z-index:20;margin:0;padding:4px 6px;gap:2px;border-top:0;border-radius:14px 14px 0 0;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 -6px 18px rgba(22,11,41,.06)}

@@ -704,9 +704,9 @@
         ${p && ed ? `<button class="btn sm ic" data-ph="undo" ${n ? '' : 'disabled'} title="${n ? 'Deshacer: ' + esc(pila.filter(x => x.pid === cur.pid).slice(-1)[0].desc) + ' (Ctrl+Z)' : 'Nada que deshacer'}" aria-label="Deshacer">↶</button>` : ''}
         ${p && App.Novedades && !App.store.get('nv.panel', true) ? `<button class="btn sm" data-ph="nvver" title="Mostrar el panel de novedades">Novedades${App.Novedades.lista(p.id).length ? ' ' + App.Novedades.lista(p.id).length : ''}</button>` : ''}
         ${p && ed && App.Novedades && !enFicha ? '<button class="btn amarillo sm" data-ph="novedad" title="Contar qué avanzó, qué está bloqueado o qué se decidió">+ Novedad</button>' : ''}
-        ${p && ed ? '<button class="btn primary sm" data-ph="nueva">+ Actividad</button>' : ''}
         ${App.zoomCtl('crono')}
         ${mesa ? '<button class="btn sm mesa-btn on" data-ph="mesa" title="Volver a la vista normal (Esc)">✕ Salir de mesa</button>' : `<button class="btn sm" data-ph="mas" aria-haspopup="menu">⋯ Más</button>`}
+        ${p && ed ? '<button class="btn primary sm" data-ph="nueva">+ Actividad</button>' : ''}
       </span>`;
   }
 
@@ -729,7 +729,9 @@
       return;
     }
     body.onclick = null;
-    head.innerHTML = cabecera();
+    // Fila 2: la parte de la sección (Gantt o Tabla), con el mismo selector de las demás secciones de la ficha
+    head.innerHTML = App.seg('Ver como', [['gantt', 'Gantt'], ['tabla', 'Tabla completa']], o.vista === 'tabla' ? 'tabla' : 'gantt', 'data-ph-vista') + cabecera();
+    o.segVista = true;
     const wrap = $('#pl-wrap', body), keep = wrap ? [wrap.scrollLeft, wrap.scrollTop] : null;
     o.barraExtra = acciones();
     o.vacioHtml = cur.pid ? (editable() ? 'Escriba el nombre de la primera etapa abajo («＋ Nueva etapa») y Enter. También puede pegar filas copiadas de Excel.' : 'Aún no hay actividades en este plan.') : 'Aún no hay actividades en ninguna iniciativa.';
@@ -777,6 +779,7 @@
     });
     $('.plan-cerrado', el).addEventListener('click', ev => { const b = ev.target.closest('[data-pc]'); if (!b) return; cur.abrir = b.dataset.pc === 'abrir'; pintar(); });
     el.addEventListener('click', ev => {
+      const sv = ev.target.closest('[data-ph-vista]'); if (sv) return window.planSetOpt('vista', sv.dataset.phVista);
       const b = ev.target.closest('[data-ph]'); if (!b || b.disabled) return;
       const a = b.dataset.ph;
       if (a === 'undo') deshacer();

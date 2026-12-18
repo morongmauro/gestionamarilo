@@ -348,6 +348,9 @@ document.addEventListener('keydown', e => {
    Cada filtro es un botón con su nombre y lo elegido («Fase  Todas»). Al hacer clic despliega su lista debajo,
    como una pestaña; nunca se abre hacia el lado. De una opción (se elige y se cierra) o de varias (casillas). */
 App.fdd = (k, label, valor, { on, title, attr = 'data-fdd' } = {}) => `<button type="button" class="fdd${on ? ' on' : ''}" ${attr}="${App.esc(k)}" aria-haspopup="listbox"${title ? ` title="${App.esc(title)}"` : ''}><span>${App.esc(label)}</span>${valor != null && valor !== '' ? `<em>${App.esc(valor)}</em>` : ''}</button>`;
+// Selector de la parte de una sección (fila 2 de la ficha): segmentos pegados, la parte abierta en blanco.
+// items: [[clave, texto, extraHtml?], …] y '|' para un separador. attr: el data-* que lleva la clave.
+App.seg = (label, items, on, attr = 'data-seg', cls = '') => `<div class="f2 no-print ${cls}">${label ? `<span class="f2-k">${App.esc(label)}</span>` : ''}<div class="seg" role="tablist">${items.map(x => x === '|' ? '<i aria-hidden="true"></i>' : `<button type="button" role="tab" ${attr}="${App.esc(x[0])}" class="${x[0] === on ? 'on' : ''}" aria-selected="${x[0] === on}">${App.esc(x[1])}${x[2] || ''}</button>`).join('')}</div></div>`;
 // o: { titulo, ops: [{ v, t, sub, n, sep }], sel, multi, onPick(v | [v]), atajos: [{ t, v }], pie (html), onPie(e), buscar, ancho }
 App.fddLista = (anchor, o) => {
   const esc = App.esc, nn = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

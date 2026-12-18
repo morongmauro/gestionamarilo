@@ -81,9 +81,12 @@
           <div><b>${esc(App.moneyShort(capY))}</b><span>capturados en ${Y}</span></div>
           <div><b>${App.iceOf(p) == null ? '—' : esc(App.num(App.iceOf(p), 1))}</b><span>prioridad (ICE)${ro ? '' : ', <button class="t-lnk" data-p="ice">ver y editar sus datos</button>'}</span></div>
         </div></div>`;
-      const barra = `<div class="vl-bar"><div class="vl-res"><span>Creada <b>${esc(App.d.ago(p.created_at))}</b></span>${p.updated_by_name ? `<span>última edición <b>${esc(p.updated_by_name)}</b>, ${esc(App.d.ago(p.updated_at))}</span>` : ''}</div><span class="sp"></span>${ro ? '' : '<button class="btn primary sm" data-p="editar">Editar datos</button><button class="btn sm" data-p="menu">⋯ Más</button>'}</div>`;
-      box.innerHTML = barra + fi + `<details class="fi-campos"><summary>Todos los campos de la iniciativa</summary><div class="props ${roE ? '' : 'editable'}">${cols.map(fila).join('')}</div>${viejas.length ? `<details class="props-viejas"><summary>${viejas.length} campo${viejas.length === 1 ? '' : 's'} del método anterior (guardado${viejas.length === 1 ? '' : 's'}, ya no se usa${viejas.length === 1 ? '' : 'n'} para el ICE)</summary><div class="props">${viejas.map(fila).join('')}</div></details>` : ''}${vacias.length && !ro ? `<details class="props-viejas"><summary>${vacias.length} campo${vacias.length === 1 ? '' : 's'} que ninguna iniciativa tiene diligenciado${vacias.length === 1 ? '' : 's'}</summary><div class="props">${vacias.map(fila).join('')}</div></details>` : ''}
-        <div class="meta-line">Creado ${esc(App.d.ago(p.created_at))}${p.updated_by_name ? `, Última edición: ${esc(p.updated_by_name)}, ${esc(App.d.ago(p.updated_at))}` : ''}${ro ? '' : ', Las columnas se administran en Portafolio → Tabla completa'}</div></details>`;
+      // Fila 2: Ficha (lo esencial) o Todos los campos. Fila 3: cifras y una barra.
+      const vi = App.store.get('ficha.info', 'ficha') === 'campos' ? 'campos' : 'ficha';
+      const kl = `<div class="kl pf-kl fi-kl"><span>Creada <b>${esc(App.d.ago(p.created_at))}</b></span>${p.updated_by_name ? `<span>última edición <b>${esc(p.updated_by_name)}</b>, ${esc(App.d.ago(p.updated_at))}</span>` : ''}${vi === 'campos' && !ro ? '<span>Clic en un campo para editarlo · las columnas se administran en Portafolio → Tabla completa</span>' : ''}</div>`;
+      const barra = `<div class="f3-bar">${kl}<span class="sp"></span>${ro ? '' : '<button class="btn sm" data-p="menu">⋯ Más</button>'}${vi === 'ficha' && !ro ? '<button class="btn primary sm" data-isub="campos">Editar datos</button>' : ''}</div>`;
+      const campos = `<div class="props ${roE ? '' : 'editable'}">${cols.map(fila).join('')}</div>${viejas.length ? `<details class="props-viejas"><summary>${viejas.length} campo${viejas.length === 1 ? '' : 's'} del método anterior (guardado${viejas.length === 1 ? '' : 's'}, ya no se usa${viejas.length === 1 ? '' : 'n'} para el ICE)</summary><div class="props">${viejas.map(fila).join('')}</div></details>` : ''}${vacias.length && !ro ? `<details class="props-viejas"><summary>${vacias.length} campo${vacias.length === 1 ? '' : 's'} que ninguna iniciativa tiene diligenciado${vacias.length === 1 ? '' : 's'}</summary><div class="props">${vacias.map(fila).join('')}</div></details>` : ''}`;
+      box.innerHTML = App.seg('Ver', [['ficha', 'Ficha'], ['campos', 'Todos los campos']], vi, 'data-isub') + barra + (vi === 'ficha' ? fi : campos);
     } else if (tab === 'cronograma') {
       // El cronograma con sus novedades al lado (en pantallas angostas, debajo)
       const abierto = App.store.get('nv.panel', true);
@@ -95,7 +98,7 @@
       if (at.length) setTimeout(() => { const bx = $('#pTab', main); if (bx && !bx.querySelector('.tv-atip')) bx.insertAdjacentHTML('afterbegin', `<div class="tv-atip"><i class="ico ico-alerta"></i><span><b>Revisar las cifras:</b> en ${at.map(z => z.y).join(' y ')} este caso aporta ${at.map(z => App.moneyShort(z.top.v)).join(' y ')}, más de 4 veces lo que suma todo el portafolio en un año normal (${App.moneyShort(at[0].med)}). Confirme que las cifras están en la unidad correcta (pesos o millones).</span></div>`); }, 0);
       App.Caso.editor(box, id);
     } else if (tab === 'valor') {
-      box.innerHTML = `<nav class="vl-sub ps-sub">${SUBV.map(([k, t]) => `<a href="#/proyectos/${id}/valor/${k}" class="${k === sub ? 'on' : ''}">${t}${k === 'okr' && nOkr ? ` <span class="n">${nOkr}</span>` : ''}${k === 'captura' && pendCap ? ` <span class="n a">${pendCap}</span>` : ''}</a>`).join('')}</nav><div id="pSub"></div>`;
+      box.innerHTML = `${App.seg('Ver', SUBV.map(([k, t]) => [k, t, k === 'okr' && nOkr ? ` <span class="n">${nOkr}</span>` : k === 'captura' && pendCap ? ` <span class="n a">${pendCap} por confirmar</span>` : '']), sub, 'data-vsub')}<div id="pSub"></div>`;
       const sb = $('#pSub', box);
       if (sub === 'okr') App.Valor.okrProyecto(sb, id); else if (sub === 'ice') iceVista(sb, p, ro); else App.Valor.captura(sb, id);
     } else if (tab === 'riesgos') {
@@ -115,6 +118,8 @@
       if (ne) return App.pickList(ne, { multi: false, placeholder: 'Buscar iniciativa…', empty: 'No hay iniciativas', selected: [id],
         items: ids.map(x => ({ id: x, label: nomb(x), color: App.projectColor(App.byId('projects', x)) })), onSave: x => { if (x && x !== id) App.go(ir(x)); } });
       const cp = e.target.closest('[data-comp]'); if (cp) return compartirMenu(cp, tab, sub, id);
+      const is = e.target.closest('[data-isub]'); if (is) { App.store.set('ficha.info', is.dataset.isub); return App.render(); }
+      const vs = e.target.closest('[data-vsub]'); if (vs) return App.go(`#/proyectos/${id}/valor/${vs.dataset.vsub}`);
       const s = e.target.closest('[data-ses]'); if (s) return App.Agenda.openSession(s.dataset.ses);
       const fr = e.target.closest('[data-h=frase]'); if (fr && !roE) return App.editText(fr, p.frase || '', { placeholder: 'En una frase: qué cambia con esta iniciativa', width: 420, onSave: v => App.guard(async () => { await App.patch('projects', id, { frase: String(v || '').slice(0, 500) }); App.render(); }) });
       if (tab === 'info' && !roE) { const v = e.target.closest('.props .v'); if (v && !e.target.closest('a') && (!ro || (v.dataset.col !== (ec && ec.id) && v.dataset.col !== tc.id))) return App.Tabla.openEditor(v, id, v.dataset.col); }
@@ -125,7 +130,7 @@
       if (a === 'ice') return iceEditor(b, p);
       if (a === 'avanzar' && ec) { const nueva = b.dataset.fase; if (!confirm(`¿Pasar «${App.projectName(p)}» a ${nueva}?\n\nQueda como novedad automática. Si lo decidió el comité, regístralo también en la sesión.`)) return;
         return App.guard(async () => { await App.patch('projects', id, { props: { [ec.id]: nueva } }); App.toast('Cambió de fase'); App.render(); }); }
-      if (a === 'editar') { const d = $('.fi-campos', main); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+      if (a === 'editar') { App.store.set('ficha.info', 'campos'); return App.render(); }
       if (a === 'agendar') App.Agenda.openNewSession(App.d.add(App.d.today(), 7), { proyectos: [id] });
       if (a === 'ia') return App.guard(async () => { await App.patch('projects', id, { ia: 'no' }); App.toast('Ya no se marca como iniciativa de IA'); App.render(); });
       if (a === 'menu') App.menu(b, [{ id: 'ia', label: App.esIA(p) ? 'Quitar la marca de IA' : 'Marcar como iniciativa de IA' }, { id: 'agenda', label: 'Agendar en comité' }, '-', { id: 'del', label: 'Eliminar iniciativa', danger: true }], m => {

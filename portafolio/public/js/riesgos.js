@@ -176,17 +176,18 @@
         <div class="rk-ac">${accionHTML(r)}</div><div class="rk-st">${esc(estTxt(r))}</div><span class="rk-chev" aria-hidden="true">${S.abierto === r.id ? '˄' : '˅'}</span></div>${S.abierto === r.id ? detalleHTML(p, r, ro) : ''}`;
     const clave = r => (S.grupo === 'vinc' ? vinculoTxt(p, r) : S.grupo === 'area' ? ((r.area || '').trim() || 'Sin área') : catLabel(r.categoria));
     const cuerpo = !S.grupo ? vis.map(fila).join('') : [...new Set(vis.map(clave))].map(g => { const l = vis.filter(r => clave(r) === g); return `<div class="rk-grp"><b>${esc(g)}</b><small>${l.length}</small></div>${l.map(fila).join('')}`; }).join('');
-    box.innerHTML = `<div class="kl pf-kl rk-kl"><span><b class="${nAt ? 'r' : ''}">${nAt}</b>requieren atención (alto o crítico)</span><span><b>${ok}</b>bajo control</span>${nv ? `<span><b>${nv}</b>sin evaluar</span>` : ''}${cer ? `<span><b>${cer}</b>cerrados</span>` : ''}</div>
+    // Fila 2: qué parte de Riesgos se ve. Fila 3: cifras y una barra (filtros a la izquierda, acciones a la derecha).
+    const ver = S.sug && sug.length ? 'sug' : S.mapa && act.length ? 'mapa' : 'lista';
+    const segR = App.seg('Ver', [['lista', 'Lista'], act.length ? ['mapa', 'Mapa de calor'] : null, sug.length ? ['sug', 'Sugeridos', ` <span class="n">${sug.length}</span>`] : null].filter(Boolean), ver, 'data-rk-ver');
+    box.innerHTML = `${segR}<div class="kl pf-kl rk-kl"><span><b class="${nAt ? 'r' : ''}">${nAt}</b>requieren atención (alto o crítico)</span><span><b>${ok}</b>bajo control</span>${nv ? `<span><b>${nv}</b>sin evaluar</span>` : ''}${cer ? `<span><b>${cer}</b>cerrados</span>` : ''}</div>
       <div class="pf-bar pf-bar-f rk-barf"><label class="search"><span>⌕</span><input data-rk-q type="search" placeholder="Buscar riesgo, acción o área…" aria-label="Buscar riesgo" value="${esc(S.q)}"></label>
         ${fdd('nivel')}${vincs.length > 1 ? fdd('vinc') : ''}${ars.length > 1 ? fdd('area') : ''}${fdd('estado')}
-        <span class="sp"></span>${fdd('grupo')}
-        ${act.length ? `<button class="fdd fsw ${S.mapa ? 'on' : ''}" data-rk-mapa aria-pressed="${S.mapa}">Mapa de calor</button>` : ''}
-        ${sug.length ? `<button class="fdd fsw ${S.sug ? 'on' : ''}" data-rk-versug aria-pressed="${S.sug}" title="Riesgos sugeridos según la fase y el tema de la iniciativa">Sugeridos <b class="n">${sug.length}</b></button>` : ''}
+        ${fdd('grupo')}<span class="sp"></span>
         ${ia ? '<button class="fdd fsw" data-rk-ia title="Proponer riesgos con IA, con lo que el portafolio sabe de esta iniciativa"><span class="tag-ia">IA</span> Proponer</button>' : ''}
         ${ro ? '' : '<button class="btn primary sm" data-rk="nuevo">+ Riesgo</button>'}</div>
-      ${S.sug && sug.length ? sugeridosHTML(p, ro) : ''}
-      ${S.mapa ? mapaHTML(p) : ''}
-      ${rs.length ? (vis.length ? `<div class="rk-rows">${cuerpo}</div>` : '<div class="t-vacio rk-vacio">Ningún riesgo cumple estos filtros.</div>')
+      ${ver === 'sug' ? sugeridosHTML(p, ro) : ''}
+      ${ver === 'mapa' ? mapaHTML(p) : ''}
+      ${ver === 'sug' ? '' : rs.length ? (vis.length ? `<div class="rk-rows">${cuerpo}</div>` : '<div class="t-vacio rk-vacio">Ningún riesgo cumple estos filtros.</div>')
         : `<div class="t-vacio rk-vacio"><b>Esta iniciativa aún no tiene riesgos identificados.</b><br>${sug.length ? 'Revise los «Sugeridos» o empiece' : 'Empiece'} con «+ Riesgo»: le mostramos preguntas guía por tipo.</div>`}
       <datalist id="rkAreas">${areas().map(a => `<option value="${esc(a)}">`).join('')}</datalist>`;
 
@@ -196,6 +197,7 @@
     box.onclick = e => {
       const t = e.target;
       const fb = t.closest('[data-rkf]'); if (fb) { const k = fb.dataset.rkf; return App.fddLista(fb, { titulo: FIL[k][0], ops: FIL[k][1].map(([v, tx]) => ({ v, t: tx })), sel: S[k] || '', buscar: FIL[k][1].length > 10, onPick: v => { S[k] = v; render(box, pid); } }); }
+      const vr = t.closest('[data-rk-ver]'); if (vr) { const v = vr.dataset.rkVer; S.mapa = v === 'mapa'; S.sug = v === 'sug'; return render(box, pid); }
       if (t.closest('[data-rk-mapa]')) { S.mapa = !S.mapa; return render(box, pid); }
       if (t.closest('[data-rk-versug]')) { S.sug = !S.sug; return render(box, pid); }
       if (t.closest('[data-rk-ia]')) return App.ArmarIA.abrir('riesgos', pid);

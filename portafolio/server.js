@@ -998,6 +998,7 @@ const ARMAR = {
         categoria: T('Tipo', { enum: ['financiero', 'regulatorio', 'ejecucion', 'adopcion', 'tecnologia', 'reputacion'] }),
         p: { type: 'integer', enum: [1, 2, 3, 4, 5] }, i: { type: 'integer', enum: [1, 2, 3, 4, 5] },
         respuesta: T('Respuesta', { enum: ['mitigar', 'transferir', 'aceptar', 'evitar'] }), accion: T('Acción concreta'), area: T('Área responsable (un área, no una persona)'),
+        vinculo: T('A qué parte de la iniciativa aplica: uno de los códigos de la lista de partes (fase:N, sec:… o act:…), o vacío si aplica a la iniciativa en general'),
       })),
     }),
   },
@@ -1036,7 +1037,16 @@ route('POST', '/api/ia/armar', 'admin', async (req, ctx) => {
   const contexto = String(b.contexto || '').slice(0, 360000), indic = String(b.indicaciones || '').trim().slice(0, 3000);
   const google = agenteProveedor() === 'google', client = clienteAgente();
   const sistema = [{ type: 'text', text: ARMAR_SISTEMA }, { type: 'text', text: 'Datos del portafolio:\n' + (contexto || '(sin datos)'), cache_control: { type: 'ephemeral' } }];
-  const pedido = `Hoy es ${hoyLocal()}. Arme el ${A.titulo} de la iniciativa id=${p.id}.\n\n${A.guia}${indic ? `\n\nIndicaciones de quien lo pide (tienen prioridad): ${indic}` : ''}`;
+  // Riesgos: a qué parte de la iniciativa se atan (todo, una parte del cronograma o solo generales)
+  let alcance = '';
+  if (b.tipo === 'riesgos' && b.alcance && typeof b.alcance === 'object') {
+    const al = b.alcance, ps = (Array.isArray(al.partes) ? al.partes : []).slice(0, 400).map(x => String(x).slice(0, 160)).join('\n');
+    const modo = ['todo', 'parte', 'general'].includes(al.modo) ? al.modo : 'todo', v = String(al.vinculo || '').slice(0, 80);
+    alcance = modo === 'general' ? '\n\nArme solo riesgos generales de la iniciativa (presupuesto, proveedor, adopción, regulación…): vinculo vacío en todos.'
+      : modo === 'parte' ? `\n\nArme solo los riesgos de esta parte de la iniciativa: ${v}. Use ese código en vinculo (o el de una actividad que esté dentro de esa etapa).\nPartes de la iniciativa (código = nombre):\n${ps}`
+      : `\n\nAte cada riesgo a la parte de la iniciativa a la que aplica, con su código en vinculo; vacío si aplica a la iniciativa en general.\nPartes de la iniciativa (código = nombre):\n${ps}`;
+  }
+  const pedido = `Hoy es ${hoyLocal()}. Arme el ${A.titulo} de la iniciativa id=${p.id}.\n\n${A.guia}${alcance}${indic ? `\n\nIndicaciones de quien lo pide (tienen prioridad): ${indic}` : ''}`;
   return { __stream: async res => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
     const latido = setInterval(() => { try { res.write('.'); } catch (e) { /* */ } }, 5000);

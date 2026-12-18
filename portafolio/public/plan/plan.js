@@ -602,8 +602,8 @@
     const sw = (on, accion, l, tip) => `<button class="pl-sw${on ? ' on' : ''}" onclick="${accion}" title="${tip}"><i></i>${l}</button>`;
     const full = opts.vista === 'tabla';
     const opciones = `<div class="pl-opts">
-        <div class="pl-og"><span class="pl-ol">Vista</span>
-          <div class="pl-seg">${seg('vista', 'gantt', 'Gantt', opts.vista || 'gantt', 'Lo esencial y el cronograma a la vista')}${seg('vista', 'tabla', '▤ Tabla completa', opts.vista || 'gantt', 'Todas las columnas: área, entregable, fechas reales, dependencias…')}</div></div>
+        ${opts.segVista ? '' : `<div class="pl-og"><span class="pl-ol">Vista</span>
+          <div class="pl-seg">${seg('vista', 'gantt', 'Gantt', opts.vista || 'gantt', 'Lo esencial y el cronograma a la vista')}${seg('vista', 'tabla', '▤ Tabla completa', opts.vista || 'gantt', 'Todas las columnas: área, entregable, fechas reales, dependencias…')}</div></div>`}
         <div class="pl-og"><span class="pl-ol">Agrupar por</span>
           <div class="pl-seg">${seg('agrupar', 'etapa', 'Etapa', agr, 'Etapas del plan (1, 2, 3…)')}${seg('agrupar', 'area', 'Área responsable', agr, 'Área de cada responsable (según los involucrados)')}</div></div>
         <div class="pl-og"><span class="pl-ol">Escala del cronograma</span>
@@ -640,10 +640,10 @@
     return `<div class="pl-bar-c pl-bar-fil">
         ${fdd('grupo', agr === 'area' ? 'Área' : 'Etapa', grupoAct ? grupoAct.name : 'Todas', !!grupoAct, `Ver una sola ${agr === 'area' ? 'área' : 'etapa'}`)}
         ${fdd('resp', 'Responsable', respAct || 'Todos', !!respAct, 'Ver solo lo de un responsable')}
-        <div class="pl-bar-r">
           <button type="button" class="fdd fsw${solo ? ' on' : ''}" aria-pressed="${solo}" onclick="planSetOpt('soloEtapas',${!solo})" title="${solo ? 'Volver a ver todas las actividades' : 'Ver solo el resumen de cada etapa (vista macro)'}">${solo ? 'Ver actividades' : 'Solo etapas'}</button>
           <button type="button" class="fdd${abierto === 'cols' ? ' abierta' : ''}" onclick="planSetOpt('verOpciones',false);planSetOpt('verCols',${!opts.verCols})" title="Mostrar u ocultar columnas"><span>Columnas</span></button>
-          <button type="button" class="fdd${abierto === 'vista' ? ' abierta' : ''}" onclick="planSetOpt('verCols',false);planSetOpt('verOpciones',${!opts.verOpciones})" title="Gantt o tabla, agrupación, escala y qué mostrar"><span>Vista</span><em>${full ? 'Tabla' : 'Gantt'}</em></button>
+          <button type="button" class="fdd${abierto === 'vista' ? ' abierta' : ''}" onclick="planSetOpt('verCols',false);planSetOpt('verOpciones',${!opts.verOpciones})" title="${opts.segVista ? 'Agrupación, escala y qué mostrar' : 'Gantt o tabla, agrupación, escala y qué mostrar'}">${opts.segVista ? '<span>Opciones</span>' : `<span>Vista</span><em>${full ? 'Tabla' : 'Gantt'}</em>`}</button>
+        <div class="pl-bar-r">
           ${opts.barraExtra || ''}
         </div>
         ${abierto ? `<div class="pl-ddp" data-pl-ddp>${abierto === 'cols' ? columnasHtml(opts, cols, base) : `<div class="pl-opts-c">${opciones}</div>`}</div>` : ''}

@@ -151,21 +151,21 @@
     const prox = App.S.sessions.filter(x => x.fecha >= App.d.today() && x.estado !== 'Cancelada').sort((x, y) => (x.fecha + (x.hora_ini || '')).localeCompare(y.fecha + (y.hora_ini || '')))[0] || null;
     const enAgenda = !!(prox && (prox.proyectos || []).includes(pid));
     // El caso no tiene estado propio (borrador, aprobado…): la fase de la iniciativa dice en qué va
-    const accion = enAgenda && App.AGENDA ? `<a class="btn sm" href="#/agenda">En agenda del comité, ${esc(App.d.fmtShort(prox.fecha))}</a>` : '<button class="btn sm" data-tab-c="captado">Registrar captura</button>';
+    const accion = enAgenda && App.AGENDA ? `<a class="btn sm" href="#/agenda">En agenda del comité, ${esc(App.d.fmtShort(prox.fecha))}</a>` : '<button class="btn primary sm" data-tab-c="captado">Registrar captura</button>';
     // Las hojas del caso arriba, con el mismo formato de los filtros: al entrar se ve que hay resumen, modelo y lo demás
-    el.innerHTML = `<nav class="cs-hjt no-print" role="tablist" aria-label="Hojas del caso">${PESTANAS.map(([k, l], i) => `${i && (k === 'consideraciones' || (HOJAS[k] && !HOJAS[PESTANAS[i - 1][0]])) ? '<span class="cs-tsep" aria-hidden="true"></span>' : ''}<button role="tab" data-tab-c="${k}" class="fdd fsw${k === pest ? ' on' : ''}${HOJAS[k] ? ' hj' : ''}" aria-selected="${k === pest}" title="${k === 'resumen' ? 'Lo que hay que saber del caso, en una página' : HOJAS[k] ? 'Hoja del modelo: se edita como en Excel' : ''}">${HOJAS[k] ? '<i class="ico-hj" aria-hidden="true"></i>' : ''}${esc(l)}</button>`).join('')}</nav>
-      <div class="cs-bar">
-        <div class="kl" id="cKpi"></div><span class="sp"></span>
+    const segItems = []; PESTANAS.forEach(([k, l], i) => { if (i && (k === 'consideraciones' || (HOJAS[k] && !HOJAS[PESTANAS[i - 1][0]]))) segItems.push('|'); segItems.push([k, l]); });
+    el.innerHTML = `${App.seg('Hoja', segItems, pest, 'data-tab-c', 'cs-hjt')}
+      <div class="cs-kl"><div class="kl" id="cKpi"></div>${c.origen === 'ice' ? `<span class="cs-prel-t">Caso preliminar, armado desde el ICE: las cifras son una estimación${ro ? '' : ' · <button class="t-lnk" data-c="prelim-ok">Ya tiene cifras reales</button>'}</span>` : ''}</div>
+      <div class="cs-bar f3-bar">
+        <button class="fdd" data-c="param" title="Parámetros del caso: moneda ${esc(mon)}, tasa de descuento, primer año y horizonte"><span>Tasa</span><em>${App.num(c.tasa, 2) || 0} %, ${n()} años</em></button><span class="sp"></span>
         <span class="cs-herr no-print">
-          <button class="cs-chip" data-c="param" title="Parámetros del caso: moneda ${esc(mon)}, tasa de descuento, primer año y horizonte">Tasa ${App.num(c.tasa, 2) || 0} %, ${n()} años</button>
           ${ro ? '' : '<button class="cs-chip ic" data-c="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button class="cs-chip ic" data-c="redo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>'}
           <button class="cs-chip ic" data-c="atajos" title="Cómo usar el libro: fórmulas, filas y columnas" aria-label="Ayuda">?</button>
           ${App.zoomCtl('libro')}
           <button class="cs-chip ic" data-c="ampliar" title="Ver el libro en pantalla completa (Esc para volver)" aria-label="Pantalla completa">⤢</button></span>
-        <span class="cs-guard" id="cGuard" aria-live="polite"></span>${!ro && App.ArmarIA ? App.ArmarIA.boton('caso', pid) : ''}${accion}
-        <button class="btn sm no-print" data-c="mas" aria-haspopup="menu">⋯ Más</button>
+        <span class="cs-guard" id="cGuard" aria-live="polite"></span>${!ro && App.ArmarIA ? App.ArmarIA.boton('caso', pid) : ''}
+        <button class="btn sm no-print" data-c="mas" aria-haspopup="menu">⋯ Más</button>${accion}
         <input type="file" accept=".xlsx" data-c="archivo" hidden></div>
-      ${c.origen === 'ice' ? `<div class="cs-prelim">⚠️ <span><b>Caso preliminar, construido desde el ICE.</b> Las cifras son una estimación: reemplázalas con las reales y agrega la inversión cuando el equipo las tenga.</span>${ro ? '' : '<button class="btn sm" data-c="prelim-ok">Ya tiene cifras reales</button>'}</div>` : ''}
       <section class="cs-pane cs-res" data-pane="resumen" ${pest === 'resumen' ? '' : 'hidden'}><div id="cRes"></div></section>
       <section class="t-card t-pad cs-pane" data-pane="tabla" ${HOJAS[pest] ? '' : 'hidden'}>
         <p class="gv-pie lb-ley"><span><i class="k-in"></i>Se escribe: dato o supuesto</span><span><i class="k-fx"></i>Se calcula con fórmula</span><span title="Para cambiar el tipo de valor de un beneficio: clic derecho en el número de la fila → Tipo de valor"><i class="k-z ben"></i>Ingreso o ahorro</span><span><i class="k-z cos"></i>Gasto</span><span><i class="k-z inv"></i>Inversión</span><span><i class="k-z res"></i>Resultado</span><span class="sp"></span><button class="t-lnk" data-guia-valor>¿Qué tipo de valor es y cómo se calcula?</button></p><div class="flujo-wrap hoja-wrap" id="cFlujo"></div></section>

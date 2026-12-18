@@ -1113,7 +1113,7 @@ table.lst td a[data-hq]{white-space:nowrap}
 .rs-ctx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 36px;border-top:1px solid var(--line);padding-top:16px}
 .rs-ctx h4{margin:0 0 4px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .rs-ctx p{margin:0;font-size:13px;line-height:1.55}
-.en-resumen #cKpi{visibility:hidden}
+/* el resumen del caso deja ver la línea de cifras, como las demás hojas */
 @media(max-width:900px){.rs-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rs-2,.rs-lect,.rs-ctx{grid-template-columns:minmax(0,1fr)}.rs-h h2{font-size:23px}}
 
 /* ===== Caso de negocio: el modelo como hoja en blanco con interlineado ===== */
@@ -1150,7 +1150,7 @@ table.lst td a[data-hq]{white-space:nowrap}
 .cs-hjt .ico-hj{width:11px;height:11px;border-radius:2px;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/4px 4px,linear-gradient(currentColor 1px,transparent 1px) 0 0/4px 4px;opacity:.5}
 .cs-tsep{width:1px;height:20px;background:var(--line-2);margin:0 4px}
 .cs-pane .lb-ley{margin:0 0 10px}
-.ficha-caso .cs-bar:has(#cKpi:empty){display:none}
+.ficha-caso .cs-kl:has(#cKpi:empty){display:none}
 /* Cronogramas: título claro de lo que se ve; en la vista de todas, cada iniciativa es una fila que abre su cronograma */
 .cr-volver{font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;align-self:flex-start}
 .cr-volver:hover{color:var(--ink)}
@@ -1182,3 +1182,37 @@ table.lst td a[data-hq]{white-space:nowrap}
 /* Portafolio: a cuántos años aplica el valor cuando el caso cubre menos que la columna */
 .pf-hz{display:block;font-size:11px;color:var(--muted);white-space:nowrap;margin-top:1px}
 .pf-hz.solo{display:inline;font-size:12px;margin:0}
+/* Ficha en tres filas: 1) sección (pestañas), 2) parte de la sección (selector gris), 3) cifras y una barra */
+.f2{display:flex;align-items:center;gap:12px;margin:12px 0 2px;flex-basis:100%;min-width:0}
+.f2-k{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.seg{display:inline-flex;flex-wrap:wrap;align-items:stretch;background:color-mix(in srgb,var(--ink) 6%,var(--card));border-radius:12px;padding:3px;gap:2px;min-width:0}
+.seg>button{border:0;background:transparent;font:inherit;font-size:13px;font-weight:600;color:var(--muted);padding:6px 13px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.seg>button:hover{color:var(--ink)}
+.seg>button.on{background:var(--card);color:var(--ink);font-weight:800;box-shadow:0 1px 3px rgba(22,11,41,.14)}
+.seg>button .n{font-size:11px;font-weight:700;color:var(--muted);margin-left:5px}
+.seg>i{width:1px;background:var(--line-2);margin:6px 4px}
+.f3-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.f3-bar .sp{flex:1}
+@media(max-width:700px){.f2{gap:8px}.f2-k{display:none}.seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%}}
+.cs-kl{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin:14px 0 10px;font-size:13.5px}
+.cs-kl .kl{flex-wrap:wrap}
+.cs-prel-t{color:var(--muted);font-size:13px;padding-left:14px;border-left:1px solid var(--line-2)}
+.cs-prel-t .t-lnk{font-size:13px}
+#pTab .cs-bar.f3-bar{background:transparent;box-shadow:none;border-radius:0;padding:0 0 12px;margin:0 0 12px}
+/* Armar riesgos con IA: primero qué riesgos armar */
+.ia-alc{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}
+.ia-alc-t{font-size:13px}
+.ia-op{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;cursor:pointer}
+.ia-op:has(input:checked){border-color:var(--ink);background:color-mix(in srgb,var(--ink) 4%,var(--card))}
+.ia-op input{margin-top:3px;accent-color:var(--ink)}
+.ia-op b{display:block;font-size:13px}.ia-op small{display:block;font-size:12px;color:var(--muted);line-height:1.4;margin-top:2px}
+.ia-parte{margin:-2px 0 2px 32px;width:calc(100% - 32px)}
+.ia-vinc{display:block;font-size:11.5px;color:var(--muted);margin:2px 0 4px}
+/* Las tres filas con el mismo borde izquierdo y los mismos espacios en todas las secciones */
+#pTab .f2{margin:12px 0 12px}
+#pTab .cr-grid .pf-plan{padding-left:0;padding-right:0}
+#pTab .rk-kl,#pTab .fi-kl{margin-top:0}
+#pTab .f3-bar .fi-kl{margin:0}
+.pl-bar-fil{justify-content:flex-start}
+#pTab .cr-grid .pf-plan{padding-top:0}
+#pTab .plan-head>.f2{margin:12px 0 2px}

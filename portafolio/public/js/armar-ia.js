@@ -14,6 +14,14 @@
   const m = v => App.moneyShort(Math.round(Number(v) || 0));
   const fecha = d => (d ? App.d.fmtShort(d) : '');
   let estado = null; // { tipo, pid, datos, t0, timer }
+  // Partes de la iniciativa a las que la IA puede atar un riesgo: fases, etapas y actividades del cronograma
+  function partes(pid) {
+    const secs = (App.S.sections || []).filter(x => x.project_id === pid).sort((a, b) => (a.position || 0) - (b.position || 0));
+    const acts = App.actsOf(pid).slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    return [1, 2, 3].map(f => ({ v: 'fase:' + f, t: window.Fases ? Fases.deId(f).nombre : 'Fase ' + f, g: 'Una fase' }))
+      .concat(secs.map(x => ({ v: 'sec:' + x.id, t: x.name || 'Etapa', g: 'Una etapa del cronograma' })))
+      .concat(acts.map(x => ({ v: 'act:' + x.id, t: x.name || 'Actividad', g: 'Una actividad del cronograma' })));
+  }
 
   function barra(tipo, pid) {
     if (!App.esAdmin() || !TIPOS[tipo]) return '';
@@ -42,20 +50,32 @@
     const b = cuerpo(); if (!b || !estado) return;
     const T = TIPOS[estado.tipo];
     b.innerHTML = `<p class="ia-intro">La IA lee lo que el portafolio sabe de esta iniciativa (ficha, fase, equipo, novedades, comentarios, cronograma, caso, riesgos e ICE) y de las demás iniciativas, y arma un borrador. Usted lo revisa antes de guardarlo.</p>
+      ${estado.tipo === 'riesgos' ? alcanceHTML() : ''}
       <label class="ia-lbl">Indicaciones <span class="faint">(opcional)</span><textarea class="fld" data-ia-ind rows="3" maxlength="3000" placeholder="${esc(T.ejemplo)}">${esc(estado.ind || '')}</textarea></label>
       <div class="row"><button class="btn primary" data-ia-armar>Armar borrador</button></div>`;
   }
 
+  function alcanceHTML() {
+    const ps = partes(estado.pid), a = estado.alcance || { modo: 'todo', vinculo: '' };
+    const grupos = [...new Set(ps.map(x => x.g))];
+    const op = (v, t, sub) => `<label class="ia-op"><input type="radio" name="ia-alc" value="${v}" ${a.modo === v ? 'checked' : ''}><span><b>${t}</b><small>${sub}</small></span></label>`;
+    return `<div class="ia-alc"><b class="ia-alc-t">¿Qué riesgos quiere armar?</b>
+      ${op('todo', 'Todos los riesgos de la iniciativa', 'La IA revisa la iniciativa completa y ata cada riesgo a lo que corresponda: la iniciativa en general, una fase, una etapa o una actividad, con su área.')}
+      ${op('parte', 'Los riesgos de una parte del cronograma', 'Usted elige una fase, una etapa o una actividad y la IA arma solo los riesgos de esa parte.')}
+      <select class="fld ia-parte" data-ia-parte ${a.modo === 'parte' ? '' : 'hidden'}>${grupos.map(g => `<optgroup label="${esc(g)}">${ps.filter(x => x.g === g).map(x => `<option value="${esc(x.v)}" ${a.vinculo === x.v ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</optgroup>`).join('')}</select>
+      ${op('general', 'Solo riesgos generales', 'Los que no dependen de una etapa: presupuesto, proveedor, adopción, regulación.')}</div>`;
+  }
   async function armar() {
     const b = cuerpo(); if (!b || !estado) return;
     const ta = b.querySelector('[data-ia-ind]'); estado.ind = ta ? ta.value.trim() : estado.ind || '';
+    if (estado.tipo === 'riesgos') { const r = b.querySelector('input[name=ia-alc]:checked'), sel = b.querySelector('[data-ia-parte]'); estado.alcance = { modo: r ? r.value : 'todo', vinculo: r && r.value === 'parte' && sel ? sel.value : '' }; }
     const yo = estado; yo.t0 = Date.now();
     b.innerHTML = `<div class="ia-carga"><span class="ia-spin" aria-hidden="true"></span><div><b>Armando el borrador…</b><small data-ia-seg>Leyendo el portafolio</small></div></div><p class="faint ia-nota">Suele tardar entre 30 segundos y 2 minutos. Puede seguir en otra pestaña del navegador; no cierre este panel.</p>`;
     yo.timer = setInterval(() => { const s = App.$('[data-ia-seg]'); if (s) { const n = Math.round((Date.now() - yo.t0) / 1000); s.textContent = n < 8 ? 'Leyendo el portafolio' : `Pensando el borrador · ${n} s`; } }, 1000);
     let texto = '';
     try {
       const res = await fetch('/api/ia/armar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Portafolio': '1' },
-        body: JSON.stringify({ tipo: yo.tipo, project_id: yo.pid, indicaciones: yo.ind, contexto: App.Agente && App.Agente.contexto ? App.Agente.contexto() : '' }) });
+        body: JSON.stringify({ tipo: yo.tipo, project_id: yo.pid, indicaciones: yo.ind, alcance: yo.tipo === 'riesgos' ? Object.assign({ partes: partes(yo.pid).map(x => x.v + ' = ' + x.t) }, yo.alcance) : undefined, contexto: App.Agente && App.Agente.contexto ? App.Agente.contexto() : '' }) });
       if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'La IA no respondió (' + res.status + ')'); }
       const rd = res.body.getReader(), dec = new TextDecoder();
       for (;;) { const { done, value } = await rd.read(); if (done) break; texto += dec.decode(value, { stream: true }); }
@@ -100,11 +120,17 @@
       <div class="ia-tbl-w"><table class="lst ia-tbl"><thead><tr><th>Actividad</th><th>Responsable</th><th>Inicio</th><th>Fin</th><th class="num">Días</th></tr></thead><tbody>${et.map(e => `<tr class="ia-et"><td colspan="5">${esc(e.nombre)}</td></tr>${e.actividades.map(a => `<tr><td>${a.hito ? '<span class="ia-hito" title="Hito">◆</span> ' : ''}<b>${esc(a.nombre)}</b>${a.entregable ? `<small>${esc(a.entregable)}</small>` : ''}</td><td>${esc(a.responsable || '')}</td><td>${esc(fecha(a.inicio))}</td><td>${esc(fecha(a.fin))}</td><td class="num">${a.duracion || ''}</td></tr>`).join('')}`).join('')}</tbody></table></div>
       ${lista('Supuestos', d.supuestos)}`;
   }
+  function vtxt(v) {
+    const al = (estado && estado.alcance) || {}, ps = partes(estado.pid), x = ps.find(q => q.v === String(v || ''));
+    if (al.modo === 'general') return 'La iniciativa en general';
+    const y = x || (al.modo === 'parte' ? ps.find(q => q.v === al.vinculo) : null);
+    return y ? ({ 'Una fase': '', 'Una etapa del cronograma': 'Etapa: ', 'Una actividad del cronograma': 'Actividad: ' }[y.g] || '') + y.t : 'La iniciativa en general';
+  }
   function vistaRiesgos(d) {
     const rs = (d.riesgos || []).filter(r => r && r.titulo);
     const niv = r => { const x = r.p * r.i; return x >= 15 ? ['alto', 'Alto'] : x >= 8 ? ['medio', 'Medio'] : ['bajo', 'Bajo']; };
     return `<p class="ia-res">${esc(d.resumen || '')}</p>
-      <div class="ia-rs">${rs.map(r => { const [c, t] = niv(r); return `<div class="ia-r"><span class="ia-niv ${c}">${t}</span><div><b>${esc(r.titulo)}</b><p><span class="faint">Causa:</span> ${esc(r.causa)}</p><p><span class="faint">Consecuencia:</span> ${esc(r.consecuencia)}</p><p class="faint">Probabilidad ${esc(NIVEL[r.p] || '')} · impacto ${esc(NIVEL[r.i] || '')} · ${esc(r.respuesta)}</p><p class="ia-acc"><b>Acción:</b> ${esc(r.accion)} ${r.area ? `<span class="faint">· ${esc(r.area)}</span>` : ''}</p></div></div>`; }).join('')}</div>`;
+      <div class="ia-rs">${rs.map(r => { const [c, t] = niv(r); return `<div class="ia-r"><span class="ia-niv ${c}">${t}</span><div><b>${esc(r.titulo)}</b><small class="ia-vinc">${esc(vtxt(r.vinculo))}${r.area ? ' · ' + esc(r.area) : ''}</small><p><span class="faint">Causa:</span> ${esc(r.causa)}</p><p><span class="faint">Consecuencia:</span> ${esc(r.consecuencia)}</p><p class="faint">Probabilidad ${esc(NIVEL[r.p] || '')} · impacto ${esc(NIVEL[r.i] || '')} · ${esc(r.respuesta)}</p><p class="ia-acc"><b>Acción:</b> ${esc(r.accion)} ${r.area ? `<span class="faint">· ${esc(r.area)}</span>` : ''}</p></div></div>`; }).join('')}</div>`;
   }
   function vistaCaptura(d) {
     const cada = d.frecuencia === 'anual' ? `una vez al año, en ${MESES[(Number(d.mes) || 12) - 1]}` : { mensual: 'cada mes', trimestral: 'cada trimestre', semestral: 'cada semestre' }[d.frecuencia] || d.frecuencia;
@@ -160,8 +186,9 @@
       return 'Cronograma armado con IA: revise fechas y responsables';
     }
     if (tipo === 'riesgos') {
+      const ok = new Set(partes(pid).map(x => x.v)), al = estado.alcance || {}, vinc = v => al.modo === 'general' ? '' : al.modo === 'parte' && ok.has(al.vinculo) && !ok.has(String(v || '')) ? al.vinculo : ok.has(String(v || '')) ? String(v) : '';
       const hoy = App.d.today(), nuevos = (d.riesgos || []).filter(r => r && r.titulo).map(r => ({
-        id: App.uid(), titulo: r.titulo, causa: r.causa || '', consecuencia: r.consecuencia || '', categoria: r.categoria, p: r.p, i: r.i, rp: 0, ri: 0, respuesta: r.respuesta || 'mitigar', estado: 'Abierto', creado: hoy, sugerido: true, origen: 'ia', vinculo: '', area: String(r.area || '').trim().slice(0, 80),
+        id: App.uid(), titulo: r.titulo, causa: r.causa || '', consecuencia: r.consecuencia || '', categoria: r.categoria, p: r.p, i: r.i, rp: 0, ri: 0, respuesta: r.respuesta || 'mitigar', estado: 'Abierto', creado: hoy, sugerido: true, origen: 'ia', vinculo: vinc(r.vinculo), area: String(r.area || '').trim().slice(0, 80),
         acciones: r.accion ? [{ id: App.uid(), texto: r.accion, hecha: false }] : [] }));
       await App.patch('projects', pid, { riesgos: (p.riesgos || []).concat(nuevos) });
       return `${nuevos.length} riesgo${nuevos.length === 1 ? '' : 's'} agregado${nuevos.length === 1 ? '' : 's'}`;
@@ -190,4 +217,5 @@
   });
 
   App.ArmarIA = { barra, boton, abrir };
+  document.addEventListener('change', e => { if (e.target.name === 'ia-alc') { const sel = App.$('.ia-dr [data-ia-parte]'); if (sel) sel.hidden = e.target.value !== 'parte'; } });
 })();
